@@ -87,9 +87,9 @@
     });
   } else if (!tok()) {
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
-  } else if (/^bf_/.test(tok())) {   // signed in with a real login: check it still works; a turned-off or expired login goes back to sign-in
+  } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('You are signed out. Sign in again.'); } });
+      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } }).catch(function () { });
     });
   }
 
