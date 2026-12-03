@@ -31,10 +31,22 @@
     if (ad.length) h += '<p class="note">Added by the client: ' + ad.map(function (a) { return esc(a.title || a.type); }).join(', ') + '</p>';
     return h;
   }
+  function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function portalJobFor(appJobId) {   // the app and the client portal name jobs differently; match them by address
+    var mine = jobsList().filter(function (j) { return j.id === appJobId; })[0]; if (!mine) return Promise.resolve(null);
+    var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
+    if (T.portalJobs) return Promise.resolve(find(T.portalJobs));
+    return papi('jobs').then(function (d) { T.portalJobs = d._status === 200 ? d.jobs : []; return find(T.portalJobs); });
+  }
   function loadThread() {
     if (!T.visJob) { T.thread = null; return; }
-    var job = T.visJob; T.thread = null;
-    return papi('thread/' + encodeURIComponent(job)).then(function (d) { if (T.visJob !== job) return; T.thread = d._status === 200 ? d : { error: d.error || 'Could not load the conversation.' }; draw(); });
+    var job = T.visJob; T.thread = null; T.portalJob = null;
+    return portalJobFor(job).then(function (pj) {
+      if (T.visJob !== job) return;
+      if (!pj) { T.thread = { error: 'This job has no client portal yet.' }; return draw(); }
+      T.portalJob = pj.id;
+      return papi('thread/' + encodeURIComponent(pj.id)).then(function (d) { if (T.visJob !== job) return; T.thread = d._status === 200 ? d : { error: d.error || 'Could not load the conversation.' }; draw(); });
+    });
   }
   function injectCss() {
     if (document.getElementById('tm-css')) return;
@@ -217,11 +229,11 @@
     if (x === 'reply') {
       var ta = document.getElementById('tm-rt'), txt = ta ? ta.value.trim() : ''; if (!txt) { T.replyMsg = 'Write a reply first.'; T.replyBad = true; return draw(); }
       T.replyMsg = 'Sending…'; T.replyBad = false; draw();
-      return papi('reply', 'POST', { job: T.visJob, text: txt }).then(function (d) { T.replyBad = d._status !== 200 || !!d.error; T.replyMsg = T.replyBad ? (d.error || 'Could not send.') : 'Sent. The client sees it in their portal.'; return T.replyBad ? draw() : loadThread(); });
+      return papi('reply', 'POST', { job: T.portalJob, text: txt }).then(function (d) { T.replyBad = d._status !== 200 || !!d.error; T.replyMsg = T.replyBad ? (d.error || 'Could not send.') : 'Sent. The client sees it in their portal.'; return T.replyBad ? draw() : loadThread(); });
     }
     if (x === 'preview') {
       var w = window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
-      return papi('preview', 'POST', { job: T.visJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
+      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
     }
     if (x === 'out') return window.bfSignOut();
     if (x === 'add') { T.editing = {}; saying(''); return draw(); }
