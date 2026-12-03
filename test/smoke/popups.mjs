@@ -11,7 +11,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
 
-const fails = [], log = [], rec = { mail: [], filed: [], fin: [], dash: [], external: [] };
+const fails = [], log = [], rec = { mail: [], filed: [], fin: [], dash: [], todo: [], external: [] };
+let todoStatus = 200;
 const check = (ok, what) => { (ok ? log : fails).push((ok ? 'ok   ' : 'FAIL ') + what); };
 const budgetRows = [{ code: '1500 - HVAC rough', name: 'HVAC rough', category: 'HVAC', original: 5000, actual: 1200 }, { code: '1510 - HVAC finish', name: 'HVAC finish', category: 'HVAC', original: 2000, actual: 0 }, { code: '0900 - Framing', name: 'Framing', category: 'Framing', original: 48000, actual: 30000 }];
 const cards = {
@@ -45,6 +46,7 @@ await ctx.route('**/*', async (route) => {
     return json(route, { ok: false, error: 'unmocked' });
   }
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') { const body = JSON.parse(req.postData() || '{}'); return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: chatReply(body.messages.at(-1).text) }); }
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/dash/todo') { const b = JSON.parse(req.postData() || '{}'); rec.todo.push(b); return route.fulfill({ status: todoStatus, contentType: 'application/json', headers: cors, body: JSON.stringify(todoStatus === 200 ? { ok: true, person: 'Tony', id: 'T1' } : { error: 'not_enabled' }) }); }
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/dash/message') { rec.dash.push(JSON.parse(req.postData() || '{}')); return json(route, { ok: true }); }
   if (u.hostname === 'script.google.com') {
     if (req.method() === 'GET') { const a = u.searchParams.get('action'); return json(route, a === 'todos' ? { ok: true, me: 'Michael', admin: true, items: [] } : a === 'reqstatus' ? { ok: true, s: {} } : { ok: true, name: 'Michael' }); }
@@ -95,8 +97,14 @@ try {
   await c.locator('[data-edit]').click();
   check(rec.filed.length === before, 'to-do saved nothing before confirm');
   await c.locator('input[value="Touch up paint in hall"]').fill('Touch up paint in hallway');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (!rec.todo.length) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
+  check(rec.todo.length === 1 && rec.todo[0].title === 'Touch up paint in hallway' && rec.todo[0].assignee === 'Tony' && rec.todo[0].job === 'zz-test-sched' && rec.todo[0].due === '2027-01-15', 'to-do confirm adds the edited title straight to the To-do list with job, assignee and due date');
+  check(rec.filed.length === before && /Added to Tony/.test(await page.locator('#msgs').innerText()), 'to-do was NOT filed as a draft request and says it was added');
+  todoStatus = 503; c = await ask('add a punch item on the test job: second one', 5 + 1);
+  await c.locator('[data-edit]').click().catch(() => {});
   await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (rec.filed.length === before) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
-  check(rec.filed.length === before + 1 && /Touch up paint in hallway/.test(rec.filed.at(-1).what) && /todo/.test(rec.filed.at(-1).what), 'to-do confirm files the edited title as a draft');
+  check(rec.filed.length === before + 1 && /todo/.test(rec.filed.at(-1).what) && /not on the To-do list yet/.test(await page.locator('#msgs').innerText()), 'when the To-do route is not switched on it falls back to a draft request and says so');
+  todoStatus = 200;
   // 5. budget: finds the line, shows was/now, saves on confirm
   c = await ask('raise framing budget on the test job to 50000', 6);
   await page.waitForFunction(() => /\$48,000/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});

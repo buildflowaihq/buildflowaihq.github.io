@@ -2340,6 +2340,19 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.todo = {   // to-do / punch item: added straight to the person's To-do list; if the list route is not switched on (503) or unreachable it falls back to a draft request
+    send: function (v, c) {
+      var title = String(v.title || '').trim(); if (!title) return Promise.reject(new Error('Add what needs doing.'));
+      var viaRequest = function () { return fileRequest('CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (todo) on ' + (c.jobName || c.job || 'no job') + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.', []).then(function () { return 'Filed as a draft request. It is not on the To-do list yet.'; }); };
+      return fetch(CHAT + '/api/dash/todo', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ title: title, due: v.due || '', assignee: v.assignee || '', job: c.job || '', detail: v.detail || '' }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
+        .then(function (x) {
+          if (x.j && x.j.ok) { try { if (typeof loadTodos === 'function') loadTodos(); } catch (e) { } return 'Added to ' + (x.j.person || 'your') + (x.j.person ? '\u2019s' : '') + ' To-do list' + (c.jobName ? ' (' + c.jobName + ')' : '') + (x.j.existed ? ' (it was already there)' : '') + '.'; }
+          if (x.s === 503 || x.s === 404 || x.s >= 500 && x.s !== 502) return viaRequest();
+          throw new Error((x.j && x.j.error) || 'That did not go in. Nothing was added.');
+        }, function () { return viaRequest(); });
+    }
+  };
   function drawConfirm(host, msg) {
     var c = msg.card;
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
