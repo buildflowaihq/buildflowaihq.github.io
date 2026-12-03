@@ -1515,7 +1515,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var who = v.who.value.split(/[\s,;]+/).filter(Boolean);
     var bad = who.filter(function (x) { return !MAILRE.test(x); });
     if (!who.length || bad.length) { showErr(err, bad.length ? 'This doesn’t look like an email: ' + bad[0] : 'Add at least one email.'); return; }
-    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, co);
+    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, CAL_TZ);
     var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
     var m = { job: j.id, title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
@@ -1538,6 +1538,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
 
   // ---- Web meeting with someone who is not a job yet (a prospect). Recording goes to the brain's Leads folder; it moves into the job folder if it becomes a job. ----
+  var CAL_TZ = 'America/Chicago';   // the zone the company calendar script files meetings in (checked 12/3 with a real test invite: 12:00 sent shows as 12:00 Central). Change this when the script's TZ setting is changed.
   var TZS = [['America/Los_Angeles', 'Pacific'], ['America/Denver', 'Mountain'], ['America/Chicago', 'Central'], ['America/New_York', 'Eastern']];
   function tzName(z) { var f = TZS.filter(function (x) { return x[0] === z; })[0]; return f ? f[1] : String(z || '').split('/').pop().replace(/_/g, ' '); }
   function tzParts(ms, zone) { var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach(function (x) { o[x.type] = x.value; }); return o; }
@@ -1604,7 +1605,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!team.length && !guest) { showErr(err, 'Tick someone to invite, or add an outside guest.'); return; }
     if (guest && (!nm || !MAILRE.test(em))) { showErr(err, 'Add both their name and a valid email.'); return; }
     var who = (guest ? [em] : []).concat(team);
-    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, co);
+    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, CAL_TZ);
     var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
     var m = { job: '', title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone, so the chosen zone is converted here and written into the invite
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
