@@ -202,7 +202,7 @@
   }
 
   window.teamMount = function (el) {
-    T.el = el; if (!el._tm) { el._tm = 1; el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('submit', function (e) { e.preventDefault(); submit(e.target); }); }
+    injectCss(); T.el = el; if (!el._tm) { el._tm = 1; el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('submit', function (e) { e.preventDefault(); submit(e.target); }); }
     if (!tok()) return;
     load().then(draw).catch(function () { });
   };
