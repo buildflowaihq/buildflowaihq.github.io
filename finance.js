@@ -80,7 +80,12 @@
   function kpi(l, v, sub) { return '<div><small>' + esc(l) + '</small><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
   function proposalsView(pr) { return '<details class="fold sub"><summary><h3>Proposals · ' + pr.length + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Proposal</th><th>Status</th><th>Last updated</th><th class="r">Total price</th><th>Client viewed</th></tr></thead><tbody>' + pr.map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td>' + badge(x.status) + '</td><td>' + fdate(x.updated) + '</td><td class="r">' + money(x.total) + '</td><td>' + fdate(x.viewed) + '</td></tr>'; }).join('') + '</tbody></table></div></details>'; }
   function estTab(d) { var e = d.job.estimate, pr = d.job.proposals || []; return (e && (e.lines || []).length ? estimateView(e).replace('<details class="fold sub">', '<details class="fold sub" open>') : '<p class="dk-empty">No estimate loaded for this job yet.</p>') + (pr.length ? proposalsView(pr) : ''); }
-  function jcbTab(d) { return d.rollup.budget.length ? jcb(d.rollup) : '<p class="dk-empty">No budget yet.</p>'; }
+  function jcbTab(d) { // owner can edit the original budget per cost code (same as the old software's budget edit)
+    var can = S.cfg && S.cfg.can_approve, bar = '';
+    if (can && !S.bedit) bar = '<div class="bf-bar"><button class="bf-btn alt" data-bf-bedit="1">Edit budget</button></div>';
+    if (can && S.bedit) return '<form data-bf-budget class="bf-card"><p class="dk-m">Change the original budget for a cost code, or add a new one. Change orders, purchase orders and bills still add on top. A code with costs carried from your old software can be set to $0 but not removed.</p><div class="tw"><table class="bt"><thead><tr><th>Cost code</th><th>Category</th><th class="r">Original budget costs</th></tr></thead><tbody>' + d.rollup.budget.map(function (x, i) { return '<tr><td>' + esc(x.code) + '<input type="hidden" name="code' + i + '" value="' + esc(x.code) + '"></td><td>' + esc(x.category || '') + '</td><td class="r"><input type="number" step="0.01" min="0" name="orig' + i + '" value="' + (Number(x.original) || 0) + '" data-was="' + (Number(x.original) || 0) + '" style="width:130px;text-align:right"></td></tr>'; }).join('') + '<tr><td><input type="text" name="ncode" placeholder="New cost code, for example 300 - Plumbing"></td><td><input type="text" name="ncat" placeholder="Category"></td><td class="r"><input type="number" step="0.01" min="0" name="norig" placeholder="0.00" style="width:130px;text-align:right"></td></tr></tbody></table></div><div class="bf-bar"><button class="bf-btn" type="submit">Save budget</button> <button class="bf-btn alt" type="button" data-bf-bedit="0">Cancel</button></div></form>';
+    return bar + (d.rollup.budget.length ? jcb(d.rollup) : '<p class="dk-empty">No budget yet.</p>');
+  }
   function overview(d) {
     var r = d.rollup, p = r.price, b = r.billing, c = r.cost, att = [];
     d.pos.filter(function (x) { return x.status === 'draft'; }).forEach(function (x) { att.push(['po', x.id, x.number + ' ' + x.title, 'Purchase order waiting for approval']); });
@@ -565,6 +570,7 @@
     if (b2Click(t)) return;
     if ((b = t.closest('[data-bf-grp]'))) { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); b.textContent = open ? '▾' : '▸'; b.closest('table').querySelectorAll('[data-bf-gc="' + b.dataset.bfGrp + '"]').forEach(function (r) { r.hidden = !open; }); return; }
     if ((b = t.closest('[data-bf-bt]'))) { S.bt = b.dataset.bfBt; draw(); return; }
+    if ((b = t.closest('[data-bf-bedit]'))) { S.bedit = b.dataset.bfBedit === '1'; draw(); return; }
     if ((b = t.closest('[data-bf-tab]'))) { S.tab = b.dataset.bfTab; draw(); return; }
     if ((b = t.closest('[data-bf-new]'))) { openEditor(b.dataset.bfNew); return; }
     if ((b = t.closest('[data-bf-open]'))) { var p = b.dataset.bfOpen.split(':'); S.tab = p[0]; if (p[0] === 'bill') openBill(p[1]); else openEditor(p[0], p[1]); return; }
@@ -613,6 +619,13 @@
   function onSubmit(e) {
     var f = e.target;
     if (b2Submit(f, e)) return;
+    if (f.hasAttribute('data-bf-budget')) {
+      e.preventDefault(); var rows = [], i = 0;
+      while (f['code' + i]) { var inp = f['orig' + i]; if (inp.value !== '' && Number(inp.value) !== Number(inp.dataset.was)) rows.push({ code: f['code' + i].value, original: Number(inp.value) }); i++; }
+      if (f.ncode.value.trim()) rows.push({ code: f.ncode.value.trim(), category: f.ncat.value.trim(), original: Number(f.norig.value) || 0 });
+      if (!rows.length) { S.bedit = false; draw(); return flash('Nothing changed.'); }
+      call('POST', 'budget/save', { job: S.job.id, rows: rows }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not save the budget', true); S.bedit = false; flash('Budget saved: ' + r.changes.join('; ') + '.'); load(); }); return;
+    }
     if (f.hasAttribute('data-bf-client')) {
       e.preventDefault(); var sg = [0, 1].map(function (i) { return { name: f['n' + i].value.trim(), email: f['e' + i].value.trim() }; }).filter(function (s) { return s.name || s.email; });
       call('POST', 'job/setup', { job: S.job.id, client: { name: sg[0] ? sg[0].name : '', email: sg[0] ? sg[0].email : '', signers: sg } }).then(function (r) { if (!r.ok) return flash(r.error, true); flash('Saved.'); load(); }); return;
