@@ -932,6 +932,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     ids.forEach(function (id) { var a = ((H[id] || {}).notes || {}).site || []; a.forEach(function (n) { out.push({ job: id, n: n }); }); });
     var tr = DATA.me && DATA.me.trade ? String(DATA.me.trade).toLowerCase() : '';
     if (tr) out = out.filter(function (x) { return String(x.n.trade || '').toLowerCase() === tr; });
+    else if (roleOf() === 'sub') out = out.filter(function (x) { return /^subs?$/i.test(String(x.n.audience || '')); });   // a sub login with no trade still sees only sub-visible notes
     return out;
   }
   function siteRow(x, multi) {
@@ -1003,7 +1004,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 
   // Slim row of section chips under the job header (phone-friendly). Money only where finance is shown; never for subs.
   function chipsHtml(v, j) {
-    var H = (DATA.history || {})[v] || {}, sub = !!(DATA.me && DATA.me.trade);
+    var H = (DATA.history || {})[v] || {}, sub = isSub();
     var c = [['site', 'Notes']];
     if (!sub) c.push(['sched', 'Schedule']);
     c.push(['logs', 'Daily logs']);
@@ -1012,7 +1013,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (H.photos && H.photos.length) c.push(['photos', 'Photos']);
     if (H.comments && H.comments.length) c.push(['comments', 'Comments']);
     if (H.selections && H.selections.length && !sub) c.push(['selections', 'Selections']);
-    if (!sub && (S.fin || j.fin || (j.money && j.money.length))) c.push(['money', 'Money']);
+    if (!sub && !isField() && (S.fin || j.fin || (j.money && j.money.length))) c.push(['money', 'Money']);
     return '<nav class="dk-chips dk-tabs" aria-label="Sections">' + c.map(function (x) { return '<button type="button" class="dk-chip" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
   }
   // ---------- Messages: one thread list per job, with an Internal / Client / Subs switch and a composer ----------
@@ -1126,13 +1127,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function finPage(p) { return p === 'fin' || p === 'co' || (p && p.charAt(0) === 'f' && PG[p] && p !== 'fin' && p !== 'photos'); }
   var DCMAP = { site: 'notes', logs: 'logs', messages: 'msgs', files: 'docs', comments: 'comments', selections: 'sel', photos: 'photos', sched: 'sched', money: 'fin', todos: 'todos' };
   var HKEY = { logs: 'dk-c-logs', msgs: 'dk-c-messages', docs: 'dk-c-files', comments: 'dk-c-comments', sel: 'dk-c-selections', photos: 'dk-c-photos' };
-  function isSub() { return !!(DATA.me && DATA.me.trade); }
+  // The login role decides what a person sees (field, sub), not only a trade on their name. window.__bfRole is set by auth.js after /api/auth/me.
+  function roleOf() { return String(window.__bfRole || '').toLowerCase(); }
+  function isSub() { return !!(DATA.me && DATA.me.trade) || roleOf() === 'sub'; }
+  function isField() { return roleOf() === 'field'; }
+  function noMoney() { return isSub() || isField(); }
+  var SUB_NO = /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/;
+  var FIELD_NO = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|ctven|ctint|ctcl)$/;
+  window.dashRole = function () { try { if (DATA && DATA.jobs) render(); } catch (e) { } };
   // Deep link read once at load (the shell may change or ignore the URL later): applies to the first render of that job.
   var BOOT = null; try { var bq = new URLSearchParams(location.search), bc = bq.get('dc'); if (bc && DCMAP[bc]) { BOOT = { page: DCMAP[bc], job: bq.get('job') || bq.get('dv') || '', t: Date.now() }; } } catch (e) { }
   function curPage() {
     if (BOOT && Date.now() - BOOT.t > 30000) BOOT = null;
     if (BOOT && S.view !== 'list' && S.view !== 'all' && S.view === BOOT.job) { S.page = BOOT.page; BOOT = null; }
-    return S.view === 'list' ? 'list' : (S.page || 'summary');
+    var pg = S.view === 'list' ? 'list' : (S.page || 'summary');
+    if ((isField() && FIELD_NO.test(pg)) || (isSub() && SUB_NO.test(pg))) { S.page = 'summary'; return 'summary'; }
+    return pg;
   }
   // ---- Layout: phone or desktop, auto by screen width, person can override (remembered) ----
   function isM() { var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) { } if (l === 'm') return true; if (l === 'd') return false; return window.innerWidth <= 720; }
@@ -1154,13 +1164,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.ro || S.view === 'list') return '';
     var j = (S.view !== 'all') && job(S.view), jn = j ? j.name : '';
     var say = function (l, t) { return '<button type="button" data-say="' + esc(t) + '">' + l + '</button>'; };
-    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (isSub() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + '<button type="button" data-mopen="1">Message ' + esc(j.client.split(/ & | /)[0]) + '</button>' : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (isSub() ? '' : say('Change order', 'Change order: ')) + '<button type="button" data-mopen="1">Message</button>') + '<button type="button" data-rec="1">Record</button></div>' : '';
+    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + '<button type="button" data-mopen="1">Message ' + esc(j.client.split(/ & | /)[0]) + '</button>' : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + '<button type="button" data-mopen="1">Message</button>') + '<button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
   function navHtml() {
     var cp = curPage(), sub = isSub();
     var groups = [].concat([['Jobs', ['summary', 'det', 'fin', 'list', 'map']], ['Project Management', ['sched', 'logs', 'todos', 'co', 'sel', 'war', 'tc', 'plans', 'upd', 'subm', 'notes']], ['Files', ['docs', 'photos', 'vid']], ['Messaging', ['comments', 'msgs', 'rfi', 'nh', 'sur']], ['Financial', ['fbids', 'fest', 'fpo', 'fbills', 'fbud', 'finv', 'fpay']], ['Contacts', ['ctint', 'ctven', 'ctcl']]]);
-    var ok = function (p) { return !(sub && /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint)$/.test(p)); };
+    var ok = function (p) { return !(sub && /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/.test(p)) && !(isField() && FIELD_NO.test(p)); };
     var menu = groups.map(function (g) {
       var its = g[1].filter(ok).filter(function (p) { return !NS[p]; }); if (!its.length) return '';
       var b = function (p, lab) { return '<button type="button" data-pg="' + p + '" aria-current="' + (cp === p) + '">' + lab + '</button>'; };
@@ -1191,7 +1201,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0];
     return '<div class="dk-top"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (!!(DATA.me && DATA.me.trade) ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function allPage(p) {
@@ -1200,7 +1210,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
         '<div class="cols"><div>' + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + scheduleHtml(allSched(), 7) + glanceHtml() + '</div><div>' +
-        updatesHtml() + weekHtml(allSched()) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + moneyHtml(DATA.money, 'Company money') + '</div></div>';
+        updatesHtml() + weekHtml(allSched()) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
       return h;
     }
     var ids = openJobs().map(function (j) { return j.id; });
@@ -1542,6 +1552,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       .catch(function () { S.ctr[id] = []; });
   }
   function contractsHtml(id) {
+    if (noMoney()) return '';   // contracts and change orders are money: not for field or sub logins
     loadContracts(id);
     var list = S.ctr[id]; if (!list || !list.length) return '';
     return '<section class="card"><div class="ch"><h2>Contracts</h2></div><ul class="al">' + list.map(function (c) {
@@ -1764,7 +1775,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612030940"></script>
+<script src="auth.js?v=202612031100"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261203d"></script>
 <script src="finance.js?v=202612030640"></script>
