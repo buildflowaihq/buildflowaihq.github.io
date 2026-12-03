@@ -10,6 +10,37 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16181B">
 <script>
+/* PRACTICE MODE SAFETY (Michael 12/3): when the link has zz=1, or the message/invite is for a zz- job, every outgoing email, message and invite goes ONLY to mike@kdbla.com,
+   and contracts / e-sign are not sent at all. One chokepoint on every send, so new buttons are covered too. Normal jobs are untouched. */
+(function () {
+  var PT = 'mike@kdbla.com', zzUrl = /[?&]zz=1\b/.test(location.search), zzJob = function (j) { return /^zz-/.test(String(j || '')); };
+  window.bfPracticeTo = PT;
+  window.bfPractice = function (job) { if (zzUrl || zzJob(job)) return true; try { return zzJob(window.dashJobNow && window.dashJobNow()); } catch (e) { return false; } };
+  var of = window.fetch, blocked = function () { return Promise.resolve(new Response(JSON.stringify({ ok: false, error: 'practice_mode', message: 'Practice mode: this was not sent.' }), { status: 200, headers: { 'content-type': 'application/json' } })); };
+  window.fetch = function (u, o) {
+    try {
+      var url = String((u && u.url) || u), meth = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+      if (meth === 'POST' && o && typeof o.body === 'string') {
+        var script = /script\.google\.com/.test(url), msg = /\/api\/dash\/message$/.test(url), meet = /\/api\/meeting$/.test(url), sign = /kdb-signing|signwell/.test(url);
+        if (script || msg || meet || sign) {
+          var b = JSON.parse(o.body), job = b.job || (b.meeting && b.meeting.job) || (b.contract && b.contract.job) || '';
+          if (window.bfPractice(job)) {
+            if (sign || (script && (b.action === 'contract' || b.action === 'contractFiles'))) return blocked();
+            if (script && b.action === 'mail' && b.mail) { b.mail.to = Array.isArray(b.mail.to) ? [PT] : PT; delete b.mail.cc; delete b.mail.bcc; delete b.mail.replyTo; }
+            else if ((script && b.action === 'meeting' && b.meeting) || meet) { var m = b.meeting; m.attendees = [PT]; m.record = false; if (m.lead) m.lead = { name: m.lead.name || '', email: PT }; }
+            else if (msg) { b.to = PT; }
+            else if (script && /^(mail|meeting)$/.test(String(b.action))) return blocked();
+            o = Object.assign({}, o, { body: JSON.stringify(b) });
+          }
+        }
+      }
+    } catch (e) { }
+    return of.call(this, u, o);
+  };
+  if (zzUrl) document.addEventListener('DOMContentLoaded', function () { var d = document.createElement('div'); d.textContent = 'Practice mode: emails, messages and invites go only to ' + PT + '. Nothing goes to clients, subs or the team.'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#00280F;color:#F2EBDD;font:600 13px system-ui,sans-serif;padding:8px 12px;text-align:center'; document.body.appendChild(d); });
+})();
+</script>
+<script>
 /* Phone view on a big screen: show the whole app inside a real phone-sized window (phone.html frames this same page), so it looks and behaves exactly like Kyle's phone. */
 (function () {
   if (window.name === 'bfphone') { document.documentElement.className += ' bfph'; return; }
@@ -1031,6 +1062,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function sentKey(id) { return 'dk-msgsent-' + id; }
   function sentLoad(id) { try { return JSON.parse(localStorage.getItem(sentKey(id)) || '[]'); } catch (e) { return []; } }
   function msgDefaultTo(a, j) {
+    if (window.bfPractice && window.bfPractice(j && j.id)) return window.bfPracticeTo;   // practice: only Michael
     if (a === 'client') return (j.contacts || []).filter(function (c) { return String(c[0]).indexOf('Client') === 0 && c[2]; }).map(function (c) { return c[2]; }).join(', ');
     if (a === 'internal') return Object.keys(PEOPLE).filter(function (k) { return k !== (DATA.me && DATA.me.id) && /@/.test(PEOPLE[k]); }).map(function (k) { return PEOPLE[k]; }).join(', ');
     return '';
@@ -1275,6 +1307,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 
   // Shared job picker: the To-do tab reads and sets the same job as the Dashboard (BT-style: one pick carries across tabs, remembered).
   window.dashJob = function () { return S.view === 'list' || !S.view ? 'all' : S.view; };
+  window.dashJobNow = function () { return S.view; };
   window.dashJobs = function () { return (DATA && DATA.jobs ? DATA.jobs : []).filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return { id: j.id, name: j.name, presale: !!j.presale }; }); };
   window.dashSetJob = function (id) { S.view = id || 'all'; if (S.view !== 'all') remember(S.view); S.menu = false; try { render(); } catch (e) { } };
   function render() {
