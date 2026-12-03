@@ -742,7 +742,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612030900";
+(function(){var BUILD="202612031500";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2222,14 +2222,14 @@ window.dashJobMounted = function (el, job) {
       return fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).then(function (g) {
         if (!g.ok) throw new Error('guess');
         return new Promise(function (resolve) {
-          var job = g.job, jobs = g.jobs || [], left = 8, timer = null, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
+          var job = g.job, jobs = g.jobs || [], left = 8, timer = null, canShow = g.client_toggle !== false, noteClient = false, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
           var nameOf = function (id) { var j = jobs.filter(function (x) { return x.id === id; })[0]; return j ? j.name.replace(/^\d+\s+(?:[NSEW]\s+)?/i, '') : id; };
           function done(t) { clearInterval(timer); ai.text = t; resolve(); }
           function fileNow() {
             clearInterval(timer); box.textContent = 'Filing ' + word + '…';
-            fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
+            fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, caption_client: noteClient, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
               if (!f.ok) throw new Error(f.error || 'file');
-              done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. They are internal, so the client can’t see them.' + (what ? ' Your note went into today’s daily log.' : '') + ' I’ll ask at the end of the day if you want to share them.');
+              done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. ' + (f.shared ? f.shared + ' shown to the client, ' + (f.filed - f.shared) + ' internal.' : 'All internal, the client can’t see them.') + (what ? ' Your note went into today’s daily log' + (noteClient ? ' (client can see it).' : ' (internal).') : ''));
             }, function () { fallback().then(resolve, resolve); });
           }
           function picker() {
@@ -2237,43 +2237,43 @@ window.dashJobMounted = function (el, job) {
             var sel = document.createElement('select'); sel.style.cssText = 'margin:8px 8px 0 0;padding:8px;border-radius:10px;font:inherit;max-width:100%';
             var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a job'; sel.appendChild(o0);
             jobs.forEach(function (j) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; if (j.id === job) o.selected = true; sel.appendChild(o); });
-            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'File photos'; go.onclick = function () { if (!sel.value) return; job = sel.value; fileNow(); };
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'Next'; go.onclick = function () { if (!sel.value) return; job = sel.value; chip(); clearInterval(timer); cnt.textContent = 'Check the switches, then tap File photos.'; };
             box.appendChild(sel); box.appendChild(go);
+          }
+          var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:8px';
+          function pause() { clearInterval(timer); cnt.textContent = 'Tap File photos when you are ready.'; }
+          function toggles(host) {   // one "Show to client" switch per photo, off by default; the note has its own switch when there is one
+            if (!canShow) return;
+            var grid = document.createElement('div'); grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 2px';
+            data.forEach(function (d) {
+              var c = document.createElement('label'); c.style.cssText = 'display:block;width:96px;font-size:12px;color:#A9A79F;cursor:pointer';
+              var im = document.createElement('img'); im.src = 'data:' + d.type + ';base64,' + d.data; im.alt = ''; im.style.cssText = 'display:block;width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #33373D';
+              var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px';
+              var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.client; cb.onchange = function () { d.client = cb.checked; pause(); };
+              var t = document.createElement('span'); t.textContent = 'Show to client';
+              row.appendChild(cb); row.appendChild(t); c.appendChild(im); c.appendChild(row); grid.appendChild(c);
+            });
+            host.appendChild(grid);
+            if (what) {
+              var nl = document.createElement('label'); nl.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px';
+              var nc = document.createElement('input'); nc.type = 'checkbox'; nc.checked = noteClient; nc.onchange = function () { noteClient = nc.checked; pause(); };
+              var nt = document.createElement('span'); nt.textContent = 'Show my note to the client too'; nl.appendChild(nc); nl.appendChild(nt); host.appendChild(nl);
+            }
           }
           function chip() {
             box.textContent = ''; var l = document.createElement('div'); l.innerHTML = 'Got ' + word + ' for <b></b> ✓'; l.querySelector('b').textContent = nameOf(job); box.appendChild(l);
-            var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:6px';
-            var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change'; ch.onclick = picker;
-            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File now'; now.onclick = fileNow;
+            toggles(box);
+            var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change job'; ch.onclick = picker;
+            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File photos'; now.onclick = fileNow;
             box.appendChild(ch); box.appendChild(now); box.appendChild(cnt);
-            var tick = function () { cnt.textContent = 'Filing to this job in ' + left + 's unless you change it.'; };
-            tick(); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
+            var tick = function () { cnt.textContent = 'Filing in ' + left + 's.' + (canShow ? ' Photos stay hidden from the client unless you switch them on.' : ''); };
+            tick(); clearInterval(timer); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
           }
           if (job) chip(); else picker();
         });
       });
     }).catch(function () { return fallback(); });
   }
-  // End-of-day prompt for the owner: one card per job, Yes shares that day's photos with the client, No keeps them internal.
-  function photoPrompts() {
-    if (!key) return;
-    var force = /[?&]photos=1\b/.test(location.search), hr = new Date().getHours();
-    if (!force && hr < 16) return;
-    fetch(CHAT + '/api/photo/pending' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { 'Authorization': 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      var host = $('photoPrompts'); if (!host) { host = document.createElement('div'); host.id = 'photoPrompts'; host.style.cssText = 'padding:0 16px'; $('msgs').parentNode.insertBefore(host, $('msgs')); }
-      host.textContent = '';
-      (d.jobs || []).forEach(function (j) {
-        var c = document.createElement('div'); c.className = 'dcard'; c.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:14px;background:#232A16;border:1px solid rgba(180,238,58,.35)';
-        var q = document.createElement('div'); q.textContent = 'Share today’s ' + j.count + ' photo' + (j.count === 1 ? '' : 's') + ' from ' + j.name + ' with ' + (j.first || 'the client') + '?'; c.appendChild(q);
-        var act = function (yes) { Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.disabled = true; });
-          fetch(CHAT + '/api/photo/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ job: j.job, date: j.date, yes: yes, zz: /[?&]zz=1\b/.test(location.search) }) }).then(function (r) { return r.json(); }).then(function (x) { c.textContent = yes ? (x.ok ? 'Shared ' + x.shared + ' photo' + (x.shared === 1 ? '' : 's') + ' with ' + (j.first || 'the client') + '.' : 'That did not share. Nothing changed.') : 'Kept internal.'; }, function () { c.textContent = 'That did not go through. Nothing changed.'; }); };
-        var y = document.createElement('button'); y.type = 'button'; y.className = 'chip'; y.textContent = 'Yes, share'; y.onclick = function () { act(true); };
-        var nn = document.createElement('button'); nn.type = 'button'; nn.className = 'chip'; nn.style.marginLeft = '8px'; nn.textContent = 'Keep internal'; nn.onclick = function () { act(false); };
-        c.appendChild(y); c.appendChild(nn); host.appendChild(c);
-      });
-    }).catch(function () { });
-  }
-  photoPrompts();
 
   // ---------- box: autogrow, Enter to send on a computer, mic ----------
   box.addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 200) + 'px'; });
