@@ -90,12 +90,12 @@
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
   } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
+      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
     });
   }
 
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', admin_cards: 'Admin and accounting cards' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', admin_cards: 'Admin and accounting cards' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
