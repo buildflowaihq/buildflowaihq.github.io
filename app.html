@@ -10,6 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16181B">
 <script>
+/* Old home-screen icons and links carry ?k=<old key>. Once this device holds a real sign-in (bf_ token), ignore and strip that old key before anything reads it, so the icon opens straight in and never bounces to sign-in. */
+(function () { try { var u = new URL(location.href), k = u.searchParams.get('k'), s = localStorage.getItem('abf_k'); if (k && s && /^bf_/.test(s) && !/^bf_/.test(k)) { u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { } })();
+</script>
+<script>
 /* PRACTICE MODE SAFETY (Michael 12/3): when the link has zz=1, or the message/invite is for a zz- job, every outgoing email, message and invite goes ONLY to mike@kdbla.com,
    and contracts / e-sign are not sent at all. One chokepoint on every send, so new buttons are covered too. Normal jobs are untouched. */
 (function () {
@@ -1905,7 +1909,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612032215"></script>
+<script src="auth.js?v=202612032300"></script>
 <script src="bell.js?v=202612032345"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261203e"></script>
