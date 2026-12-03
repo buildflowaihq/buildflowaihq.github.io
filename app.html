@@ -1766,7 +1766,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <link rel="stylesheet" href="finance.css?v=202612030530">
 <script src="auth.js?v=202612030530"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=20261203b"></script>
+<script src="entry-confirm.js?v=20261203c"></script>
 <script src="finance.js?v=202612030640"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
@@ -2339,12 +2339,14 @@ window.dashJobMounted = function (el, job) {
   };
   function drawConfirm(host, msg) {
     var c = msg.card;
-    if (c.type === 'budget' && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
+    if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
     }
     BFConfirm.mount(host, c, { config: BFC_CFG, values: msg.edits, done: msg.cardDone,
       onEdit: function (v) { msg.edits = Object.assign({}, v); save(); },
+      onJob: function (card, pj) { if (card.type !== 'budget') return null; if (msg.edits) delete msg.edits.code; card.checking = true; return budgetLookup(card).then(function () { card.checking = false; save(); }, function (e) { card.checking = false; card.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); }); },
+      onRedraw: function () { redraw(); },
       readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
