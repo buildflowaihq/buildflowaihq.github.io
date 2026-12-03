@@ -15,7 +15,7 @@
   function css() {
     if (document.getElementById('bell-css')) return;
     var s = document.createElement('style'); s.id = 'bell-css';
-    s.textContent = '#bellBtn{position:relative;flex:none;font:inherit;min-height:40px;min-width:40px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.3));background:none;color:inherit;cursor:pointer;padding:6px 9px}' +
+    s.textContent = '#bellBtn{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14.5px;min-height:40px;min-width:40px;border-radius:999px;border:1px solid var(--accent,#c9a96b);background:rgba(201,169,107,.12);color:var(--accent,#c9a96b);cursor:pointer;padding:6px 12px;font-weight:600}@media (max-width:520px){#bellBtn .lb{display:none}#bellBtn{padding:6px 9px}}' +
       '#bellBtn .bd{position:absolute;top:-5px;right:-5px;background:#d04a3a;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}' +
       '#bellPanel{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:56px 12px 12px;overflow:auto}' +
       '#bellPanel .bc{width:100%;max-width:520px;background:var(--bg,#0e1511);color:var(--ink,#f2ebdd);border:1px solid var(--line,rgba(255,255,255,.2));border-radius:14px;padding:14px;font:15px/1.4 system-ui,-apple-system,sans-serif}' +
@@ -33,7 +33,7 @@
     var top = document.querySelector('.top'); if (!top) return false;
     css();
     var b = document.createElement('button'); b.type = 'button'; b.id = 'bellBtn'; b.setAttribute('aria-label', 'Notifications');
-    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="lb">Alerts</span>';
     var call2 = document.getElementById('call'); top.insertBefore(b, call2 || null);
     b.addEventListener('click', function () { S.open = true; draw(); refresh(); });
     return true;
