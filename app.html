@@ -1166,7 +1166,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function noMoney() { return isSub() || isField(); }
   var SUB_NO = /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/;
   var FIELD_NO = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|ctven|ctint|ctcl)$/;
-  window.dashRole = function () { try { if (DATA && DATA.jobs) render(); } catch (e) { } };
+  // Web meeting button: Michael (as before) and any staff login whose role allows it (setting schedule_meetings, per client and per person). Never subs.
+  function canMeet() { var r = roleOf(); if (!r || r === 'sub') return false; if (DATA.me && DATA.me.trade) return false; var p = window.__bfPerms || {}; return p.schedule_meetings !== false; }
+  function meetOn() { if (S.real && !S.ro && canMeet()) { S.real.lead = true; S.lead = true; } }
+  window.dashRole = function () { try { meetOn(); if (DATA && DATA.jobs) render(); } catch (e) { } };
   // Deep link read once at load (the shell may change or ignore the URL later): applies to the first render of that job.
   var BOOT = null; try { var bq = new URLSearchParams(location.search), bc = bq.get('dc'); if (bc && DCMAP[bc]) { BOOT = { page: DCMAP[bc], job: bq.get('job') || bq.get('dv') || '', t: Date.now() }; } } catch (e) { }
   function curPage() {
@@ -1233,7 +1236,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0];
     return '<div class="dk-top"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function allPage(p) {
@@ -1553,7 +1556,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var d = $('dash-dlg'), m = d.__m, err = d.querySelector('.dlg-err');
     if (!S.cal) { showErr(err, 'The company calendar isn’t connected yet.'); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
-    post({ action: 'meeting', k: S.key, meeting: m })
+    (!(/^bf_[a-f0-9]+$/.test(String(S.key || '')) && roleOf() && roleOf() !== 'operator') ? post({ action: 'meeting', k: S.key, meeting: m }) : fetch(S.base + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.key }, body: JSON.stringify({ meeting: m }) }).then(function (r) { return r.json(); }).then(function (d) { return d && d.ok ? d : { ok: false, error: (d && d.error) || 'unknown' }; }))
       .then(function (r) { if (!r.ok) throw new Error(r.error); closeDlg(); toast('Invite sent. The Google Meet link is in it.'); loadCal(); })
       .catch(function (x) { btn.disabled = false; btn.textContent = 'Send invite'; showErr(err, /unknown_action/.test(x.message) ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out. Try again in a moment.'); });
   }
@@ -1788,6 +1791,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (opts.trade) DATA.me.trade = String(opts.trade);
     S.views = (opts.viewAs && opts.viewAs.length) ? opts.viewAs : null;   // [{id,name,lead,contract}] people this person may view as
     S.ro = false; S.real = { id: DATA.me.id, name: DATA.me.name, lead: S.lead, contract: S.contract, presale: S.presale };
+    meetOn();
     if (opts.tz) S.tz = opts.tz;
     S.presale = !!opts.presale;   // show Pre-sale jobs (Michael only until reviewed)
     if (opts.fin) S.fin = opts.fin;
@@ -1830,7 +1834,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612031230"></script>
+<script src="auth.js?v=202612031900"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261203d"></script>
 <script src="finance.js?v=202612030640"></script>
@@ -2341,7 +2345,8 @@ window.dashJobMounted = function (el, job) {
         if (!v.date || !v.time) return Promise.reject(new Error('Pick a date and time.'));
         var first = (c.attendees || []).filter(function (x) { return x.email === at[0]; })[0] || {};
         var m = { job: c.job || '', lead: { name: first.name || at[0], email: at[0] }, title: v.title, date: v.date, time: v.time, minutes: +v.minutes || 30, attendees: at, note: v.note, record: true };
-        return fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) }).then(function (r) { return r.json(); })
+        var viaChat = /^bf_[a-f0-9]+$/.test(String(key || '')) && !!window.__bfRole && window.__bfRole !== 'operator';   // real staff logins go through the chat worker; Michael and old keys keep the direct path
+        return (viaChat ? fetch(CHAT + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ meeting: m }) }) : fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) })).then(function (r) { return r.json(); })
           .then(function (r) { if (!r.ok) throw new Error(/unknown_action/.test(r.error || '') ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out.'); return 'Invite sent. The Google Meet link is in it.'; });
       }
     }
