@@ -1760,7 +1760,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <link rel="stylesheet" href="finance.css?v=202612030530">
 <script src="auth.js?v=202612030530"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=20261202"></script>
+<script src="entry-confirm.js?v=20261203a"></script>
 <script src="finance.js?v=202612030640"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
@@ -2161,6 +2161,42 @@ window.dashJobMounted = function (el, job) {
       }
     }
   };
+  var FINW = 'https://kdb-finance.mekovacs22.workers.dev', finPost = function (path, body) { return fetch(FINW + '/api/' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer from finance.' }; }); }); };
+  var moneyTxt = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  ACT.po = {   // purchase order pop-up: saves a draft PO in the job's finance, and approves it only when asked (owner). Never emailed to the vendor from here.
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the cost.'));
+      return finPost('po/save', { job: c.job, title: v.title, vendor: { name: v.vendor, email: String(v.vendorEmail || '').trim() }, lines: [{ desc: v.title, cost_code: v.costcode || '', qty: 1, unit_cost: amt }] }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
+        var po = r.po || {}, who = po.number || 'the PO';
+        if (v.approve !== 'yes') return 'Saved ' + who + ' as a draft (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor.';
+        return finPost('po/act', { job: c.job, id: po.id, action: 'approve' }).then(function (a) { return a.ok ? 'Saved and approved ' + who + ' (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor yet.' : 'Saved ' + who + ' as a draft, but it was not approved: ' + (a.error || 'not allowed') + '.'; });
+      });
+    }
+  };
+  ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!v.code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line and add the new budget.'));
+      var row = (c.rows || []).filter(function (x) { return x.code === v.code; })[0];
+      return finPost('budget/save', { job: c.job, rows: [{ code: v.code, original: amt }] }).then(function (r) {
+        if (!r.ok) throw new Error(/owner|403|only/i.test(String(r.error || '')) ? 'Only the owner can change a budget. Nothing changed.' : (r.error || 'That did not save. Nothing changed.'));
+        return 'Budget for ' + v.code + ' is now ' + moneyTxt(amt) + (row ? ' (was ' + moneyTxt(row.original) + ')' : '') + ' on ' + (c.jobName || c.job) + '.';
+      });
+    }
+  };
+  function budgetLookup(c) {   // finds the real budget line(s) for the words the person said ("HVAC"), so the card can show was and now before anything saves
+    var term = String(c.code || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+    return fetch(FINW + '/api/job?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'finance');
+      var rows = ((r.rollup && r.rollup.budget) || []).map(function (x) { return { code: x.code, name: x.name, category: x.category || '', original: x.original, actual: x.actual }; });
+      c.rows = rows;
+      var words = term.split(' ').filter(function (w) { return w.length > 1; }), hay = function (x) { return (x.code + ' ' + x.name + ' ' + x.category).toLowerCase(); };
+      var exact = rows.filter(function (x) { return String(x.code).toLowerCase() === term; });
+      var hits = exact.length ? exact : words.length ? rows.filter(function (x) { return words.every(function (w) { return hay(x).indexOf(w) >= 0; }); }) : [];
+      c.options = hits.length ? hits : null; c.code = hits.length === 1 ? hits[0].code : '';
+      if (c.name) c.name = '';
+    });
+  }
   try { redraw(); } catch (e) {}
   var BFC_CFG = { holdClientSends: true, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; } }).catch(function () {}); } catch (_) {}
@@ -2169,13 +2205,33 @@ window.dashJobMounted = function (el, job) {
     if (ACT[t]) return;
     ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function () { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.'; }); } };
   });
+  ACT.message = {   // message pop-up: team and sub messages email out (held to approved addresses) and land in the job thread; anything to a client stays a draft until client sends are switched on
+    send: function (v, c, photos, x) {
+      var held = (x && x.hold) || v.audience === 'client';
+      if (held) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. Save this as a DRAFT message to the CLIENT on ' + (c.jobName || c.job) + ' and do not send it: ' + JSON.stringify(v); return fileRequest(txt, []).then(function () { return 'Saved as a draft. Nothing was sent to the client.'; }); }
+      var to = String(v.to || '').split(/[,;\s]+/).filter(Boolean);
+      if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to as full email addresses.'));
+      if (!String(v.subject || '').trim() || !String(v.body || '').trim()) return Promise.reject(new Error('Add a subject and a message.'));
+      return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: [] } }) }).then(function (r) { return r.json(); }).then(function (r) {
+        if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
+        if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
+        if (!r.ok) throw new Error('That didn\u2019t send. Nothing went out. Try again in a moment.');
+        try { fetch(CHAT + '/api/dash/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, title: v.subject, to: to.join(', '), body: v.body, audience: v.audience }) }).catch(function () {}); } catch (e) {}
+        return 'Sent to ' + to.join(', ') + '.';
+      });
+    }
+  };
   function drawConfirm(host, msg) {
     var c = msg.card;
+    if (c.type === 'budget' && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
+      c._lk = 1; c.checking = true;
+      budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
+    }
     BFConfirm.mount(host, c, { config: BFC_CFG, values: msg.edits, done: msg.cardDone,
       onEdit: function (v) { msg.edits = Object.assign({}, v); save(); },
       readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
-      execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos); },
+      execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
       onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); },
       onDiscard: function () { msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }

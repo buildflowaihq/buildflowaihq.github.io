@@ -84,9 +84,9 @@
       effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
     },
     todo: {
-      review: 'none', area: 'To-do', noun: 'To-do', verb: 'New', confirm: 'Add To-do',
+      review: 'quick', area: 'To-do', noun: 'To-do', verb: 'New', confirm: 'Add To-do',
       fields: function (c) { return [{ k: 'title', l: 'To-do', v: c.title }, { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'assignee', l: 'Assigned to', v: c.assignee || '' }]; },
-      effects: function (c, v) { return ['Adds a To-do' + (v.assignee ? ' for ' + esc(v.assignee) : '') + (v.due ? ', due ' + fmtDate(v.due) : '') + '.', v.due ? 'Dated, so it shows on the calendar and in To-dos.' : 'No date, so it shows only in To-dos.']; }
+      effects: function (c, v) { return ['Adds the To-do \u201c' + esc(v.title) + '\u201d' + (v.assignee ? ' for ' + esc(v.assignee) : '') + (v.due ? ', due ' + fmtDate(v.due) : '') + '.', v.due ? 'Dated, so it shows on the calendar and in To-dos.' : 'No date, so it shows only in To-dos.']; }
     },
     message: {
       review: 'full', area: 'Messaging', noun: 'Message', verb: 'New', confirm: 'Send', clientTab: true,
@@ -117,9 +117,18 @@
       client: function (c, v, cfg) { return '<h4>Invoice</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.note) + '</p><table><tr class="t"><td>Amount due</td><td class="r">' + money(v.amount) + '</td></tr></table><p class="m">Due ' + fmtDate(v.due) + '</p>'; }
     },
     po: {
-      review: 'full', area: 'Purchase Orders', noun: 'Purchase Order', verb: 'New', confirm: 'Save draft PO',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '' }]; },
-      effects: function (c, v) { return ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the sub until you approve it.']; }
+      review: 'full', area: 'Purchase Orders', noun: 'Purchase Order', verb: 'New', confirm: 'Save PO', touchesMoney: 1,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'vendorEmail', l: 'Vendor email', v: c.vendorEmail || '', half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'approve', l: 'After saving', v: 'no', select: [['no', 'Keep as a draft'], ['yes', 'Approve it (owner only)']] }]; },
+      effects: function (c, v) { return v.approve === 'yes' ? ['Saves the purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + ' and approves it.', 'Approved means it counts as a committed cost on the budget. Only an owner can approve.', 'It is NOT emailed to the vendor. Sending it is a separate step on the Purchase Orders page.'] : ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the vendor until you approve and send it.']; },
+      valid: function (v) { return !String(v.vendor || '').trim() || !String(v.title || '').trim() ? 'Add the vendor and a title.' : !(Number(v.amount) > 0) ? 'Add the cost.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v.vendorEmail || '').trim()) ? 'Add the vendor\u2019s email (a full address). It is only used when you send the PO later.' : ''; }
+    },
+    budget: {
+      review: 'full', area: 'Job Costing Budget', noun: 'Budget change', verb: 'Edit', confirm: 'Change budget', touchesMoney: 1, effectsHead: 'When you change it',
+      fields: function (c) { var rs = c.options || c.rows || []; return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, rs.length > 1 || !c.code ? { k: 'code', l: 'Budget line', v: c.code || '', half: 1, select: [['', 'Pick a line\u2026']].concat(rs.map(function (r) { return [r.code, r.code + (r.name && r.name !== r.code ? ' \u00b7 ' + r.name : '') + ' (' + money(r.original) + ')']; })) } : { k: 'code', l: 'Budget line', v: c.code, ro: 1, half: 1 }, { k: 'amount', l: 'New budget', v: c.amount, type: 'number', half: 1 }]; },
+      ripple: function (c, v) { var rs = (c.options || c.rows || []).slice(0, 10); if (!rs.length) return null; return { head: 'Budget lines', cols: ['Line', 'Budget now', 'Spent'], rows: rs.map(function (r) { return [(r.code === v.code ? '\u25b6 ' : '') + r.code + (r.name && r.name !== r.code ? ' \u00b7 ' + r.name : ''), money(r.original), money(r.actual)]; }) }; },
+      effects: function (c, v) { var r = (c.rows || []).filter(function (x) { return x.code === v.code; })[0], was = r ? Number(r.original) : 0, d = (Number(v.amount) || 0) - was; return [r ? 'Changes the budget for ' + esc(r.code) + ' from ' + money(was) + ' to ' + money(v.amount) + ' (' + (d >= 0 ? '+' : '\u2212') + money(Math.abs(d)) + ').' : 'Pick the budget line to change.', 'Projected profit and the Job Costing page update at once. Change orders, purchase orders and bills still add on top of this number.', 'Owner only. Saved in the activity log as \u201cjob budget edited\u201d. Nothing goes to the client.']; },
+      gate: function (c) { return c.lookupError ? { block: c.lookupError } : (c.rows && !c.rows.length) ? { block: 'This job has no budget loaded yet, so there is nothing to change.' } : c.checking ? { block: 'Loading the job\u2019s budget\u2026' } : null; },
+      valid: function (v, c) { return !v.code ? 'Pick which budget line to change.' : !(Number(v.amount) >= 0) || v.amount === '' ? 'Add the new budget (zero or more).' : ''; }
     }
   };
 
