@@ -1463,7 +1463,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     d.hidden = false; return d;
   }
   function closeDlg() { var d = $('dash-dlg'); if (d) d.hidden = true; }
-  function nextHour() { var d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); return d; }
+  function timeSel(name, t) {   // 15-minute dropdown, 7:00 AM to 7:00 PM (type to jump); value is HH:MM. A time outside the range rolls to the next morning.
+    var h = t.getHours(), m = t.getMinutes(), val = ('0' + h).slice(-2) + ':' + ('0' + (Math.round(m / 15) * 15 % 60)).slice(-2);
+    if (h < 7) val = '07:00'; else if (h > 19 || (h === 19 && m > 0)) val = '09:00';
+    var o = ''; for (var x = 7 * 60; x <= 19 * 60; x += 15) { var hh = Math.floor(x / 60), mm = x % 60, v = ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2), lab = ((hh + 11) % 12 + 1) + ':' + ('0' + mm).slice(-2) + (hh < 12 ? ' AM' : ' PM'); o += '<option value="' + v + '"' + (v === val ? ' selected' : '') + '>' + lab + '</option>'; }
+    return '<select name="' + name + '" required>' + o + '</select>';
+  }
+  function nextHour() { var d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); if (d.getHours() > 19) { d.setDate(d.getDate() + 1); d.setHours(9); } return d; }
   function post(payload) {
     return fetch(S.cal, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function (r) { return r.json(); });
   }
@@ -1475,7 +1481,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var cl = clientsOf(j), t = nextHour();
       dlgShell('Schedule web meeting', '<p class="dlg-sub">' + esc(j.name) + '</p><form class="dlg-f" data-form="meet" data-job="' + id + '">' +
         '<label>Meeting title<input name="title" required value="' + esc(j.name.replace(/^\d+\s+(W |E )?/, '') + ' meeting') + '"></label>' +
-        '<div class="dlg-r"><label>Date<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time<input name="time" type="time" required value="' + t.toTimeString().slice(0, 5) + '"></label>' +
+        '<div class="dlg-r"><label>Date<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time' + timeSel('time', t) + '</label>' +
         '<label>Length<select name="mins"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">90 min</option></select></label></div>' +
         '<label>Who is invited<span class="dlg-h2">One email per line. Client first, then your team.</span><textarea name="who" rows="4">' +
         esc(cl.map(function (c) { return c.email; }).filter(Boolean).concat(Object.keys(PEOPLE).filter(function (k) { return j.team.indexOf(k) >= 0 && k !== DATA.me.id; }).map(function (k) { return PEOPLE[k]; })).join('\n')) + '</textarea></label>' +
@@ -1528,38 +1534,80 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
 
   // ---- Web meeting with someone who is not a job yet (a prospect). Recording goes to the brain's Leads folder; it moves into the job folder if it becomes a job. ----
-  function leadTeam() {   // one row per teammate: a name (not a bare address), once each, Mary at her company address
-    var me = DATA.me.id, seen = {}, out = [];
-    Object.keys(PEOPLE).forEach(function (k) {
-      var em = String(PEOPLE[k] || ''); if (k === me || !/@/.test(em)) return;
-      if (k === 'mary') em = 'mary@kdbla.com';
-      var key = em.toLowerCase(); if (seen[key]) return; seen[key] = 1;
-      out.push({ name: k.charAt(0).toUpperCase() + k.slice(1), email: em });
+  var TZS = [['America/Los_Angeles', 'Pacific'], ['America/Denver', 'Mountain'], ['America/Chicago', 'Central'], ['America/New_York', 'Eastern']];
+  function tzName(z) { var f = TZS.filter(function (x) { return x[0] === z; })[0]; return f ? f[1] : String(z || '').split('/').pop().replace(/_/g, ' '); }
+  function tzParts(ms, zone) { var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach(function (x) { o[x.type] = x.value; }); return o; }
+  function tzOffset(ms, zone) { var o = tzParts(ms, zone); return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute) - Math.floor(ms / 60000) * 60000; }
+  function tzInstant(zone, date, time) { var a = date.split('-').map(Number), b = time.split(':').map(Number), g = Date.UTC(a[0], a[1] - 1, a[2], b[0], b[1]); var t = g - tzOffset(g, zone); return g - tzOffset(t, zone); }   // the moment when the wall clock in `zone` reads date + time
+  function tzWall(ms, zone) { var o = tzParts(ms, zone); return { date: o.year + '-' + o.month + '-' + o.day, time: o.hour + ':' + o.minute }; }
+  function tzClock(ms, zone) { return new Date(ms).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }); }
+  var LEAD_TEAM = null;   // everyone on the Team screen, once each (fetched once; falls back to the known team)
+  function leadZones() { var z = TZS.map(function (x) { return x[0]; }); if (S.tz && z.indexOf(S.tz) < 0) z.unshift(S.tz); return z; }
+  function leadTeamFallback() {
+    var base = [['Kyle', 'kyle@kdbla.com'], ['Mary', 'mary@kdbla.com'], ['Sam', 'sam@kdbla.com'], ['Julio', 'julio@kdbla.com']];
+    Object.keys(PEOPLE).forEach(function (k) { var em = String(PEOPLE[k] || ''); if (/@/.test(em)) base.push([k.charAt(0).toUpperCase() + k.slice(1), k === 'mary' ? 'mary@kdbla.com' : em]); });
+    return base.map(function (x) { return { name: x[0], email: x[1] }; });
+  }
+  function leadTeamClean(list) {
+    var me = String((DATA.me && DATA.me.name) || '').toLowerCase().split(' ')[0], seen = {}, out = [];
+    (list || []).forEach(function (x) {
+      var em = String(x.email || '').trim().toLowerCase(), nm = String(x.name || '').trim();
+      if (!em) return;
+      if (em === 'mary@aramyankovacsdesign.com') em = 'mary@kdbla.com';
+      if (x.disabled) { seen[em] = 1; return; }   // a turned-off login stays off the list even if the built-in list names them
+      if (seen[em]) return; if (/^(mike|michael)(\+|@)/.test(em) || em === 'mike@kdbla.com') return;   // the person scheduling is already in it
+      if (!nm) nm = em.split('@')[0].replace(/^./, function (c) { return c.toUpperCase(); });
+      if (me && nm.toLowerCase().split(' ')[0] === me) return;
+      seen[em] = 1; out.push({ name: nm, email: em });
     });
+    out.sort(function (a, b) { return a.name.localeCompare(b.name); });
     return out;
   }
+  function leadTeamHtml(team, picked) {
+    return team.length ? team.map(function (m) { return '<label class="dlg-fl"><input type="checkbox" name="team" value="' + esc(m.email) + '"' + (picked[m.email] ? ' checked' : '') + '> <span>' + esc(m.name) + '</span></label>'; }).join('') : '<p class="dlg-sub">No team members found.</p>';
+  }
   function openLead() {
-    var t = nextHour(), team = leadTeam();
-    dlgShell('Schedule web meeting', '<p class="dlg-sub">For anyone who doesn’t have a job yet. Fields marked * are required. The notes are filed under their name until it becomes a job.</p><form class="dlg-f" data-form="lead" novalidate>' +
-      '<div class="dlg-r2l"><label>Name *<input name="ln" required placeholder="e.g. Pat Rivera"></label><label>Email *<input name="le" type="email" required placeholder="name@example.com"></label></div>' +
-      '<label>Meeting title *<input name="title" required value="Introduction meeting"></label>' +
-      '<div class="dlg-r"><label>Date *<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time *<input name="time" type="time" required value="' + t.toTimeString().slice(0, 5) + '"></label>' +
+    var t = nextHour(), team = leadTeamClean(LEAD_TEAM || leadTeamFallback());
+    dlgShell('Schedule web meeting', '<form class="dlg-f" data-form="lead" novalidate>' +
+      '<fieldset class="dlg-fs"><legend>Who’s invited</legend><div data-leadteam>' + leadTeamHtml(team, {}) + '</div></fieldset>' +
+      '<details class="dlg-fs" data-leadguest><summary>Add someone outside the team (optional)</summary><div class="dlg-r2l"><label>Their name<input name="ln" placeholder="e.g. Pat Rivera"></label><label>Their email<input name="le" type="email" placeholder="name@example.com"></label></div></details>' +
+      '<label>Meeting title *<input name="title" required value="Meeting"></label>' +
+      '<div class="dlg-r"><label>Date *<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time *' + timeSel('time', t) + '</label>' +
       '<label>Length<select name="mins"><option value="30" selected>30 min</option><option value="60">1 hour</option><option value="90">90 min</option></select></label></div>' +
-      (team.length ? '<fieldset class="dlg-fs"><legend>Also invite from your team (optional)</legend>' + team.map(function (m) { return '<label class="dlg-fl"><input type="checkbox" name="team" value="' + esc(m.email) + '"> <span>' + esc(m.name) + '</span></label>'; }).join('') + '</fieldset>' : '') +
+      '<label>Time zone<select name="tz">' + leadZones().map(function (z) { return '<option value="' + esc(z) + '"' + (z === (S.tz || 'America/Los_Angeles') ? ' selected' : '') + '>' + esc(tzName(z)) + (z === (S.tz || 'America/Los_Angeles') ? ' (company)' : '') + '</option>'; }).join('') + '</select></label>' +
       '<label>Note for the invite (optional)<textarea name="note" rows="3" placeholder="What to expect, what to have ready"></textarea></label>' +
-      '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgx>Cancel</button><button type="submit" class="pri" disabled title="Add their name and email first">Review invite</button></div></form>');
-    var f = document.querySelector('form[data-form="lead"]');
-    if (f) { var chk = function () { var v = f.elements, ok = !!v.ln.value.trim() && MAILRE.test(v.le.value.trim()) && !!v.title.value.trim() && !!v.date.value && !!v.time.value; var b = f.querySelector('button.pri'); b.disabled = !ok; b.title = ok ? '' : 'Add their name and email first'; }; f.addEventListener('input', chk); f.addEventListener('change', chk); chk(); }
+      '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgx>Cancel</button><button type="submit" class="pri" disabled title="Tick someone to invite, or add an outside guest">Review invite</button></div></form>');
+    var f = document.querySelector('form[data-form="lead"]'); if (!f) return;
+    var chk = function () {
+      var v = f.elements, n = f.querySelectorAll('input[name=team]:checked').length, nm = v.ln.value.trim(), em = v.le.value.trim(), guest = !!(nm || em);
+      var guestOk = !guest || (!!nm && MAILRE.test(em)), ok = (n > 0 || guest) && guestOk && !!v.title.value.trim() && !!v.date.value && !!v.time.value;
+      var b = f.querySelector('button.pri'); b.disabled = !ok; b.title = ok ? '' : (n === 0 && !guest ? 'Tick someone to invite, or add an outside guest' : guest && !guestOk ? 'Add both their name and a valid email' : 'Fill in the title, date and time');
+    };
+    f.addEventListener('input', chk); f.addEventListener('change', chk); chk();
+    if (!LEAD_TEAM) {
+      fetch(S.base + '/api/auth/users', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        var people = d && Array.isArray(d.people) ? d.people : null; if (!people) { LEAD_TEAM = leadTeamFallback(); return; }
+        LEAD_TEAM = people.map(function (x) { return { name: x.name, email: x.email, disabled: x.disabled }; }).concat(leadTeamFallback());
+        var box = f.querySelector('[data-leadteam]'); if (!box || !document.body.contains(f)) return;
+        var picked = {}; Array.prototype.forEach.call(f.querySelectorAll('input[name=team]:checked'), function (x) { picked[x.value] = 1; });
+        box.innerHTML = leadTeamHtml(leadTeamClean(LEAD_TEAM), picked); chk();
+      }).catch(function () { LEAD_TEAM = leadTeamFallback(); });
+    }
   }
   function reviewLead(f) {
-    var v = f.elements, err = f.querySelector('.dlg-err'), nm = v.ln.value.trim(), em = v.le.value.trim();
-    if (!nm || !MAILRE.test(em)) { showErr(err, 'Add their name and a valid email.'); return; }
+    var v = f.elements, err = f.querySelector('.dlg-err'), nm = v.ln.value.trim(), em = v.le.value.trim(), guest = !!(nm || em);
     var team = Array.prototype.slice.call(f.querySelectorAll('input[name=team]:checked')).map(function (x) { return x.value; });
-    var who = [em].concat(team);
-    var m = { job: '', lead: { name: nm, email: em }, title: v.title.value.trim(), date: v.date.value, time: v.time.value, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };
-    var when = new Date(m.date + 'T' + m.time).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    var body = 'Hi ' + nm.split(' ')[0] + ',\n\nHere is the link for our meeting on ' + when + '.' + (m.note ? '\n\n' + m.note : '') + '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.\n\nThanks,\n' + (DATA.me.name || '');
-    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd><dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd><dt>Notes filed</dt><dd>Under ' + esc(nm) + ' until it becomes a job</dd></dl>' +
+    if (!team.length && !guest) { showErr(err, 'Tick someone to invite, or add an outside guest.'); return; }
+    if (guest && (!nm || !MAILRE.test(em))) { showErr(err, 'Add both their name and a valid email.'); return; }
+    var who = (guest ? [em] : []).concat(team);
+    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, co);
+    var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
+    var m = { job: '', title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone, so the chosen zone is converted here and written into the invite
+    m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
+    if (guest) m.lead = { name: nm, email: em };
+    var when = new Date(ms).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ' + tzName(zone) + ' time';
+    var body = 'Hi' + (guest ? ' ' + nm.split(' ')[0] : '') + ',\n\nHere is the link for our meeting on ' + when + '.' + (v.note.value.trim() ? '\n\n' + v.note.value.trim() : '') + '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.\n\nThanks,\n' + (DATA.me.name || '');
+    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd>' + (zone !== co ? '<dt>Team time</dt><dd>' + esc(tzClock(ms, co) + ' ' + tzName(co)) + '</dd>' : '') + '<dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd></dl>' +
       '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgback="meet" data-job="">Back</button><button type="button" class="pri" data-send="meet">Send invite</button></div>');
     $('dash-dlg').__m = m;
   }
@@ -1580,10 +1628,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       .then(function (r) { if (!r.ok) throw new Error(r.error); closeDlg(); toast(r.test ? 'Test mode: set up for signing, but no emails go out yet.' : 'Sent. The client signs first, then ' + c.csName + ' signs last.'); })
       .catch(function (x) { btn.disabled = false; btn.textContent = 'Send for signature'; showErr(err, /unknown_action/.test(x.message) ? 'Contract sending isn’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out. Try again in a moment.'); });
   }
+  var dlgDown = null; root.addEventListener('mousedown', function (e) { dlgDown = e.target; }, true); root.addEventListener('touchstart', function (e) { dlgDown = e.target; }, true);
   root.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-act]'))) { openDlg(b.getAttribute('data-act'), b.getAttribute('data-job')); return; }
-    if (e.target.closest('[data-dlgx]') || e.target.id === 'dash-dlg') { closeDlg(); return; }
+    if (e.target.closest('[data-dlgx]') || (e.target.id === 'dash-dlg' && dlgDown === e.target)) { closeDlg(); return; }   // the backdrop closes it only when the press AND the release were both on the backdrop, so dragging to select text in a field never closes it
     if ((b = e.target.closest('[data-dlgback]'))) { openDlg(b.getAttribute('data-dlgback'), b.getAttribute('data-job')); return; }
     if ((b = e.target.closest('[data-send]'))) { if (b.getAttribute('data-send') === 'meet') sendMeet(b); else sendContract(b); return; }
   });
