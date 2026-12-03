@@ -2371,6 +2371,24 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.payment = {   // bill payment pop-up: records the payment on the matching approved bill (records only; no money moves)
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the payment amount.'));
+      var vend = String(c.vendor || v.vendor || '').toLowerCase().trim();
+      return fetch(FINW + '/api/list?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'Could not read the bills. Nothing was recorded.');
+        var open = (r.bills || []).filter(function (b) { return b.status === 'approved' && Number(b.remaining) > 0.004 && (!vend || String(b.vendor || '').toLowerCase().indexOf(vend) >= 0 || vend.indexOf(String(b.vendor || '').toLowerCase()) >= 0); });
+        if (!open.length) throw new Error('No approved bill with a balance for ' + (c.vendor || 'that vendor') + ' on this job. Approve the bill first. Nothing was recorded.');
+        var exact = open.filter(function (b) { return Math.abs(Number(b.remaining) - amt) < 0.005; }), fits = open.filter(function (b) { return Number(b.remaining) + 0.004 >= amt; });
+        var pick = (exact.length ? exact : fits).sort(function (a, b) { return String(a.due_date || '').localeCompare(String(b.due_date || '')); })[0];
+        if (!pick) throw new Error('That is more than any open bill for ' + (c.vendor || 'that vendor') + ' (largest balance ' + moneyTxt(Math.max.apply(null, open.map(function (b) { return Number(b.remaining); }))) + '). Nothing was recorded.');
+        return finPost('bill/act', { job: c.job, id: pick.id, action: 'payment', amount: amt, date: v.date || '', method: v.method || 'Check' }).then(function (a) {
+          if (!a.ok) throw new Error(a.error || 'That did not record. Nothing changed.');
+          return 'Recorded ' + moneyTxt(amt) + ' paid to ' + (pick.vendor || c.vendor) + (pick.number ? ' on bill ' + pick.number : '') + '. No money moved from here.';
+        });
+      });
+    }
+  };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount); if (!v.code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line and add the new budget.'));
