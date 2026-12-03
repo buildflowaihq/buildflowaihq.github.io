@@ -75,10 +75,10 @@ const T = { timeout: 8000 };
 try {
   await page.goto(`${base}/${PAGE}?k=${KEY}`, { waitUntil: 'load' });
   // 1. loads with the saved chat; drafts render
-  await page.waitForSelector('#msgs .acard', T).catch(() => {});
-  check(await page.locator('#msgs .acard').count() >= 3, 'saved chat renders its draft cards (email, invite, choice)');
+  await page.waitForSelector('#msgs .bfc, #msgs .acard', T).catch(() => {});
+  check(await page.locator('#msgs .bfc, #msgs .acard').count() >= 3, 'saved chat renders its draft cards (email, invite, choice)');
   check(await page.locator('#msgs .mail').count() === 1, 'saved legacy email draft renders');
-  check(await page.locator('#msgs .acard .ok').count() >= 1, 'sent card shows its done state');
+  check(await page.locator('#msgs .bfc .bfc-ok').count() >= 1, 'sent card shows its done state');
   // 2. input box
   const box = page.locator('#what'); check(await box.isEnabled() && await box.isVisible(), 'input box is visible and enabled');
   check(await page.locator('#send').isEnabled(), 'send button is enabled after load');
@@ -97,8 +97,8 @@ try {
   check(rec.chat.length === 1 && rec.chat[0].messages.at(-1).text === 'how is the weather today' && rec.chat[0].extras === true && rec.chat[0].team.length > 0, 'chat request carries history, extras and team');
   // 5. ask for an email -> draft card renders with fields, attachment, never raw JSON
   await box.fill('send an email to test@example.com with the latest Harriet proposal'); await page.click('#send');
-  await page.waitForFunction(() => document.querySelectorAll('#msgs .acard').length >= 4, null, T).catch(() => {});
-  const cards = page.locator('#msgs .acard'); const last = cards.last();
+  await page.waitForFunction(() => document.querySelectorAll('#msgs .bfc, #msgs .acard').length >= 4, null, T).catch(() => {});
+  const cards = page.locator('#msgs .bfc, #msgs .acard'); const last = cards.last();
   check(await last.locator('input').first().inputValue() === 'test@example.com', 'new email draft shows the recipient');
   check((await last.locator('textarea').inputValue()).includes('attached'), 'new email draft shows the body');
   check(await last.locator('input[type=checkbox]').count() === 1, 'new email draft shows the attachment');
@@ -111,8 +111,8 @@ try {
   const st = await page.locator('#msgs').innerText(); check(/Sent to test@example.com/.test(st), 'email Send shows the Sent confirmation');
   // 7. meeting card + Send; choice buttons
   await box.fill('set up a meeting with sam tomorrow'); await page.click('#send');
-  await page.waitForFunction(() => document.querySelectorAll('#msgs .acard').length >= 5, null, T).catch(() => {});
-  await page.locator('#msgs .acard').last().locator('button.pri', { hasText: 'Send' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#msgs .bfc, #msgs .acard').length >= 5, null, T).catch(() => {});
+  await page.locator('#msgs .bfc, #msgs .acard').last().locator('button.pri', { hasText: 'Send' }).click();
   await page.waitForFunction(() => /Invite sent/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
   check(/Invite sent/.test(await page.locator('#msgs').innerText()), 'meeting Send shows the Invite sent confirmation');
   check(rec.meeting.length === 1 && rec.meeting[0].meeting.attendees.includes('sam@kdbla.com'), 'meeting Send posts the invite (dry run, mocked)');
@@ -127,8 +127,8 @@ try {
   await page.evaluate(() => window.showTab('reqs')); await page.waitForTimeout(250); await page.click('#tabChat'); await page.waitForTimeout(250); // Requests tab hidden (retired 11/24); its screen must still draw
   check(await page.locator('#what').isVisible(), 'tabs switch back to chat');
   // 10. reload with the now-bigger saved chat still works
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#msgs .acard', T).catch(() => {});
-  check(await page.locator('#what').isEnabled() && await page.locator('#msgs .acard').count() >= 4, 'reload with saved drafts keeps input and cards working');
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#msgs .bfc, #msgs .acard', T).catch(() => {});
+  check(await page.locator('#what').isEnabled() && await page.locator('#msgs .bfc, #msgs .acard').count() >= 4, 'reload with saved drafts keeps input and cards working');
   check(rec.filed.length === 0, 'nothing was filed as a request during the run (dry run)');
 } catch (e) { fails.push('FAIL test crashed: ' + e.message); }
 for (const e of errors) fails.push('FAIL ' + e);
