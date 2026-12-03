@@ -13,3 +13,4 @@ jobs:
         with: { node-version: 22 }
       - run: npm i --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium
       - run: node test/smoke/smoke.mjs app.html   # the live page (requests-preview/app.html is now only a redirect to it)
+      - run: node test/smoke/popups.mjs app.html
