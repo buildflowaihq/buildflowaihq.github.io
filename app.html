@@ -2418,6 +2418,18 @@ window.dashJobMounted = function (el, job) {
         .catch(function (e) { throw new Error((done ? 'Added ' + done + ' of ' + items.length + ' items, then it stopped: ' : 'Nothing was added: ') + e.message); });
     }
   };
+  ACT.dailylog = {   // daily log pop-up: saves a real log on the job (shows in Daily Logs). Visible to the client only if you pick Client and team.
+    send: function (v, c) {
+      var notes = String(v.notes || '').trim(); if (!notes) return Promise.reject(new Error('Write what happened on site.'));
+      var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : new Date().toISOString().slice(0, 10);
+      return fetch(CHAT + '/api/dash/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, entries: [{ date: date, title: 'Daily log', author: '', visibility: v.share === 'client' ? 'Client' : 'Internal', text: notes, source: 'Ask BF' }] }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : r.error);
+          var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
+          return n ? 'Posted the daily log on ' + (c.jobName || c.job) + ' for ' + date + (v.share === 'client' ? ' (the client can see it).' : ' (team only).') : 'That exact log is already on ' + (c.jobName || c.job) + '. Nothing was added.';
+        });
+    }
+  };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount); if (!v.code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line and add the new budget.'));
