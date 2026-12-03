@@ -1361,9 +1361,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var j = job(id); btn.disabled = true; btn.textContent = 'Sending…';
     window.bfSendMail(to, c.subject, c.body).then(function (r) {
       if (r && r.ok) {
-        var list = sentLoad(id); list.unshift({ title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: c.body, audience: c.a, sent: 1 });
-        try { localStorage.setItem(sentKey(id), JSON.stringify(list.slice(0, 50))); } catch (x) { }
-        S.mc = null; S.maud = 'all'; render(); toast('Sent to ' + to.join(', ') + '.');
+        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: c.body, audience: c.a, sent: 1 };
+        // The sent message is saved on the server for the job, so everyone who sees the job sees it (Buildertrend does the same). This browser keeps a copy only if the save fails.
+        var done = function (saved) {
+          if (saved) { try { var hh = (DATA.history = DATA.history || {}); hh[id] = hh[id] || {}; hh[id].messages = [rec].concat(hh[id].messages || []); } catch (x) { } }
+          else { var list = sentLoad(id); list.unshift(rec); try { localStorage.setItem(sentKey(id), JSON.stringify(list.slice(0, 50))); } catch (x) { } }
+          S.mc = null; S.maud = 'all'; render(); toast('Sent to ' + to.join(', ') + '.');
+        };
+        fetch(S.base + '/api/dash/message', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: id, title: c.subject, to: to.join(', '), body: c.body, audience: c.a }) })
+          .then(function (x) { return x.json().catch(function () { return {}; }); }).then(function (x) { done(!!(x && x.ok)); }, function () { done(false); });
       } else {
         btn.disabled = false; btn.textContent = 'Send';
         toast(r && r.error === 'held_for_approval' ? 'That address isn’t on the approved list yet, so it was saved as a draft in your Gmail. Nothing went out.' : r && r.error === 'not_enabled' ? 'One-tap sending isn’t switched on for you yet. Nothing was sent.' : 'That didn’t send. Nothing went out. Try again in a moment.');
