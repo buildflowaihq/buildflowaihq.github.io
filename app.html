@@ -1523,7 +1523,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var d = $('dash-dlg'), m = d.__m, err = d.querySelector('.dlg-err');
     if (!S.cal) { showErr(err, 'The company calendar isn’t connected yet.'); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
-    (S.real && S.real.id === 'michael' ? post({ action: 'meeting', k: S.key, meeting: m }) : fetch(S.base + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.key }, body: JSON.stringify({ meeting: m }) }).then(function (r) { return r.json(); }).then(function (d) { return d && d.ok ? d : { ok: false, error: (d && d.error) || 'unknown' }; }))
+    (!(/^bf_[a-f0-9]+$/.test(String(S.key || '')) && roleOf() && roleOf() !== 'operator') ? post({ action: 'meeting', k: S.key, meeting: m }) : fetch(S.base + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.key }, body: JSON.stringify({ meeting: m }) }).then(function (r) { return r.json(); }).then(function (d) { return d && d.ok ? d : { ok: false, error: (d && d.error) || 'unknown' }; }))
       .then(function (r) { if (!r.ok) throw new Error(r.error); closeDlg(); toast('Invite sent. The Google Meet link is in it.'); loadCal(); })
       .catch(function (x) { btn.disabled = false; btn.textContent = 'Send invite'; showErr(err, /unknown_action/.test(x.message) ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out. Try again in a moment.'); });
   }
@@ -2312,7 +2312,7 @@ window.dashJobMounted = function (el, job) {
         if (!v.date || !v.time) return Promise.reject(new Error('Pick a date and time.'));
         var first = (c.attendees || []).filter(function (x) { return x.email === at[0]; })[0] || {};
         var m = { job: c.job || '', lead: { name: first.name || at[0], email: at[0] }, title: v.title, date: v.date, time: v.time, minutes: +v.minutes || 30, attendees: at, note: v.note, record: true };
-        var viaChat = String(window.__bfMe || '') !== 'michael';
+        var viaChat = /^bf_[a-f0-9]+$/.test(String(key || '')) && !!window.__bfRole && window.__bfRole !== 'operator';   // real staff logins go through the chat worker; Michael and old keys keep the direct path
         return (viaChat ? fetch(CHAT + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ meeting: m }) }) : fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) })).then(function (r) { return r.json(); })
           .then(function (r) { if (!r.ok) throw new Error(/unknown_action/.test(r.error || '') ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out.'); return 'Invite sent. The Google Meet link is in it.'; });
       }
