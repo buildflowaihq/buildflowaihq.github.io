@@ -416,6 +416,7 @@
     }
     if (k === 'co') {
       if (r.status === 'draft') h += b('save', 'Save') + b('send', 'Send to client for approval') + (!S.ed.isNew ? (can ? b('manual', 'Approve for client…', 'alt') : '') + b('del', 'Delete', 'alt') : '');
+      if (r.status === 'pending' && r.signing) h += b('signlink', 'Open signing page (test)', 'alt');
       if (r.status === 'pending') h += b('recall', 'Edit (cancels the sent link)', 'alt') + (can ? b('manual', 'Approve for client…', 'alt') : '') + b('void', 'Void', 'alt');
       if (r.status === 'approved') h += b('void', 'Void (removes it from price and budget)', 'alt');
       if (r.status === 'declined') h += b('void', 'Void', 'alt');
@@ -604,6 +605,13 @@
     if (a === 'close') return closeEditor();
     if (a === 'cancel-review') { S.review = null; return drawEditor(); }
     if (a === 'save') return save();
+    if (a === 'signlink') return call('GET', 'co/test-signing-link?id=' + encodeURIComponent(r.id)).then(function (res) {   // test documents only; the server refuses live ones and non owner/office roles
+      if (!res || !res.ok) return flash((res && res.error) || 'Could not get the signing page.', true);
+      if (!res.links || !res.links.length) return flash('No test signing link for this change order. Live ones are emailed to the signer.', true);
+      var m = document.querySelector('.bf-modal'), box = m && m.querySelector('.bf-signlinks');
+      if (!box && m) { box = document.createElement('div'); box.className = 'bf-signlinks'; box.style.cssText = 'margin:10px 0;padding:10px;border:1px solid #cfc7b5;border-radius:8px'; m.appendChild(box); }
+      if (box) box.innerHTML = '<b>Test signing pages (nothing is emailed in test mode)</b><br>' + res.links.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.email) + '</a>'; }).join('<br>');
+    });
     if (a === 'work') return actCall('po', 'work', { complete: r.work_status !== 'complete' }).then(function (res) { if (res) afterAct(res, res.po.work_status === 'complete' ? 'Work marked complete.' : 'Work reopened.'); });
     if (a === 'bill_delete' || a === 'payment_delete') { var x = {}; x[btn.dataset.idf] = btn.dataset.idv; return actCall(k, a, x).then(function (res) { if (res) afterAct(res, 'Removed.'); }); }
     if (a === 'send') { return save().then(function (rec) { if (rec) startSend(k); }); }
