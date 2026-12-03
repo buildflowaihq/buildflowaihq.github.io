@@ -2258,10 +2258,17 @@ window.dashJobMounted = function (el, job) {
   // ---------- send ----------
   // Kyle asked (request #62) that all his notes on Nov 23 (Pacific) go to Glenrose; it ends by itself after today.
   function dayJob() { try { var d = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); if (d === '2026-11-23' && String(typeof me !== 'undefined' ? me : '').toLowerCase() === 'kyle') return '3501 Glenrose Ave'; } catch (e) {} return ''; }
-  function fileRequest(what, files) { // files the work in the tracker; the receiver wakes the inbox agent at once
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  function fileRequest(what, files) { // files the work in the tracker; the receiver wakes the inbox agent at once. The tracker can take a while, so the person gets an answer within 5 seconds either way; a late failure is shown when it arrives.
+    var real = fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ k: key, what: what, job: dayJob(), when: '', files: files || [] }) }).then(function (r) { return r.json(); })
-      .then(function (d) { if (!d.ok) throw new Error(d.error || 'fail'); return d; });
+      .then(function (d) { if (!d.ok) throw new Error(d.error === 'link' ? 'This sign-in can\u2019t file requests yet. Tell BuildFlowAI.' : (d.error || 'fail')); return d; });
+    return new Promise(function (resolve, reject) {
+      var settled = false, timer = setTimeout(function () { if (settled) return; settled = true; resolve({ ok: true, slow: true }); }, 5000);
+      real.then(function (d) { if (settled) return; settled = true; clearTimeout(timer); resolve(d); }, function (e) {
+        if (!settled) { settled = true; clearTimeout(timer); reject(e); return; }
+        try { var bn = document.createElement('div'); bn.textContent = 'One request did not go through after all (' + ((e && e.message) || 'error') + '). Please send it again.'; bn.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99998;background:#8a1c1c;color:#fff;padding:10px 12px;border-radius:8px;font:600 14px system-ui,sans-serif'; bn.onclick = function () { bn.remove(); }; document.body.appendChild(bn); setTimeout(function () { bn.remove(); }, 15000); } catch (x) { }
+      });
+    });
   }
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
     var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
@@ -2393,7 +2400,7 @@ window.dashJobMounted = function (el, job) {
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
-    ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function () { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.'; }); } };
+    ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function (d) { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.' + (d && d.slow ? ' (The tracker is slow right now; it will show up shortly.)' : ''); }); } };
   });
   ACT.message = {   // message pop-up: team and sub messages email out (held to approved addresses) and land in the job thread; anything to a client stays a draft until client sends are switched on
     send: function (v, c, photos, x) {
