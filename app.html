@@ -2026,6 +2026,114 @@ window.dashJobMounted = function (el, job) {
     });
   }
 
+
+  // ---------- photos: guess the job, one-tap confirm, file as Internal ----------
+  // Reads GPS and time from the ORIGINAL photo (the resized copy loses them). JPEG only; anything else just has no GPS and the other guesses take over.
+  function exifOf(file) {
+    return new Promise(function (res) {
+      if (!/jpe?g/i.test(file.type || file.name || '')) return res({});
+      var fr = new FileReader();
+      fr.onerror = function () { res({}); };
+      fr.onload = function () {
+        try {
+          var v = new DataView(fr.result), o = 2, out = {};
+          if (v.getUint16(0) !== 0xFFD8) return res({});
+          while (o < v.byteLength - 4) {
+            var mk = v.getUint16(o), len = v.getUint16(o + 2);
+            if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) { out = parseExif(v, o + 10); break; }
+            if ((mk & 0xFF00) !== 0xFF00) break; o += 2 + len;
+          }
+          res(out);
+        } catch (e) { res({}); }
+      };
+      fr.readAsArrayBuffer(file.slice(0, 262144));
+    });
+  }
+  function parseExif(v, t) {
+    var le = v.getUint16(t) === 0x4949, u16 = function (p) { return v.getUint16(p, le); }, u32 = function (p) { return v.getUint32(p, le); };
+    var typeSize = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
+    function ifd(off) {
+      var n = u16(t + off), tags = {};
+      for (var i = 0; i < n; i++) {
+        var e = t + off + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), sz = (typeSize[type] || 1) * cnt, vo = sz > 4 ? t + u32(e + 8) : e + 8;
+        if (type === 2) { var str = ''; for (var k = 0; k < cnt - 1; k++) str += String.fromCharCode(v.getUint8(vo + k)); tags[tag] = str; }
+        else if (type === 5) { var a = []; for (var q = 0; q < cnt; q++) a.push(u32(vo + q * 8) / (u32(vo + q * 8 + 4) || 1)); tags[tag] = a; }
+        else tags[tag] = u32(e + 8);
+      }
+      return tags;
+    }
+    var main = ifd(u32(t + 4)), out = {};
+    if (main[0x8769]) { var ex = ifd(main[0x8769]); var d = ex[0x9003] || ex[0x9004]; if (d) { var m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(d); if (m) out.taken = m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6]; } }
+    if (main[0x8825]) {
+      var g = ifd(main[0x8825]);
+      if (g[2] && g[4] && g[2].length === 3 && g[4].length === 3) {
+        var la = g[2][0] + g[2][1] / 60 + g[2][2] / 3600, lo = g[4][0] + g[4][1] / 60 + g[4][2] / 3600;
+        out.lat = /^S/i.test(g[1] || '') ? -la : la; out.lng = /^W/i.test(g[3] || '') ? -lo : lo;
+      }
+    }
+    return out;
+  }
+  function photoFlow(imgs, what, view, ai, fallback) {
+    var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+    return Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
+      var ex = r[0], data = r[1], g0 = ex.filter(function (e) { return e.lat != null; })[0] || {};
+      data.forEach(function (d, i) { if (ex[i] && ex[i].taken) d.taken = ex[i].taken; });
+      return fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).then(function (g) {
+        if (!g.ok) throw new Error('guess');
+        return new Promise(function (resolve) {
+          var job = g.job, jobs = g.jobs || [], left = 8, timer = null, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
+          var nameOf = function (id) { var j = jobs.filter(function (x) { return x.id === id; })[0]; return j ? j.name.replace(/^\d+\s+(?:[NSEW]\s+)?/i, '') : id; };
+          function done(t) { clearInterval(timer); ai.text = t; resolve(); }
+          function fileNow() {
+            clearInterval(timer); box.textContent = 'Filing ' + word + '…';
+            fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
+              if (!f.ok) throw new Error(f.error || 'file');
+              done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. They are internal, so the client can’t see them.' + (what ? ' Your note went into today’s daily log.' : '') + ' I’ll ask at the end of the day if you want to share them.');
+            }, function () { fallback().then(resolve, resolve); });
+          }
+          function picker() {
+            clearInterval(timer); box.textContent = ''; var l = document.createElement('div'); l.textContent = 'Which job are these ' + word + ' for?'; box.appendChild(l);
+            var sel = document.createElement('select'); sel.style.cssText = 'margin:8px 8px 0 0;padding:8px;border-radius:10px;font:inherit;max-width:100%';
+            var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a job'; sel.appendChild(o0);
+            jobs.forEach(function (j) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; if (j.id === job) o.selected = true; sel.appendChild(o); });
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'File photos'; go.onclick = function () { if (!sel.value) return; job = sel.value; fileNow(); };
+            box.appendChild(sel); box.appendChild(go);
+          }
+          function chip() {
+            box.textContent = ''; var l = document.createElement('div'); l.innerHTML = 'Got ' + word + ' for <b></b> ✓'; l.querySelector('b').textContent = nameOf(job); box.appendChild(l);
+            var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:6px';
+            var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change'; ch.onclick = picker;
+            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File now'; now.onclick = fileNow;
+            box.appendChild(ch); box.appendChild(now); box.appendChild(cnt);
+            var tick = function () { cnt.textContent = 'Filing to this job in ' + left + 's unless you change it.'; };
+            tick(); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
+          }
+          if (job) chip(); else picker();
+        });
+      });
+    }).catch(function () { return fallback(); });
+  }
+  // End-of-day prompt for the owner: one card per job, Yes shares that day's photos with the client, No keeps them internal.
+  function photoPrompts() {
+    if (!key) return;
+    var force = /[?&]photos=1\b/.test(location.search), hr = new Date().getHours();
+    if (!force && hr < 16) return;
+    fetch(CHAT + '/api/photo/pending' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { 'Authorization': 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var host = $('photoPrompts'); if (!host) { host = document.createElement('div'); host.id = 'photoPrompts'; host.style.cssText = 'padding:0 16px'; $('msgs').parentNode.insertBefore(host, $('msgs')); }
+      host.textContent = '';
+      (d.jobs || []).forEach(function (j) {
+        var c = document.createElement('div'); c.className = 'dcard'; c.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:14px;background:#232A16;border:1px solid rgba(180,238,58,.35)';
+        var q = document.createElement('div'); q.textContent = 'Share today’s ' + j.count + ' photo' + (j.count === 1 ? '' : 's') + ' from ' + j.name + ' with ' + (j.first || 'the client') + '?'; c.appendChild(q);
+        var act = function (yes) { Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.disabled = true; });
+          fetch(CHAT + '/api/photo/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ job: j.job, date: j.date, yes: yes, zz: /[?&]zz=1\b/.test(location.search) }) }).then(function (r) { return r.json(); }).then(function (x) { c.textContent = yes ? (x.ok ? 'Shared ' + x.shared + ' photo' + (x.shared === 1 ? '' : 's') + ' with ' + (j.first || 'the client') + '.' : 'That did not share. Nothing changed.') : 'Kept internal.'; }, function () { c.textContent = 'That did not go through. Nothing changed.'; }); };
+        var y = document.createElement('button'); y.type = 'button'; y.className = 'chip'; y.textContent = 'Yes, share'; y.onclick = function () { act(true); };
+        var nn = document.createElement('button'); nn.type = 'button'; nn.className = 'chip'; nn.style.marginLeft = '8px'; nn.textContent = 'Keep internal'; nn.onclick = function () { act(false); };
+        c.appendChild(y); c.appendChild(nn); host.appendChild(c);
+      });
+    }).catch(function () { });
+  }
+  photoPrompts();
+
   // ---------- box: autogrow, Enter to send on a computer, mic ----------
   box.addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 200) + 'px'; });
   box.addEventListener('keydown', function (e) {
@@ -2279,7 +2387,9 @@ window.dashJobMounted = function (el, job) {
       });
     }
     var p;
-    if (files.length) p = asRequest(what || 'Photos and files from the app'); // photos and files always go in as work
+    var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
+    if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
+    else if (files.length) p = asRequest(what || 'Photos and files from the app'); // other files always go in as work
     else p = askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; })
       .then(function (raw) {
         var r = split(raw); ai.text = r.text; ai.sources = r.sources; ai.links = r.links;
