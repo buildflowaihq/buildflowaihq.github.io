@@ -79,7 +79,7 @@
     o.innerHTML = '<div class="c">' + inner + '</div>'; return o;
   }
   function setMsg(t, bad) { var m = document.querySelector('#si .msg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); location.replace(u.pathname + (u.search || '') + u.hash); }
+  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); location.replace(u.pathname + (u.search || '') + u.hash); }
 
   function loadGsi(cid, cb) {
     if (window.google && google.accounts && google.accounts.id) return cb();
