@@ -150,13 +150,15 @@
   function css() { if (cssIn) return; cssIn = true; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 
   function mount(host, card, o) {
-    css(); o = o || {}; var cfg = o.config || {}, T = TYPES[card.type], types = cfg.types || {};
+    css(); o = o || {}; var cfg = o.config || {}, T = TYPES[card.type], types = cfg.types || {};   // a card with no job but the person's own job list (card.jobs) gets a job picker instead of a silent guess
     var tc = types[card.type] || {};
     var el = document.createElement('div'); el.className = 'bfc'; host.appendChild(el);
     if (!T || tc.enabled === false) { el.innerHTML = '<div class="bfc-gone">This kind of entry is not switched on for your company yet.</div>'; return el; }
     var rv = tc.review || T.review || 'full'; if (card.minor && !card.touchesMoney && !card.touchesClient || (rv === 'none' && !card.touchesMoney && !card.touchesClient)) { var mn = document.createElement('div'); mn.className = 'bfc'; mn.innerHTML = '<div class="bfc-body"><b>' + esc(card.summary || (T.effects ? String(T.effects(card, (function(){var q={};T.fields(card).forEach(function(f){q[f.k]=f.v==null?'':String(f.v)});return q})(), cfg)[0]).replace(/<[^>]+>/g, '') : 'Small change')) + '</b><div class="bfc-note" style="margin:6px 0 0">Simple and easy to undo, so no review: applied right away and shown in the activity feed.</div></div>'; el.replaceWith(mn); Promise.resolve(o.execute(card.type, {}, card, {minor: true})).then(function (m) { mn.querySelector('.bfc-note').textContent = '\u2713 ' + m; }, function (e) { mn.querySelector('.bfc-note').textContent = (e && e.message) || 'Not applied.'; }); return mn; }
     var baseLabel = tc.confirm || T.confirm, label = baseLabel, area = tc.area || T.area, noun = tc.noun || T.noun;
     var compact = rv === 'quick' && !(o.values && Object.keys(o.values).length), vals = {}, fields = T.fields(card), tab = 'details', state = 'edit', armed = 0, photos = [], timer = null, rt = null;
+    var needJob = !card.job && (card.jobs || []).length > 0 && card.type !== 'changeorder';
+    if (needJob) { compact = false; fields = fields.map(function (f) { return f.k === 'job' ? { k: 'job', l: 'Job', v: '', half: f.half, select: [['', 'Pick the job\u2026']].concat(card.jobs.map(function (j) { return [j.id, j.name || j.id]; })) } : f; }); }
     fields.forEach(function (f) { vals[f.k] = (o.values && o.values[f.k] != null) ? o.values[f.k] : (f.v == null ? '' : String(f.v)); });
     var orig = {}; fields.forEach(function (f) { orig[f.k] = f.v == null ? '' : String(f.v); });
     var edited = function (k) { return vals[k] !== orig[k]; };
@@ -222,7 +224,9 @@
     function bad(m) { var e = el.querySelector('[data-er]'); if (e) { e.hidden = !m; e.textContent = m || ''; } }
     function confirmNow() {
       Object.keys(vals).forEach(function (k) { vals[k] = String(vals[k]).trim(); });
+      if (needJob && !vals.job) { bad('Pick the job first.'); return; }
       var why = T.valid && T.valid(vals); if (why) { bad(why); return; }
+      if (needJob) { var pj = card.jobs.filter(function (j) { return j.id === vals.job; })[0]; if (pj) { card.job = pj.id; card.jobName = pj.name || pj.id; } }
       if (T.twoStep && !armed) { armed = 1; draw(); clearTimeout(timer); timer = setTimeout(function () { armed = 0; if (state === 'edit') draw(); }, 6000); return; }
       armed = 0; clearTimeout(timer);
       var go = el.querySelector('[data-go]'); go.disabled = true; go.textContent = 'Working…'; bad('');
