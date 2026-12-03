@@ -2204,6 +2204,7 @@ window.dashJobMounted = function (el, job) {
     });
   }
   // ---------- Action cards: the assistant prepares it, you edit and send (nothing goes out until you press Send) ----------
+  var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
       title: 'Email draft', hint: 'Sends from BuildFlowAI in your name, with the files attached. Replies come to you.',
@@ -2246,12 +2247,14 @@ window.dashJobMounted = function (el, job) {
       fields: function (c) {
         var ch = (c.changes || []).map(function (x) { return (x.title || x.id) + ': ' + (x.from || '?') + ' → ' + (x.to || '?'); }).join('\n');
         return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'item', l: 'Item', v: c.title || '', ro: 1 }, { k: 'start', l: 'New start', v: c.to || '', ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from || '', ro: 1, half: 1 },
-          { k: 'chg', l: 'Everything that would shift (' + (c.changes || []).length + ')', v: ch, area: 1, ro: 1 }].concat(c.needsApproval ? [{ k: 'ap', l: 'Needs an owner OK', v: 'This move needs approval from an owner (Kyle or Mary).', ro: 1 }] : []).concat(c.held ? [{ k: 'hd', l: 'Held', v: String(typeof c.held === 'string' ? c.held : JSON.stringify(c.held)), ro: 1 }] : []);
+          { k: 'chg', l: 'Everything that would shift (' + (c.changes || []).length + ')', v: ch, area: 1, ro: 1 }].concat(nzA(c.needsApproval) ? [{ k: 'ap', l: 'Needs an owner OK', v: 'This move needs approval from an owner (Kyle or Mary).', ro: 1 }] : []).concat(nzA(c.held) ? [{ k: 'hd', l: 'Held', v: String(typeof c.held === 'string' ? c.held : JSON.stringify(c.held)), ro: 1 }] : []);
       },
       send: function (v, c) {
-        if (c.cycle) return Promise.reject(new Error('That move would create a loop in the schedule, so it can’t be applied.'));
-        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'move', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })
-          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Moved ' + c.title + ' to ' + ((v && v.start) || c.to) + '. ' + ((r.changes || []).length || (c.changes || []).length) + ' item(s) updated on ' + (c.jobName || c.job) + '.'; });
+        var go = function () { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'move', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })
+          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Moved ' + c.title + ' to ' + ((v && v.start) || c.to) + '. ' + ((r.changes || []).length || (c.changes || []).length) + ' item(s) updated on ' + (c.jobName || c.job) + '.'; }); };
+        if (!nzA(c.cycle)) return go();
+        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })   // a saved card can carry an old loop flag: ask the schedule again before refusing
+          .then(function (r) { return r.json(); }).then(function (r) { if (r && r.cycle === true) throw new Error('That move would create a loop in the schedule, so it can’t be applied.'); return go(); });
       }
     },
     schedadd: {
