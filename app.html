@@ -1326,6 +1326,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var ft = FTAB[curPage()];
       if (ft) [200, 700, 1600, 3000].forEach(function (ms) { setTimeout(function () { var b = document.querySelector('#dash-ext [data-bf-tab="' + ft + '"]'); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }, ms); });
     }
+    else if (S.ro && ((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext')) { $('dash-ext').innerHTML = '<section class="card"><p class="dk-src">Money screens (estimates, bills, invoices, purchase orders, budget) are not shown in “View as”, because they are live and editable. Switch back to yourself to open them. What ' + esc(DATA.me.name) + ' can open comes from their login settings on the Team screen.</p></section>'; }
   }
 
   // ---- "View as": an owner sees another person's real dashboard, read-only. Uses the owner's own key; never acts as the other person. ----
@@ -1726,7 +1727,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     // Pre-sale data lives in tabs named "Pre-sale <tab>" (same columns), so builds that don't know about pre-sale jobs never see it. Merged only where pre-sale is turned on.
     if (S.presale) ['Jobs', 'Job financials', 'Budget by cost code', 'Invoices', 'Bills', 'Purchase orders', 'Change orders', 'Schedule', 'Activity', 'New since yesterday', 'Contacts', 'Files', 'Messages'].forEach(function (n) { if (T['Pre-sale ' + n]) T[n] = (T[n] || []).concat(T['Pre-sale ' + n]); });
     DATA.btWhen = snap.when;
-    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: r.who || '', kind: r.kind || 'Update', text: r.text }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
+    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: r.who || '', kind: r.kind || 'Update', text: String(r.text).replace(/(^|\s)NOT_READ:\s*/g, '$1').replace(/\s{2,}/g, ' ').trim() }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
     (T.Jobs || []).forEach(function (r) {   // a Jobs row marked pre-sale becomes a full job with the same screens
       var nm = String(r.job || r.Job || '').trim(); if (!nm || !(/pre[- ]?(sale|con)/i.test(String(r.status || '')) || (snap.tabs['Pre-sale Jobs'] || []).indexOf(r) >= 0) || jobFor(nm)) return;
       var pal = ['#B8B8C2', '#D9A7C7', '#A7C7D9', '#C7D9A7', '#D9C7A7', '#A7D9C7'], c = r.client || '';
