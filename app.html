@@ -2400,6 +2400,24 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.schedbuild = {   // build-schedule pop-up: adds each item to the job's real schedule one by one (stops and says so if one fails)
+    send: function (v, c) {
+      var items = (c.items || []).filter(function (x) { return x && String(x.title || '').trim(); });
+      if (!items.length) return Promise.reject(new Error('There are no schedule items to add.'));
+      var base = /^\d{4}-\d\d-\d\d$/.test(String(v.start || '')) ? v.start : '';
+      var bad = items.filter(function (x) { return !/^\d{4}-\d\d-\d\d$/.test(String(x.start || base)); });
+      if (bad.length) return Promise.reject(new Error('Every item needs a start date (or set the project start). Nothing was added.'));
+      var done = 0, chain = Promise.resolve();
+      items.forEach(function (x) {
+        chain = chain.then(function () {
+          return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: x.title, start: /^\d{4}-\d\d-\d\d$/.test(String(x.start || '')) ? x.start : base, workDays: Number(x.days) || 1 }) })
+            .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); done++; });
+        });
+      });
+      return chain.then(function () { return 'Added ' + done + ' schedule item' + (done === 1 ? '' : 's') + ' to ' + (c.jobName || c.job) + '. Nothing went to the client or the subs.'; })
+        .catch(function (e) { throw new Error((done ? 'Added ' + done + ' of ' + items.length + ' items, then it stopped: ' : 'Nothing was added: ') + e.message); });
+    }
+  };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount); if (!v.code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line and add the new budget.'));
