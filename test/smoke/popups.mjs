@@ -20,9 +20,10 @@ const cards = {
   client: { type: 'message', job: 'zz-test-sched', jobName: 'ZZ test job', audience: 'client', to: 'jaime@example.com', subject: 'Tile update', body: 'Hi Jaime, tile arrives Friday.' },
   todo: { type: 'todo', job: 'zz-test-sched', jobName: 'ZZ test job', title: 'Touch up paint in hall', due: '2027-01-15', assignee: 'Tony' },
   budget: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'framing', amount: 50000 },
+  pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const chatReply = (last) => { const k = /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
@@ -104,8 +105,17 @@ try {
   const bs = rec.fin.find(x => x.path === '/api/budget/save');
   check(bs && bs.body.rows.length === 1 && bs.body.rows[0].code === '0900 - Framing' && bs.body.rows[0].original === 50000, 'budget confirm saves exactly one row at 50000');
   check(/is now \$50,000/.test(await page.locator('#msgs').innerText()), 'budget result says the new number');
+  // 5b. no job named: the card carries the person's own jobs and asks inside the box; nothing is guessed
+  const nf = rec.fin.length;
+  c = await ask('PO nojob to ABC Plumbing for rough-in, 4500', 7);
+  check(await c.locator('select').first().inputValue() === '' && /Pick the job/.test(await c.innerText()), 'PO with no job named shows a job picker with nothing preselected');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(400);
+  check(/Pick the job first/.test(await c.innerText()) && rec.fin.length === nf, 'PO is refused until a job is picked, and saves nothing');
+  await c.locator('select').first().selectOption('zz-test-sched');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.length === nf) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
+  check(rec.fin.at(-1).path === '/api/po/save' && rec.fin.at(-1).body.job === 'zz-test-sched', 'PO saves on the job the person picked');
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
-  c = await ask('raise HVAC to 6000 on the test job', 7);
+  c = await ask('raise HVAC to 6000 on the test job', 8);
   await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
   const sel = c.locator('select'); check(await sel.count() >= 1 && (await sel.first().inputValue()) === '', 'ambiguous budget word asks which line (nothing preselected)');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
