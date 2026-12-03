@@ -90,7 +90,7 @@
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
   } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } }).catch(function () { });
+      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
     });
   }
 
