@@ -711,7 +711,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612021625";
+(function(){var BUILD="202612030530";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1627,7 +1627,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       ['Actual costs', 'paid bills', money(sum('Budget total: Actual costs'))],
       ['Purchase orders', sum('Purchase orders: count (not voided)') + ' not voided', money(sum('Purchase orders: Cost (not voided)'))],
       ['Bills waiting to pay', sum('Bills: unpaid count') + '', money(sum('Bills: Remaining balance'))],
-      ['Receipts in Bills Inbox', sum('Bills: Inbox count (receipts not yet entered)') + ' not entered yet', money(sum('Bills: Inbox amount'))]];
+      ['Receipts waiting in Bills Inbox', sum('Bills: Inbox count (receipts not yet entered)') + ' still in the Inbox (draft)', money(sum('Bills: Inbox amount'))]];
     DATA.leads = (T.Leads || []).filter(function (l) { return l.lead; }).map(function (l) { return { name: l.lead, client: l.client || '', note: [l.status, l.notes].filter(Boolean).join(' · ') }; });
     var today = DATA.today;
     DATA.btSchedule = (T.Schedule || []).map(function (r) {
@@ -1756,11 +1756,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202611250620">
-<script src="auth.js?v=202612021625"></script>
+<link rel="stylesheet" href="finance.css?v=202612030530">
+<script src="auth.js?v=202612030530"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261202"></script>
-<script src="finance.js?v=202611252145"></script>
+<script src="finance.js?v=202612030530"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
