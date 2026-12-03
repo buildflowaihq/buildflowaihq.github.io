@@ -36,14 +36,14 @@
     var mine = jobsList().filter(function (j) { return j.id === appJobId; })[0]; if (!mine) return Promise.resolve(null);
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
     if (T.portalJobs) return Promise.resolve(find(T.portalJobs));
-    return papi('jobs').then(function (d) { T.portalJobs = d._status === 200 ? d.jobs : []; return find(T.portalJobs); });
+    return papi('jobs').then(function (d) { if (d._status !== 200) { T.portalErr = d.error || 'Could not reach the client portal.'; return null; } T.portalErr = ''; T.portalJobs = d.jobs || []; return find(T.portalJobs); });
   }
   function loadThread() {
     if (!T.visJob) { T.thread = null; return; }
     var job = T.visJob; T.thread = null; T.portalJob = null;
     return portalJobFor(job).then(function (pj) {
       if (T.visJob !== job) return;
-      if (!pj) { T.thread = { error: 'This job has no client portal yet.' }; return draw(); }
+      if (!pj) { T.thread = { error: T.portalErr || 'This job has no client portal yet.' }; return draw(); }
       T.portalJob = pj.id;
       return papi('thread/' + encodeURIComponent(pj.id)).then(function (d) { if (T.visJob !== job) return; T.thread = d._status === 200 ? d : { error: d.error || 'Could not load the conversation.' }; draw(); });
     });
