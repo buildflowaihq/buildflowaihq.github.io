@@ -2389,6 +2389,17 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.invoice = {   // invoice / draw pop-up: saves a DRAFT invoice in the job's finance (never sent to the client from here)
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the invoice amount.'));
+      if (!String(v.title || '').trim()) return Promise.reject(new Error('Add a title (for example Draw 2).'));
+      return finPost('inv/save', { job: c.job, title: String(v.title).trim(), mode: 'flat', flat_amount: amt, due_date: v.due || '', notes_client: v.note || '' }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
+        var inv = r.invoice || r.inv || {};
+        return 'Saved ' + (inv.number ? 'invoice ' + inv.number : 'a draft invoice') + ' (' + moneyTxt(amt) + ') on ' + (c.jobName || c.job) + ' as a draft. Nothing was sent to the client.';
+      });
+    }
+  };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount); if (!v.code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line and add the new budget.'));
