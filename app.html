@@ -1558,7 +1558,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var list = S.ctr[id]; if (!list || !list.length) return '';
     return '<section class="card"><div class="ch"><h2>Contracts</h2></div><ul class="al">' + list.map(function (c) {
       var done = c.state === 'signed', who = (c.signers || []).map(function (s) { return esc(s.name) + (s.signed ? ' ✓' : ''); }).join(' · ');
-      var sub = done ? 'Signed' + (c.completed_at ? ' ' + esc(String(c.completed_at).slice(0, 10)) : '') + '. The signed copy is filed in the job folder.' : (c.waiting_on ? 'Waiting on ' + esc(c.waiting_on) : '');
+      var sub = done ? 'Signed' + (c.completed_at ? ' ' + esc(String(c.completed_at).slice(0, 10)) : '') + '. The signed copy is filed in the job folder.' : (c.waiting_on ? 'Waiting on ' + esc(typeof c.waiting_on === 'object' ? (c.waiting_on.name || c.waiting_on.email || '') : c.waiting_on) : '');
       return '<li><div><b>' + esc(c.title || 'Contract') + '</b><div class="dk-m">' + who + (sub ? (who ? ' · ' : '') + sub : '') + '</div></div><span class="dk-who">' + esc(CTR_LABEL[c.state] || c.state) + (c.test_mode ? ' (test)' : '') + '</span></li>';
     }).join('') + '</ul></section>';
   }
