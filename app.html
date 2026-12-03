@@ -1034,10 +1034,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
 
   // Slim row of section chips under the job header (phone-friendly). Money only where finance is shown; never for subs.
+  // Field crew: snap a receipt photo; the finance worker reads it into a DRAFT bill on that job for the office to check (no amounts, no paying).
+  function rcptCard() { return isField() ? '<section class="card" id="dk-c-rcpt"><div id="dash-rcpt"></div></section>' : ''; }
   function chipsHtml(v, j) {
     var H = (DATA.history || {})[v] || {}, sub = isSub();
     var c = [['site', 'Notes']];
     if (!sub) c.push(['sched', 'Schedule']);
+    if (isField()) c.push(['rcpt', 'Receipt']);
     c.push(['logs', 'Daily logs']);
     if (H.files && H.files.length) c.push(['files', 'Files']);
     if (H.messages && H.messages.length) c.push(['messages', 'Messages']);
@@ -1244,7 +1247,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var h;
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
-        '<div class="cols"><div>' + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
+        '<div class="cols"><div>' + rcptCard() + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
         updatesHtml() + (isSub() ? '' : weekHtml(allSched())) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
       return h;
     }
@@ -1275,7 +1278,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
-    else b = '<div class="cols"><div>' + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
+    else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     return jobHead(j) + b;
   }
   // Old-system "Job details" form fields, read-only here.
@@ -1321,6 +1324,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     $('dash-main').innerHTML = asHtml() + h + (isM() ? fabHtml() : '');
     if (window.onDashJob) { try { window.onDashJob(); } catch (e) { } }
     if (window.teamMount && $('dash-team')) { try { window.teamMount($('dash-team')); } catch (e) { } }
+    if (isField() && $('dash-rcpt') && window.BFFinance && window.BFFinance.receiptOnly && !S.ro) { try { window.BFFinance.receiptOnly($('dash-rcpt'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
     // Host hook: the app shell can mount its own editable cards (for example finance) under a job page. Not called in read-only "View as".
     if (((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext') && !S.ro && window.dashJobMounted) { var jj = job(S.view) || openJobs()[0]; try { window.dashJobMounted($('dash-ext'), { id: jj.id, name: jj.name, client: jj.client, tab: FTAB[curPage()] || '' }); } catch (e) { }
       var ft = FTAB[curPage()];
