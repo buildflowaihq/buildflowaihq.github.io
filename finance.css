@@ -10,7 +10,7 @@
 .dash .bf-neg{color:#F6B3AA}
 .dash .bf-imp{font-size:10px;font-weight:700;letter-spacing:.06em;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
 .dash .bf-st,.bf-modal .bf-st{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 10px;background:var(--line2,#2A2E33);color:var(--ink)}
-.bf-approved,.bf-paid{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
+.bf-approved,.bf-paid,.bf-ready-for-payment{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
 .bf-overdue,.bf-declined,.bf-void{background:var(--coral-bg,#3A2523)!important;color:#F6B3AA!important}
 .bf-draft{background:var(--amber-bg,#352D1C)!important;color:var(--amber,#E9B95A)!important}
 .bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}

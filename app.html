@@ -711,7 +711,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202611242215";
+(function(){var BUILD="202612030700";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1245,7 +1245,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'ctint') {
       var me = DATA.me && DATA.me.id;
       var rows = Object.keys(PEOPLE).map(function (k) { return '<tr><td>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</td><td><a href="mailto:' + esc(PEOPLE[k]) + '">' + esc(PEOPLE[k]) + '</a></td></tr>'; }).join('') || '<tr><td colspan="2" class="dk-src">No one listed.</td></tr>';
-      return ctHead('Internal Users') + '<section class="card"><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+      return ctHead('Internal Users') + '<div id="dash-team"><section class="card"><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section></div>';
     }
     if (p === 'ctcl') {
       var rs = [];
@@ -1274,6 +1274,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var rt = $('dash'); rt.classList.toggle('dk-m', isM()); rt.classList.toggle('dk-d', !isM());
     $('dash-main').innerHTML = asHtml() + h + (isM() ? fabHtml() : '');
     if (window.onDashJob) { try { window.onDashJob(); } catch (e) { } }
+    if (window.teamMount && $('dash-team')) { try { window.teamMount($('dash-team')); } catch (e) { } }
     // Host hook: the app shell can mount its own editable cards (for example finance) under a job page. Not called in read-only "View as".
     if (((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext') && !S.ro && window.dashJobMounted) { var jj = job(S.view) || openJobs()[0]; try { window.dashJobMounted($('dash-ext'), { id: jj.id, name: jj.name, client: jj.client, tab: FTAB[curPage()] || '' }); } catch (e) { }
       var ft = FTAB[curPage()];
@@ -1626,7 +1627,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       ['Actual costs', 'paid bills', money(sum('Budget total: Actual costs'))],
       ['Purchase orders', sum('Purchase orders: count (not voided)') + ' not voided', money(sum('Purchase orders: Cost (not voided)'))],
       ['Bills waiting to pay', sum('Bills: unpaid count') + '', money(sum('Bills: Remaining balance'))],
-      ['Receipts in Bills Inbox', sum('Bills: Inbox count (receipts not yet entered)') + ' not entered yet', money(sum('Bills: Inbox amount'))]];
+      ['Receipts waiting in Bills Inbox', sum('Bills: Inbox count (receipts not yet entered)') + ' still in the Inbox (draft)', money(sum('Bills: Inbox amount'))]];
     DATA.leads = (T.Leads || []).filter(function (l) { return l.lead; }).map(function (l) { return { name: l.lead, client: l.client || '', note: [l.status, l.notes].filter(Boolean).join(' · ') }; });
     var today = DATA.today;
     DATA.btSchedule = (T.Schedule || []).map(function (r) {
@@ -1725,7 +1726,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (dl && dl.v && (dl.v === 'all' || dl.v === 'list' || job(dl.v))) { S.view = dl.v; S.tab = 'over'; if (dl.c && DCMAP[dl.c]) { S.page = DCMAP[dl.c]; } if (job(dl.v)) remember(dl.v); }
     else { try { var sv = localStorage.getItem('dk-job'); if (sv && job(sv) && shown(job(sv))) { S.view = sv; S.last = sv; } } catch (e) { } }
     var base = (opts.api || '').replace(/\/$/, '');
-    fetch(base + '/api/dash', { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
+    fetch(base + '/api/dash' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
       .then(function (d) {
         ['jobs', 'leads', 'actions', 'schedule', 'activity', 'reminders', 'money', 'history'].forEach(function (k) { if (d[k]) DATA[k] = d[k]; });
@@ -1755,9 +1756,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202611250620">
+<link rel="stylesheet" href="finance.css?v=202612030530">
+<script src="auth.js?v=202612030530"></script>
 <script src="workweek.js?v=1"></script>
-<script src="finance.js?v=202611252145"></script>
+<script src="entry-confirm.js?v=20261202"></script>
+<script src="finance.js?v=202612030530"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2078,7 +2081,7 @@ window.dashJobMounted = function (el, job) {
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
     var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
     return fetch(CHAT + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
+      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
       if (!r.ok || !r.body) throw new Error('chat ' + r.status);
       var rd = r.body.getReader(), dec = new TextDecoder(), all = '';
       function pump() { return rd.read().then(function (x) { if (x.done) return all; all += dec.decode(x.value, { stream: true }); onText(all); return pump(); }); }
@@ -2121,6 +2124,28 @@ window.dashJobMounted = function (el, job) {
           .then(function (r) { if (!r.ok && /sign|auth|key|forbid|not allowed|role|permission/i.test(String(r.error || ''))) return viaRequest(); if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.'); return (window.__bfMe && typeof finOk === 'function' && !finOk() ? 'Saved as a draft for review' + (((photos || []).length) ? ' with ' + Math.min(4, photos.length) + ' photo' + (photos.length > 1 ? 's' : '') : '') + '. Nothing was sent to the client.' : 'Saved as draft ' + ((r.co && r.co.number) || 'change order') + ' for ' + (c.jobName || c.job) + ((photos || []).length ? ' with ' + Math.min(4, photos.length) + ' photo' + (photos.length > 1 ? 's' : '') : '') + '. It is not sent to the client.'); });
       }
     },
+    schedmove: {
+      title: 'Schedule change', btn: 'Apply', foot: 'Nothing changes on the schedule until you press Apply. Items that depend on this one move with it.', hint: '',
+      fields: function (c) {
+        var ch = (c.changes || []).map(function (x) { return (x.title || x.id) + ': ' + (x.from || '?') + ' → ' + (x.to || '?'); }).join('\n');
+        return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'item', l: 'Item', v: c.title || '', ro: 1 }, { k: 'start', l: 'New start', v: c.to || '', ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from || '', ro: 1, half: 1 },
+          { k: 'chg', l: 'Everything that would shift (' + (c.changes || []).length + ')', v: ch, area: 1, ro: 1 }].concat(c.needsApproval ? [{ k: 'ap', l: 'Needs an owner OK', v: 'This move needs approval from an owner (Kyle or Mary).', ro: 1 }] : []).concat(c.held ? [{ k: 'hd', l: 'Held', v: String(typeof c.held === 'string' ? c.held : JSON.stringify(c.held)), ro: 1 }] : []);
+      },
+      send: function (v, c) {
+        if (c.cycle) return Promise.reject(new Error('That move would create a loop in the schedule, so it can’t be applied.'));
+        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'move', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })
+          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Moved ' + c.title + ' to ' + ((v && v.start) || c.to) + '. ' + ((r.changes || []).length || (c.changes || []).length) + ' item(s) updated on ' + (c.jobName || c.job) + '.'; });
+      }
+    },
+    schedadd: {
+      title: 'New schedule item', btn: 'Add to schedule', foot: 'Adds the item to the job’s schedule when you press the button.', hint: '',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
+      send: function (v, c) {
+        if (!v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start)) return Promise.reject(new Error('Add a title and a start date.'));
+        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, workDays: Number(v.days) || 1, notes: v.notes }) })
+          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Added ' + v.title + ' on ' + v.start + ' to ' + (c.jobName || c.job) + '.'; });
+      }
+    },
     meeting: {
       title: 'Meeting invite', hint: 'Sends the invite with a Google Meet link and puts it on the calendars.',
       fields: function (c) { return [{ k: 'title', l: 'Title', v: c.title || '' }, { k: 'date', l: 'Date', v: c.date || '', type: 'date', half: 1 }, { k: 'time', l: 'Start time', v: c.time || '', type: 'time', half: 1 },
@@ -2136,7 +2161,25 @@ window.dashJobMounted = function (el, job) {
     }
   };
   try { redraw(); } catch (e) {}
+  var BFC_CFG = { holdClientSends: true, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
+  try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; } }).catch(function () {}); } catch (_) {}
+  // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
+  ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
+    if (ACT[t]) return;
+    ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function () { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.'; }); } };
+  });
+  function drawConfirm(host, msg) {
+    var c = msg.card;
+    BFConfirm.mount(host, c, { config: BFC_CFG, values: msg.edits, done: msg.cardDone,
+      onEdit: function (v) { msg.edits = Object.assign({}, v); save(); },
+      readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
+      recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
+      execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos); },
+      onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); },
+      onDiscard: function () { msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
+  }
   function drawCard(host, msg) {
+    if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
     if (typeof ACT === 'undefined' || !ACT) return;
     var c = msg.card, a = ACT[c.type], cbox = document.createElement('div'); cbox.className = 'acard'; host.appendChild(cbox);
     if (c.type === 'choose') {
@@ -2705,7 +2748,7 @@ window.dashJobMounted = function (el, job) {
   })();
 
   // ---------- owner-only link: shown only when the server says this key is Michael's ----------
-  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok && d.name === 'Michael') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } }).catch(function () {});
+  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok && d.name === 'Michael') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); $('tabChat').textContent = 'Ask BF'; } }).catch(function () {});
 
   // ---------- app alerts (web push; same service worker and server as before) ----------
   (function () {

@@ -1,0 +1,228 @@
+/* BFConfirm: one preview-and-confirm screen for anything created by voice (or typed).
+ *
+ * The assistant prepares the entry. This screen shows it the way the old system shows it (job, title, status, fields
+ * laid out label-over-value, line items, a Client preview tab). Everything is editable. Nothing is saved, sent or moved
+ * until the person presses the confirm button, and the screen says what that press will do first.
+ *
+ * Reusable: no client names, ids or branding live here. Which entry types are on, their wording, which ones are held
+ * (client sends, money) and the client-facing look all come from the per-client config (entry-types.<client>.json).
+ *
+ *   BFConfirm.mount(host, card, {
+ *     config,                       // per-client settings (see entry-types.kdb.json)
+ *     values: {}, onEdit(values),   // optional: restore and persist edits
+ *     done: 'text',                 // optional: already confirmed -> shows the result only
+ *     execute(type, values, card, ctx) -> Promise<string>   // runs ONLY after confirm; resolves to the result line
+ *     onDone(text), onDiscard()
+ *   })
+ */
+(function (root) {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var money = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var parseLines = function (t) { return String(t || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*$/); return m ? { desc: m[1].trim(), price: parseFloat(m[2].replace(/,/g, '')) } : null; }).filter(function (l) { return l && l.desc; }); };
+  var fmtDate = function (d) { if (!/^\d{4}-\d\d-\d\d$/.test(d || '')) return d || ''; var x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+
+  // ---- the entry types. "area" is the screen name the person knows; "confirm" is the button; fields use the same keys as the
+  // existing action executors, so confirming runs the same code that already exists (nothing new to trust).
+  var TYPES = {
+    schedmove: {
+      review: 'full', area: 'Schedule', noun: 'Schedule item', verb: 'Move', confirm: 'Apply move', effectsHead: 'When you apply this',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'item', l: 'Item', v: c.title, ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from, date: 1, ro: 1, half: 1 }, { k: 'start', l: 'New start', v: c.to, type: 'date', half: 1 }]; },
+      ripple: function (c) { return { head: (c.checking ? 'Checking what shifts…' : 'Everything that shifts (' + (c.changes || []).length + ')'), cols: ['Item', 'Was', 'Now'], rows: (c.changes || []).map(function (x) { return [x.title || x.id, x.from || '', x.to || '']; }) }; },
+      effects: function (c, v) { return ['Moves ' + esc(c.title) + ' to ' + fmtDate((v && v.start) || c.to) + '.', 'Items that depend on it move with it (' + (c.changes || []).length + ' in all). Dashboard, agenda and the calendar update at once.', 'Activity feed records who moved it.']; },
+      gate: function (c) { return c.checking ? { block: 'Checking what shifts with the new date…' } : c.cycle ? { block: 'That move would create a loop in the schedule, so it can’t be applied.' } : c.needsApproval ? { note: 'This move needs an owner OK.' } : null; }
+    },
+    schedadd: {
+      review: 'quick', area: 'Schedule', noun: 'Schedule item', verb: 'New', confirm: 'Add to schedule',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
+      effects: function (c, v) { return ['Adds “' + esc(v.title) + '” to the job’s schedule starting ' + fmtDate(v.start) + ' for ' + esc(v.days) + ' work day(s) (weekends skipped).', 'Shows on the calendar and the agenda. Activity feed records it.']; },
+      valid: function (v) { return !v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start) ? 'Add a title and a start date.' : ''; }
+    },
+    changeorder: {
+      review: 'full', area: 'Change Orders', noun: 'Change Order', verb: 'New', confirm: 'Save draft', clientTab: true, photos: 1,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'description', l: 'What is changing', v: c.description, area: 1 }, { k: 'lines', l: 'Items, one per row: description | price to the client', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + l.price; }).join('\n'), area: 1, lines: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), type: 'number', half: 1 }]; },
+      effects: function (c, v, cfg) { var t = parseLines(v.lines).reduce(function (s, l) { return s + l.price; }, 0); return ['Saves a DRAFT change order for ' + esc(c.jobName || c.job) + ' totalling ' + money(t) + (Number(v.days) ? ' and adding ' + esc(v.days) + ' day(s) to the schedule once approved' : '') + '.', 'Nothing goes to the client. Sending it for approval is a separate step in Finance' + (cfg.holdClientSends ? ', and is switched off until you turn client sends on' : '') + '.', 'Invoices are created in QuickBooks only after the client signs.']; },
+      valid: function (v) { return !v.title.trim() ? 'Give the change order a title.' : !parseLines(v.lines).length ? 'Add at least one item like: Fireplace surround | 4200' : ''; },
+      client: function (c, v, cfg) { var ls = parseLines(v.lines), t = ls.reduce(function (s, l) { return s + l.price; }, 0); return '<h4>Change Order</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.description) + '</p><table><tr><th>Item</th><th class="r">Price</th></tr>' + ls.map(function (l) { return '<tr><td>' + esc(l.desc) + '</td><td class="r">' + money(l.price) + '</td></tr>'; }).join('') + '<tr class="t"><td>Total</td><td class="r">' + money(t) + '</td></tr></table>' + (Number(v.days) ? '<p class="m">Adds ' + esc(v.days) + ' working day(s) to the schedule.</p>' : '') + '<p class="m">Approved for ' + esc((cfg.brand || {}).name || 'the company') + ' by ' + esc((cfg.brand || {}).approver || 'the owner') + '. The client signs to approve.</p>'; }
+    },
+    email: {
+      review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
+      fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
+      effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from BuildFlowAI in your name to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'An address that is not on the approved list is saved as a draft in Gmail instead of sending.']; },
+      client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+    },
+    meeting: {
+      review: 'quick', area: 'Calendar', noun: 'Meeting', verb: 'New', confirm: 'Send invite',
+      fields: function (c) { return [{ k: 'title', l: 'Title', v: c.title }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'time', l: 'Time', v: c.time, type: 'time', half: 1 }, { k: 'minutes', l: 'Minutes', v: String(c.minutes || 30), type: 'number', half: 1 }, { k: 'attendees', l: 'Who (emails)', v: (c.attendees || []).map(function (x) { return x.email; }).join(', ') }, { k: 'note', l: 'Note', v: c.note || '', area: 1 }]; },
+      effects: function (c, v) { return ['Puts the meeting on the calendars for ' + fmtDate(v.date) + ' at ' + esc(v.time) + ' and emails the invite.']; }
+    },
+    estimate: {
+      review: 'full', area: 'Estimates', noun: 'Estimate', verb: 'New', confirm: 'Finalize estimate', twoStep: true, clientTab: true,
+      effectsHead: 'When you finalize',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'markup', l: 'Markup %', v: c.markup, type: 'number', half: 1 }, { k: 'lines', l: 'Line items, one per row: description | cost', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + l.price; }).join('\n'), area: 1 }]; },
+      ripple: function (c, v) { var ls = parseLines(v.lines), sub = ls.reduce(function (s, l) { return s + l.price; }, 0), mk = sub * (Number(v.markup) || 0) / 100; return { head: 'Totals', cols: ['', 'Amount'], rows: [['Subtotal (' + ls.length + ' items)', money(sub)], ['Markup ' + (Number(v.markup) || 0) + '%', money(mk)], ['Total', money(sub + mk)]] }; },
+      effects: function (c, v) { return ['Makes this estimate final for ' + esc(c.jobName || c.job) + '. Until then it is a draft and the budget does not use it.', 'Nothing goes to the client. A proposal is a separate step.', 'After it is final, small edits (a typo, a date) go straight through; anything that changes money comes back to this screen.']; },
+      valid: function (v) { return !parseLines(v.lines).length ? 'Add at least one line item like: Framing | 52000' : ''; },
+      client: function (c, v, cfg) { var ls = parseLines(v.lines), sub = ls.reduce(function (s, l) { return s + l.price; }, 0), t = sub * (1 + (Number(v.markup) || 0) / 100); return '<h4>Estimate</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><table><tr><th>Item</th><th class="r">Amount</th></tr>' + ls.map(function (l) { return '<tr><td>' + esc(l.desc) + '</td><td class="r">' + money(l.price * (1 + (Number(v.markup) || 0) / 100)) + '</td></tr>'; }).join('') + '<tr class="t"><td>Total</td><td class="r">' + money(t) + '</td></tr></table>'; }
+    },
+    schedbuild: {
+      review: 'full', area: 'Schedule', noun: 'Schedule', verb: 'Build', confirm: 'Make schedule final', twoStep: true, effectsHead: 'When you make it final',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'start', l: 'Project start', v: c.start, type: 'date', half: 1 }]; },
+      ripple: function (c) { return { head: 'Schedule items (' + (c.items || []).length + ')', cols: ['Item', 'Start', 'Days'], rows: (c.items || []).map(function (x) { return [x.title, x.start, x.days]; }) }; },
+      effects: function (c) { return ['Replaces the draft with ' + (c.items || []).length + ' schedule items on ' + esc(c.jobName || c.job) + '. Until then nothing is on the real schedule.', 'Appears on the calendar, agenda and dashboard. Nothing goes to the client or the subs.', 'After it is final, a date nudge goes straight through; moves that shift other items come back here.']; }
+    },
+    lienwaiver: {
+      review: 'full', area: 'Lien Waivers', noun: 'Lien Waiver', verb: 'New', confirm: 'Save waiver draft', twoStep: true, effectsHead: 'When you save',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'kind', l: 'Form', v: c.kind || 'cond_progress', half: 1, select: [['cond_progress', 'Conditional, progress payment'], ['uncond_progress', 'Unconditional, progress payment'], ['cond_final', 'Conditional, final payment'], ['uncond_final', 'Unconditional, final payment']] }, { k: 'claimant', l: 'Who is giving the waiver', v: c.claimant || '', half: 1 }, { k: 'owner', l: 'Property owner', v: c.owner || '', half: 1 }, { k: 'amount', l: 'Payment amount', v: c.amount, type: 'number', half: 1 }, { k: 'through', l: 'Through date', v: c.through, type: 'date', half: 1 }, { k: 'ref', l: 'Draw or check no.', v: c.ref || '' }]; },
+      effects: function (c, v) { return ['Fills the California statutory waiver form (the wording is set by law and is not changed) for ' + money(v.amount) + ' through ' + fmtDate(v.through) + ' and saves it as a draft in the job\u2019s Files.', 'Nothing is signed, sent to the lender or sent to anyone. A conditional waiver is only valid once the payment clears, so check the amount and date before it goes out.']; },
+      valid: function (v) { return !v.claimant.trim() || !v.owner.trim() || !(Number(v.amount) > 0) || !/^\d{4}-\d\d-\d\d$/.test(v.through) ? 'Fill in who is giving the waiver, the owner, the amount and the through date.' : ''; }
+    },
+    // ---- types the voice step files today as drafts; same screen, same confirm rule
+    dailylog: {
+      review: 'quick', area: 'Daily Logs', noun: 'Daily Log', verb: 'New', confirm: 'Post log',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }, { k: 'share', l: 'Who sees it', v: c.share || 'internal', select: [['internal', 'Internal (team only)'], ['client', 'Client and team']] }]; },
+      effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
+    },
+    todo: {
+      review: 'none', area: 'To-do', noun: 'To-do', verb: 'New', confirm: 'Add To-do',
+      fields: function (c) { return [{ k: 'title', l: 'To-do', v: c.title }, { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'assignee', l: 'Assigned to', v: c.assignee || '' }]; },
+      effects: function (c, v) { return ['Adds a To-do' + (v.assignee ? ' for ' + esc(v.assignee) : '') + (v.due ? ', due ' + fmtDate(v.due) : '') + '.', v.due ? 'Dated, so it shows on the calendar and in To-dos.' : 'No date, so it shows only in To-dos.']; }
+    },
+    message: {
+      review: 'full', area: 'Messaging', noun: 'Message', verb: 'New', confirm: 'Send', clientTab: true,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'audience', l: 'To', v: c.audience || 'internal', half: 1, select: [['internal', 'Internal'], ['client', 'Client'], ['subs', 'Subs and vendors']] }, { k: 'to', l: 'Recipients', v: c.to || '' }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
+      effects: function (c, v) { return ['Posts to the ' + esc(c.jobName || c.job) + ' thread (' + esc(v.audience) + ') and emails ' + (esc(v.to) || 'the recipients') + '.', 'Replies come back into the thread.']; },
+      gateClient: function (c, v) { return v.audience === 'client'; },
+      client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+    },
+    file: {
+      review: 'quick', area: 'Files', noun: 'Document', verb: 'New', confirm: 'File it',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'name', l: 'Name', v: c.name, half: 1 }, { k: 'folder', l: 'Folder', v: c.folder || '' }, { k: 'portal', l: 'Client portal', v: c.portal || 'no', select: [['no', 'Not shared'], ['yes', 'Shared with the client']] }]; },
+      effects: function (c, v) { return ['Files “' + esc(v.name) + '” in ' + esc(c.jobName || c.job) + (v.folder ? ' / ' + esc(v.folder) : '') + '.', v.portal === 'yes' ? 'Published to the client portal.' : 'Not visible to the client.']; }
+    },
+    bill: {
+      review: 'quick', area: 'Bills', noun: 'Bill', verb: 'New', confirm: 'Save to Bills inbox',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'note', l: 'Notes', v: c.note, area: 1 }]; },
+      effects: function (c, v) { return ['Saves a draft bill from ' + esc(v.vendor) + ' for ' + money(v.amount) + ' in the Bills inbox.', 'Counts against the job budget only after you approve it there. No payment is made.']; }
+    },
+    payment: {
+      review: 'full', area: 'Bills', noun: 'Bill payment', verb: 'Record', confirm: 'Record payment', twoStep: true,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, ro: 1, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'date', l: 'Paid on', v: c.date, type: 'date', half: 1 }, { k: 'method', l: 'How', v: c.method || 'Check' }]; },
+      effects: function (c, v) { return ['Records ' + money(v.amount) + ' paid to ' + esc(v.vendor) + ' on ' + fmtDate(v.date) + '.', 'This only records the payment. No money moves from here; pay through your bank or QuickBooks.']; }
+    },
+    invoice: {
+      review: 'full', area: 'Invoices', noun: 'Invoice', verb: 'New', confirm: 'Create draft invoice', twoStep: true, clientTab: true,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'note', l: 'Description', v: c.note, area: 1 }]; },
+      effects: function (c, v, cfg) { return ['Creates a DRAFT invoice for ' + money(v.amount) + ' on ' + esc(c.jobName || c.job) + ' in QuickBooks.', 'Nothing goes to the client' + (cfg.holdClientSends ? ' (client sends are switched off)' : '') + '. No card is charged.']; },
+      client: function (c, v, cfg) { return '<h4>Invoice</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.note) + '</p><table><tr class="t"><td>Amount due</td><td class="r">' + money(v.amount) + '</td></tr></table><p class="m">Due ' + fmtDate(v.due) + '</p>'; }
+    },
+    po: {
+      review: 'full', area: 'Purchase Orders', noun: 'Purchase Order', verb: 'New', confirm: 'Save draft PO',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '' }]; },
+      effects: function (c, v) { return ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the sub until you approve it.']; }
+    }
+  };
+
+  var CSS = '.bfc{--a:var(--accent,#b4ee3a);--ink:var(--ink,#e8ece8);--mu:var(--muted,#8a948a);--ln:var(--line,#2c352d);--cd:var(--card,#161c17);--bgc:var(--bg,#0e130f);margin-top:12px;border:1.5px solid var(--ln);border-radius:14px;background:var(--cd);color:var(--ink);overflow:hidden;font-size:15px}' +
+    '.bfc *{box-sizing:border-box}.bfc-top{display:flex;gap:8px;align-items:center;padding:10px 14px 0;font-size:12.5px;color:var(--mu)}.bfc-top b{color:var(--ink);font-weight:600}' +
+    '.bfc-ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 14px 4px}.bfc-ttl h3{margin:0;font-size:21px;font-weight:700;color:var(--ink)}' +
+    '.bfc-pill{font-size:12px;padding:2px 10px;border-radius:999px;background:rgba(180,238,58,.14);color:var(--a);border:1px solid rgba(180,238,58,.4)}.bfc-pill.ok{background:rgba(80,200,120,.16);color:#6fdc98;border-color:rgba(80,200,120,.45)}.bfc-pill.hold{background:rgba(255,190,70,.14);color:#f1b84b;border-color:rgba(255,190,70,.45)}' +
+    '.bfc-tabs{display:flex;gap:18px;padding:0 14px;border-bottom:1px solid var(--ln)}.bfc-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);font:inherit;font-size:14px;padding:8px 0;cursor:pointer;min-height:40px}.bfc-tabs button.on{color:var(--a);border-bottom-color:var(--a);font-weight:600}' +
+    '.bfc-body{padding:12px 14px}.bfc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.bfc-grid>div{min-width:0}.bfc-grid>.w{grid-column:1/-1}' +
+    '.bfc label{display:block;font-size:12px;color:var(--mu);margin:0 0 3px}.bfc input,.bfc textarea,.bfc select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bgc);border:1.5px solid var(--ln);border-radius:10px;padding:8px 10px}.bfc textarea{min-height:110px;resize:vertical;line-height:1.4}' +
+    '.bfc .ro{padding:8px 0;border-bottom:1px solid var(--ln);color:var(--ink)}.bfc .ed{border-color:var(--a)}.bfc .edm{color:var(--a);font-size:11px;margin-left:6px}' +
+    '.bfc-rip{margin-top:14px}.bfc-rip h5,.bfc-fx h5{margin:0 0 6px;font-size:13px;color:var(--mu);font-weight:600}.bfc-rip table{width:100%;border-collapse:collapse;font-size:13.5px}.bfc-rip th{text-align:left;color:var(--mu);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--ln)}.bfc-rip td{padding:6px;border-bottom:1px solid var(--ln)}.bfc-rip .sc{max-height:180px;overflow:auto}' +
+    '.bfc-fx{margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(180,238,58,.06);border:1px dashed rgba(180,238,58,.35)}.bfc-fx ul{margin:0;padding-left:18px;line-height:1.5;font-size:14px}.bfc-fx.hold{background:rgba(255,190,70,.08);border-color:rgba(255,190,70,.45)}' +
+    '.bfc-cl{background:#F2EBDD;color:#00280F;border-radius:10px;padding:16px;font-family:Georgia,serif;border:1px solid #d9cfb8}.bfc-cl h4{margin:6px 0;font-size:18px}.bfc-cl .m{color:#5b665c;font-size:13px}.bfc-cl .lh{font-size:12px;letter-spacing:.14em;text-transform:uppercase;border-bottom:2px solid #00280F;padding-bottom:6px;margin-bottom:8px}.bfc-cl table{width:100%;border-collapse:collapse;margin:8px 0}.bfc-cl td,.bfc-cl th{padding:6px 4px;border-bottom:1px solid #d9cfb8;text-align:left}.bfc-cl .r{text-align:right}.bfc-cl .t td{font-weight:700;border-top:2px solid #00280F}.bfc-cl .note{font:12px system-ui;color:#5b665c;margin-top:10px}' +
+    '.bfc-ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-top:1px solid var(--ln);background:rgba(255,255,255,.02)}.bfc-ft .sp{flex:1}.bfc-ft button{padding:10px 18px;border-radius:12px;border:1.5px solid var(--ln);background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;min-height:44px}.bfc-ft button.pri{background:var(--a);border-color:var(--a);color:var(--bgc);font-weight:700}.bfc-ft button.warn{background:#f1b84b;border-color:#f1b84b;color:#1b1400;font-weight:700}.bfc-ft button:disabled{opacity:.5}' +
+    '.bfc-note{margin:0 14px 12px;font-size:12.5px;color:var(--mu)}.bfc-bad{color:#e5675f;font-size:13px;margin:0 14px 10px}.bfc-ok{padding:12px 14px;color:#6fdc98;font-weight:600}.bfc-gone{padding:12px 14px;color:var(--mu)}' +
+    '@media(max-width:520px){.bfc-grid{grid-template-columns:1fr}.bfc-ft button{flex:1 1 auto}}';
+  var cssIn = false;
+  function css() { if (cssIn) return; cssIn = true; var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
+
+  function mount(host, card, o) {
+    css(); o = o || {}; var cfg = o.config || {}, T = TYPES[card.type], types = cfg.types || {};
+    var tc = types[card.type] || {};
+    var el = document.createElement('div'); el.className = 'bfc'; host.appendChild(el);
+    if (!T || tc.enabled === false) { el.innerHTML = '<div class="bfc-gone">This kind of entry is not switched on for your company yet.</div>'; return el; }
+    var rv = tc.review || T.review || 'full'; if (card.minor && !card.touchesMoney && !card.touchesClient || (rv === 'none' && !card.touchesMoney && !card.touchesClient)) { var mn = document.createElement('div'); mn.className = 'bfc'; mn.innerHTML = '<div class="bfc-body"><b>' + esc(card.summary || (T.effects ? String(T.effects(card, (function(){var q={};T.fields(card).forEach(function(f){q[f.k]=f.v==null?'':String(f.v)});return q})(), cfg)[0]).replace(/<[^>]+>/g, '') : 'Small change')) + '</b><div class="bfc-note" style="margin:6px 0 0">Simple and easy to undo, so no review: applied right away and shown in the activity feed.</div></div>'; el.replaceWith(mn); Promise.resolve(o.execute(card.type, {}, card, {minor: true})).then(function (m) { mn.querySelector('.bfc-note').textContent = '\u2713 ' + m; }, function (e) { mn.querySelector('.bfc-note').textContent = (e && e.message) || 'Not applied.'; }); return mn; }
+    var baseLabel = tc.confirm || T.confirm, label = baseLabel, area = tc.area || T.area, noun = tc.noun || T.noun;
+    var compact = rv === 'quick' && !(o.values && Object.keys(o.values).length), vals = {}, fields = T.fields(card), tab = 'details', state = 'edit', armed = 0, photos = [], timer = null, rt = null;
+    fields.forEach(function (f) { vals[f.k] = (o.values && o.values[f.k] != null) ? o.values[f.k] : (f.v == null ? '' : String(f.v)); });
+    var orig = {}; fields.forEach(function (f) { orig[f.k] = f.v == null ? '' : String(f.v); });
+    var edited = function (k) { return vals[k] !== orig[k]; };
+
+    function holdInfo() { // client sends and money stay held until the owner switches them on in the client's settings
+      var g = T.gate && T.gate(card, vals); if (g && g.block) return { block: g.block };
+      var hold = '';
+      if (T.gateClient && T.gateClient(card, vals) && cfg.holdClientSends !== false) hold = 'Client sends are switched off, so this is saved as a draft and not sent.';
+      return { hold: hold, note: g && g.note };
+    }
+    function draw() {
+      if (o.done || (state && state.msg)) { el.innerHTML = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › ' + esc(area) + '</div><div class="bfc-ok">✓ ' + esc(o.done || (state && state.msg) || '') + '</div>'; return; }
+      if (state === 'gone') { el.innerHTML = '<div class="bfc-gone">Discarded. Nothing was saved or sent.</div>'; return; }
+      var hi = holdInfo(), ed = fields.filter(function (f) { return edited(f.k); }).length; label = hi.hold ? 'Save draft' : baseLabel;
+      if (compact && !hi.block) { var q0 = T.effects ? T.effects(card, vals, cfg)[0] : ''; el.innerHTML = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> \u203a ' + esc(area) + '</div><div class="bfc-body"><b>' + esc(noun) + ':</b> ' + q0 + (hi.hold ? '<div class="bfc-note" style="margin:6px 0 0">' + esc(hi.hold) + '</div>' : '') + '</div><div class="bfc-bad" data-er hidden></div><div class="bfc-ft"><button type="button" data-edit>Edit details</button><span class="sp"></span><button type="button" data-go class="pri">' + esc(label) + '</button></div>'; el.querySelector('[data-edit]').onclick = function () { compact = false; draw(); }; el.querySelector('[data-go]').onclick = confirmNow; return; }
+      var h = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › <span>' + esc(area) + '</span></div>' +
+        '<div class="bfc-ttl"><h3>' + esc(tc.title || (T.verb === 'Move' ? 'Move ' : T.verb === 'Record' ? '' : 'New ') + noun) + '</h3><span class="bfc-pill' + (hi.hold ? ' hold' : '') + '">' + (hi.hold ? 'Draft · not sent' : 'Draft · nothing saved yet') + '</span>' + (ed ? '<span class="edm">' + ed + ' edited</span>' : '') + '</div>';
+      if (T.clientTab || T.client) h += '<div class="bfc-tabs"><button data-t="details" class="' + (tab === 'details' ? 'on' : '') + '">Details</button><button data-t="client" class="' + (tab === 'client' ? 'on' : '') + '">' + (card.type === 'email' || card.type === 'message' ? 'Email preview' : 'Client preview') + '</button></div>';
+      h += '<div class="bfc-body">';
+      if (tab === 'client' && T.client) {
+        var b = cfg.brand || {};
+        h += '<div class="bfc-cl"><div class="lh">' + esc(b.name || '') + '</div>' + T.client(card, vals, cfg) + '</div><p class="bfc-note" style="margin:8px 0 0">This is what the client sees, with the company’s own look. Switch back to Details to change it.</p>';
+      } else {
+        h += '<div class="bfc-grid">';
+        fields.forEach(function (f) {
+          var w = f.half ? '' : ' class="w"', v = vals[f.k], id = 'bfc-' + f.k;
+          h += '<div' + w + '><label for="' + id + '">' + esc(f.l) + (edited(f.k) ? '<span class="edm">edited</span>' : '') + '</label>';
+          if (f.ro) h += '<div class="ro">' + esc(f.date ? fmtDate(v) : v) + '</div>';
+          else if (f.select) h += '<select id="' + id + '" data-k="' + f.k + '"' + (edited(f.k) ? ' class="ed"' : '') + '>' + f.select.map(function (s) { return '<option value="' + esc(s[0]) + '"' + (s[0] === v ? ' selected' : '') + '>' + esc(s[1]) + '</option>'; }).join('') + '</select>';
+          else if (f.area) h += '<textarea id="' + id + '" data-k="' + f.k + '"' + (edited(f.k) ? ' class="ed"' : '') + '>' + esc(v) + '</textarea>';
+          else h += '<input id="' + id + '" data-k="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + (f.type === 'number' ? ' inputmode="decimal" step="any"' : '') + (edited(f.k) ? ' class="ed"' : '') + '>';
+          h += '</div>';
+        });
+        h += '</div>';
+        var rp = T.ripple && T.ripple(card, vals);
+        if (rp && rp.rows.length) h += '<div class="bfc-rip"><h5>' + esc(rp.head) + '</h5><div class="sc"><table><tr>' + rp.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' + rp.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
+        if ((card.attachments || []).length) h += '<div class="bfc-fx" style="background:none;border-style:solid"><h5>Attached (untick to leave one out)</h5>' + card.attachments.map(function (f, i) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--ink)"><input type="checkbox" data-att="' + i + '" style="width:auto"' + (f.off ? '' : ' checked') + '> ' + esc(f.title) + '</label>'; }).join('') + '</div>';
+        if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">Add photos</button><input type="file" accept="image/*" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
+        var fx = T.effects ? T.effects(card, vals, cfg) : [];
+        h += '<div class="bfc-fx' + (hi.hold ? ' hold' : '') + '"><h5>' + esc(T.effectsHead || 'When you press ' + label) + '</h5><ul>' + fx.map(function (x) { return '<li>' + x + '</li>'; }).join('') + (hi.hold ? '<li><b>' + esc(hi.hold) + '</b></li>' : '') + (hi.note ? '<li><b>' + esc(hi.note) + '</b></li>' : '') + '</ul></div>';
+      }
+      h += '</div>';
+      if (hi.block) h += '<div class="bfc-bad">' + esc(hi.block) + '</div>';
+      h += '<div class="bfc-bad" data-er hidden></div><div class="bfc-ft"><button type="button" data-discard>Discard</button><span class="sp"></span><button type="button" data-go class="' + (armed ? 'warn' : 'pri') + '"' + (hi.block ? ' disabled' : '') + '>' + esc(armed ? 'Tap again to confirm' : label) + '</button></div>' +
+        '<p class="bfc-note">Nothing is saved, sent or moved until you press ' + esc(label) + '.</p>';
+      var keep = el.querySelector('textarea:focus,input:focus,select:focus'), fk = keep && keep.getAttribute('data-k'), pos = keep && keep.selectionStart;
+      el.innerHTML = h; wire();
+      if (fk) { var n = el.querySelector('[data-k="' + fk + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
+    }
+    function wire() {
+      el.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
+      el.querySelectorAll('[data-k]').forEach(function (n) {
+        var k = n.getAttribute('data-k'), wasEd = edited(k);
+        n.oninput = function () { vals[k] = n.value; armed = 0; if (o.onEdit) o.onEdit(vals); if (k === 'start' && card.type === 'schedmove' && o.recalc && /^\d{4}-\d\d-\d\d$/.test(n.value)) { card.checking = true; clearTimeout(rt); var want = n.value; rt = setTimeout(function () { Promise.resolve(o.recalc(card, want)).then(function (r) { if (vals.start !== want) return; card.changes = r.changes || []; card.needsApproval = !!r.needsApproval; card.held = r.held || null; card.cycle = !!r.cycle; card.checking = false; draw(); }, function (e) { card.checking = false; draw(); bad((e && e.message) || 'Could not check that date.'); }); }, 500); draw(); return; } if (n.tagName === 'SELECT' || edited(k) !== wasEd || k === 'lines' || k === 'to' || k === 'start' || k === 'days' || k === 'amount' || k === 'audience') { n.dispatchEvent(new Event('bfc-redraw')); } };
+        n.addEventListener('bfc-redraw', function () { clearTimeout(timer); timer = setTimeout(draw, n.tagName === 'SELECT' ? 0 : 450); });
+      });
+      el.querySelectorAll('[data-att]').forEach(function (cb) { cb.onchange = function () { card.attachments[+cb.getAttribute('data-att')].off = !cb.checked; if (o.onEdit) o.onEdit(vals); }; });
+      var pb = el.querySelector('[data-photos]'), pf = el.querySelector('[data-pf]'), pl = el.querySelector('[data-pl]');
+      if (pb) { pb.onclick = function () { pf.click(); }; pf.onchange = function () { pl.textContent = 'Preparing photos…'; var rd = o.readPhotos || function () { return Promise.resolve([]); }; rd(Array.prototype.slice.call(pf.files, 0, 4)).then(function (d) { photos = d; pl.textContent = d.length ? d.length + ' photo' + (d.length > 1 ? 's' : '') + ' attached (up to 4)' : ''; }); }; }
+      el.querySelector('[data-discard]').onclick = function () { state = 'gone'; if (o.onDiscard) o.onDiscard(); draw(); };
+      el.querySelector('[data-go]').onclick = confirmNow;
+    }
+    function bad(m) { var e = el.querySelector('[data-er]'); if (e) { e.hidden = !m; e.textContent = m || ''; } }
+    function confirmNow() {
+      Object.keys(vals).forEach(function (k) { vals[k] = String(vals[k]).trim(); });
+      var why = T.valid && T.valid(vals); if (why) { bad(why); return; }
+      if (T.twoStep && !armed) { armed = 1; draw(); clearTimeout(timer); timer = setTimeout(function () { armed = 0; if (state === 'edit') draw(); }, 6000); return; }
+      armed = 0; clearTimeout(timer);
+      var go = el.querySelector('[data-go]'); go.disabled = true; go.textContent = 'Working…'; bad('');
+      var hi = holdInfo();
+      Promise.resolve().then(function () { return o.execute(card.type, vals, card, { photos: photos, hold: hi.hold }); }).then(function (msg) {
+        state = { msg: msg }; draw(); if (o.onDone) o.onDone(msg);
+      }, function (e) { draw(); bad((e && e.message) || 'That didn’t go through. Nothing was changed.'); });
+    }
+    draw(); return el;
+  }
+  root.BFConfirm = { mount: mount, types: TYPES, parseLines: parseLines };
+})(typeof window !== 'undefined' ? window : this);
