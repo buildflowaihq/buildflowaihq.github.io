@@ -21,9 +21,11 @@ const cards = {
   todo: { type: 'todo', job: 'zz-test-sched', jobName: 'ZZ test job', title: 'Touch up paint in hall', due: '2027-01-15', assignee: 'Tony' },
   budget: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'framing', amount: 50000 },
   pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
+  budgetnojob: { type: 'budget', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], code: 'HVAC', amount: 6000 },
+  todonojob: { type: 'todo', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], title: 'Touch up paint', due: '', assignee: 'Tony' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const chatReply = (last) => { const k = /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
@@ -114,8 +116,19 @@ try {
   await c.locator('select').first().selectOption('zz-test-sched');
   await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.length === nf) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
   check(rec.fin.at(-1).path === '/api/po/save' && rec.fin.at(-1).body.job === 'zz-test-sched', 'PO saves on the job the person picked');
+  // 5c. budget with no job named: pick the job first, then the lines load; to-do gets an optional job picker
+  const nb = rec.fin.length;
+  c = await ask('budgetnojob raise HVAC to 6000', 8);
+  check(await c.locator('select').first().inputValue() === '' && /Pick the job/.test(await c.innerText()) && rec.fin.length === nb, 'budget with no job shows a job picker and has not loaded any budget yet');
+  await c.locator('select').first().selectOption('zz-test-sched');
+  await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
+  check(rec.fin.some((x, i) => i >= nb && x.path === '/api/job'), 'picking the job loads that job\u2019s budget lines');
+  c = page.locator('#msgs .bfc').last(); check(/HVAC rough/.test(await c.innerText()) && /HVAC finish/.test(await c.innerText()), 'after the pick the card lists the two HVAC lines to choose from');
+  c = await ask('todonojob add a punch item touch up paint for Tony', 9);
+  await c.locator('[data-edit]').click().catch(() => {});
+  check(await c.locator('select').first().inputValue() === '' && /No specific job/.test(await c.innerHTML()), 'to-do shows an optional job picker');
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
-  c = await ask('raise HVAC to 6000 on the test job', 8);
+  c = await ask('raise HVAC to 6000 on the test job', 10);
   await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
   const sel = c.locator('select'); check(await sel.count() >= 1 && (await sel.first().inputValue()) === '', 'ambiguous budget word asks which line (nothing preselected)');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
