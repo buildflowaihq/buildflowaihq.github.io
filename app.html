@@ -1877,14 +1877,31 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (dl && dl.v && (dl.v === 'all' || dl.v === 'list' || job(dl.v))) { S.view = dl.v; S.tab = 'over'; if (dl.c && DCMAP[dl.c]) { S.page = DCMAP[dl.c]; } if (job(dl.v)) remember(dl.v); }
     else { try { var sv = localStorage.getItem('dk-job'); if (sv && job(sv) && shown(job(sv))) { S.view = sv; S.last = sv; } } catch (e) { } }
     var base = (opts.api || '').replace(/\/$/, '');
-    fetch(base + '/api/dash' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
-      .then(function (d) {
+    var dashUrl = base + '/api/dash' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : '');
+    // The job list must never silently come back empty: try up to 3 times (now, +1.5 s, +4 s), and if it still fails say so with a Retry button.
+    var dashTry = function (n) {
+      return fetch(dashUrl, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
+        .then(function (d) { if (!d || !Array.isArray(d.jobs)) throw new Error('dash empty'); return d; })
+        .catch(function (e) { if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
+    };
+    var dashBanner = function (show) {
+      var b = document.getElementById('dk-dasherr');
+      if (!show) { if (b) b.remove(); return; }
+      if (b || !root || !root.parentNode) return;
+      b = document.createElement('div'); b.id = 'dk-dasherr'; b.setAttribute('role', 'alert');
+      b.style.cssText = 'margin:8px 12px;padding:10px 14px;border:1px solid #c9a24a;border-radius:10px;background:rgba(201,162,74,.12);color:inherit;font:14px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+      b.innerHTML = '<span>Couldn\u2019t load your jobs. What you see may be missing jobs.</span><button type="button" style="padding:6px 12px;border-radius:8px;border:0;background:#c9a24a;color:#1a1a1a;font-weight:600">Tap to retry</button>';
+      b.querySelector('button').onclick = function () { b.querySelector('span').textContent = 'Loading your jobs\u2026'; dashTry(0).then(function (d) { applyDash(d); dashBanner(false); render(); }, function () { b.querySelector('span').textContent = 'Still couldn\u2019t load your jobs. Check your connection and tap retry.'; }); };
+      root.parentNode.insertBefore(b, root);
+    };
+    var applyDash = function (d) {
         ['jobs', 'leads', 'actions', 'schedule', 'activity', 'reminders', 'money', 'history'].forEach(function (k) { if (d[k]) DATA[k] = d[k]; });
         (DATA.jobs || []).forEach(function (j) { ['waiting', 'contacts', 'money', 'team'].forEach(function (f) { if (!Array.isArray(j[f])) j[f] = []; }); if (j.next == null) j.next = ''; if (j.color == null) j.color = '#888'; if (!j.jd || typeof j.jd !== 'object') j.jd = {}; });   // test jobs (zz-) come back with only a few fields
         if (d.people && !opts.people) PEOPLE = d.people;
         SNAP = DATA.schedule;
-      }, function () { /* no private data: the dashboard shows what it can */ })
+    };
+    dashTry(0).then(function (d) { applyDash(d); dashBanner(false); }, function () { dashBanner(true); /* no private data: the dashboard shows what it can, and says so */ })
       .then(function () { var gj = new URLSearchParams(location.search).get('job'); if (gj && (gj === 'list' || job(gj))) S.view = gj; render(); loadCal(); loadSnap(); loadFin(); });
     if (dl) {
       var go = 0, tryGo = function () {
