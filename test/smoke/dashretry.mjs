@@ -20,7 +20,8 @@ async function run(failsBeforeOk) {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false }) });
   });
   const page = await ctx.newPage(); await page.goto(`${base}/${PAGE}?k=${KEY}`, { waitUntil: 'load' });
-  await page.evaluate(() => { const b = document.getElementById('tabDash'); if (b) b.click(); });
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 3; i++) { try { await page.evaluate(() => { const b = document.getElementById('tabDash'); if (b) b.click(); }); break; } catch (e) { await page.waitForTimeout(1000); } }
   return { page, ctx, calls: () => calls };
 }
 // A: fails twice, third try works: no banner, Open group lists the active job

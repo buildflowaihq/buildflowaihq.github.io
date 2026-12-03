@@ -14,6 +14,62 @@
 (function () { try { var u = new URL(location.href), k = u.searchParams.get('k'), s = localStorage.getItem('abf_k'); if (k && s && /^bf_/.test(s) && !/^bf_/.test(k)) { u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { } })();
 </script>
 <script>
+/* ERROR + USAGE LOG (per client, Michael 12/3): lets support see what a person does and what breaks. Events go to the client's own log (chat worker /api/clientlog), batched.
+   Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
+   Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
+(function () {
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612032345', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  if (!realFetch) return;
+  var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
+  var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
+  document.addEventListener('click', function (e) { try { var b = e.target && e.target.closest && e.target.closest('button,a,[role=button],[role=tab],select,input[type=submit]'); if (b) last = { t: Date.now(), a: txt(b) }; } catch (x) { } }, true);
+  var parts = function () {
+    try {
+      var tab = ['tabDash', 'tabTodo', 'tabChat'].filter(function (id) { var b = document.getElementById(id); return b && b.classList.contains('on'); })[0] || '', pt = document.querySelector('.dk-pt'), pk = document.getElementById('dash-pick');
+      return { tab: tab.replace('tab', ''), page: pt ? pt.textContent.trim() : '', job: pk && pk.selectedIndex > 0 ? pk.options[pk.selectedIndex].text : '' };
+    } catch (e) { return { tab: '', page: '', job: '' }; }
+  };
+  var screen = function () { var q = parts(); return (q.tab + (q.page ? ' > ' + q.page : '') + (q.job ? ' > ' + q.job : '')).slice(0, 100) || (location.pathname.split('/').pop() || 'app'); };
+  var flush = function (keep) {
+    try {
+      timer = 0; var k = tok(); if (!k || !buf.length) { buf = []; return; }
+      var events = buf.splice(0, 50);
+      realFetch(CHATBASE + '/api/clientlog', { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify({ events: events }), keepalive: true }).catch(function () { });
+      if (buf.length) timer = setTimeout(flush, 5000);
+    } catch (e) { }
+  };
+  var push = function (ev, soon) { try { ev.t = new Date().toISOString(); ev.build = BUILD; if (buf.length < 200) buf.push(ev); if (!timer || soon) { if (timer) clearTimeout(timer); timer = setTimeout(flush, soon ? 4000 : 45000); } } catch (e) { } };
+  var report = function (kind, msg, path, status) {
+    try {
+      if (!tok() || total >= 60) return;
+      var key = kind + '|' + path + '|' + status + '|' + String(msg).slice(0, 60), now = Date.now(); if (sent[key] && now - sent[key] < 120000) return; sent[key] = now; total++;
+      push({ kind: kind, screen: screen(), action: now - last.t < 30000 ? last.a : '', path: path || '', status: status || 0, msg: String(msg || '').slice(0, 300) }, true);
+    } catch (e) { }
+  };
+  window.__bfReport = report;
+  setInterval(function () { try { if (!tok()) return; var q = parts(), sc = screen(); if (q.job && q.job !== lastJob) { lastJob = q.job; push({ kind: 'job', screen: sc, msg: q.job }); } if (sc !== lastScreen) { lastScreen = sc; push({ kind: 'screen', screen: sc }); } } catch (e) { } }, 1500);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); }); window.addEventListener('pagehide', function () { flush(); });
+  var mine = function (u) { return /\.workers\.dev$/.test(u.hostname) || u.hostname === 'script.google.com'; };
+  var askText = function (init) { try { var b = JSON.parse(init && init.body || '{}'); var m = (b.messages || []).filter(function (x) { return x && (x.role === 'user' || x.role == null) && x.text; }).pop(); return m ? String(m.text) : ''; } catch (e) { return ''; } };
+  window.fetch = function (input, init) {
+    var u = null, method = 'GET';
+    try { u = new URL(typeof input === 'string' ? input : input.url, location.href); method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase(); } catch (e) { }
+    var p = realFetch(input, init);
+    if (!u || !mine(u) || u.pathname === '/api/clientlog' || method === 'OPTIONS') return p;
+    var path = u.hostname.replace('.mekovacs22.workers.dev', '').replace('script.google.com', 'apps-script') + u.pathname, ask = u.pathname === '/api/chat' && method === 'POST' ? askText(init) : '';
+    p.then(function (r) {
+      if (!r) return;
+      if (ask) push({ kind: 'ask', screen: screen(), msg: ask, status: r.status, path: path }, true);
+      else if (r.status < 400 && method !== 'GET' && !/\/api\/(chat|me|dash\/week)$/.test(u.pathname)) push({ kind: 'save', screen: screen(), action: Date.now() - last.t < 30000 ? last.a : '', path: path, status: r.status }, false);
+      if (r.status >= 400) { r.clone().text().then(function (t) { var m = ''; try { var j = JSON.parse(t); m = j.error || j.message || ''; } catch (e) { m = t.slice(0, 100); } report('http-' + r.status, method + ' ' + m, path, r.status); }).catch(function () { report('http-' + r.status, method, path, r.status); }); }
+    }, function (err) { if (ask) push({ kind: 'ask', screen: screen(), msg: ask, status: 0, path: path }, true); report('network', method + ' ' + (err && err.message || 'failed'), path, 0); });
+    return p;
+  };
+  window.addEventListener('error', function (e) { if (e && e.target && e.target !== window) return; report('js-error', (e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0), '', 0); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; report('js-promise', (r && (r.message || r)) || 'rejected', '', 0); });
+})();
+</script>
+<script>
 /* PRACTICE MODE SAFETY (Michael 12/3): when the link has zz=1, or the message/invite is for a zz- job, every outgoing email, message and invite goes ONLY to mike@kdbla.com,
    and contracts / e-sign are not sent at all. One chokepoint on every send, so new buttons are covered too. Normal jobs are untouched. */
 (function () {
@@ -746,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612031500";
+(function(){var BUILD="202612032345";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1889,6 +1945,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var b = document.getElementById('dk-dasherr');
       if (!show) { if (b) b.remove(); return; }
       if (b || !root || !root.parentNode) return;
+      try { window.__bfReport && window.__bfReport('dash-load-failed', 'job list did not load after 3 tries', '/api/dash', 0); } catch (e) { }
       b = document.createElement('div'); b.id = 'dk-dasherr'; b.setAttribute('role', 'alert');
       b.style.cssText = 'margin:8px 12px;padding:10px 14px;border:1px solid #c9a24a;border-radius:10px;background:rgba(201,162,74,.12);color:inherit;font:14px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
       b.innerHTML = '<span>Couldn\u2019t load your jobs. What you see may be missing jobs.</span><button type="button" style="padding:6px 12px;border-radius:8px;border:0;background:#c9a24a;color:#1a1a1a;font-weight:600">Tap to retry</button>';
