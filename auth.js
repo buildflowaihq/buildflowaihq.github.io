@@ -22,6 +22,7 @@
       '#si .or{text-align:center;opacity:.6;font-size:13px;margin:12px 0}#si .msg{min-height:20px;font-size:14px;margin-top:10px}#si .msg.bad{color:#f0a0a0}' +
       '.tm{margin:0 0 12px}.tm .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0 0 10px}.tm h2{font-size:16px;margin:0}' +
       '.tm .who{font-size:13px;opacity:.75}.tm .me{display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
+      '.tm .pl{display:grid;gap:8px;grid-template-columns:1fr}.tm .offs{margin:10px 0 0}.tm .offs summary{cursor:pointer;font-size:13px;opacity:.75;padding:6px 0}.tm .offs .pl{margin-top:6px}.tm button.pc b{color:var(--ink,#f2ebdd);font-weight:600}.tm button.pc small{color:var(--ink,#f2ebdd)}.tm button.go{white-space:nowrap;border-radius:10px;width:auto;height:auto}.tm label select{max-width:340px}'+
       '.tm .pl{display:grid;gap:8px}.tm .pc{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;padding:10px 12px;background:none;color:inherit;min-height:56px}' +
       '.tm .pc small{opacity:.7;font-size:12.5px;grid-column:1/2}.tm .pc .tag{grid-row:1/3;grid-column:2;font-size:12px;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:999px;padding:3px 10px;white-space:nowrap}' +
       '.tm .off{opacity:.55}.tm form{display:grid;gap:10px;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:14px;padding:14px;margin:0 0 12px}' +
@@ -108,9 +109,13 @@
 
   function listHtml() {
     var ppl = (T.data.people || []).slice().sort(function (a, b) { return (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0) || String(a.name || a.email).localeCompare(String(b.name || b.email)); });
-    return '<div class="pl">' + (ppl.map(function (p, i) {
+    var card = function (p, i) {
       return '<button type="button" class="pc' + (p.disabled ? ' off' : '') + '" data-ed="' + i + '"><b>' + esc(p.name || p.email) + '</b><span class="tag">' + esc(p.disabled ? 'Turned off' : (p.role_label || roleLabel(p.role))) + '</span><small>' + esc(p.email) + ' · ' + esc(jobsText(p)) + (p.trade ? ' · ' + esc(p.trade) : '') + '</small></button>';
-    }).join('') || '<p class="note">No one has a login yet. Add the first person.</p>') + '</div>';
+    };
+    var on = '', off = '', nOff = 0;
+    ppl.forEach(function (p, i) { if (p.disabled) { off += card(p, i); nOff++; } else on += card(p, i); });
+    return '<div class="pl">' + (on || '<p class="note">No one has a login yet. Add the first person.</p>') + '</div>' +
+      (nOff ? '<details class="offs"><summary>Turned off (' + nOff + ')</summary><div class="pl">' + off + '</div></details>' : '');
   }
 
   function formHtml(p) {
