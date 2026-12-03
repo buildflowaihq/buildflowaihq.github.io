@@ -1209,8 +1209,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var h;
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
-        '<div class="cols"><div>' + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + scheduleHtml(allSched(), 7) + glanceHtml() + '</div><div>' +
-        updatesHtml() + weekHtml(allSched()) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
+        '<div class="cols"><div>' + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
+        updatesHtml() + (isSub() ? '' : weekHtml(allSched())) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
       return h;
     }
     var ids = openJobs().map(function (j) { return j.id; });
@@ -1330,6 +1330,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.fab && e.target.closest('.dk-fabm')) { S.fab = false; var fm = document.querySelector('.dk-fabm'); if (fm) fm.remove(); }
     if ((b = e.target.closest('[data-view]'))) { S.view = b.getAttribute('data-view'); S.tab = 'over'; if (S.view !== 'list') { S.page = (S.dlPage && S.view === S.dlJob) ? S.dlPage : 'summary'; if (S.view !== 'all') remember(S.view); } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-pg]'))) { var pg = b.getAttribute('data-pg'); if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
+    if ((b = e.target.closest('[data-mconf]'))) { var mid = b.getAttribute('data-mconf'); b.disabled = true; fetch(SCHED_BASE + '/api/confirm', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify({ id: mid, job: b.getAttribute('data-mjob') }) }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { toast('Confirmed. Thank you.'); loadMine(); } else { b.disabled = false; toast('Could not confirm.'); } }).catch(function () { b.disabled = false; toast('Could not confirm.'); }); return; }
     if ((b = e.target.closest('[data-sview]'))) { S.sview = b.getAttribute('data-sview'); render(); return; }
     if ((b = e.target.closest('[data-gopen]'))) { var gn = b.getAttribute('data-gopen'); S.gopen = S.gopen === gn ? '' : gn; render(); return; }
     if (S.gopen && !e.target.closest('.dk-dd')) { S.gopen = ''; render(); }
@@ -1686,7 +1687,28 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // Live schedule (kdb-schedule via the chat worker): the agenda and Upcoming read this, replacing the old snapshot dates for those jobs.
   window.dashDebug = function () { return { base: !!S.base, key: !!S.key, live: (S.liveSched || []).length, jobs: Object.keys(S.liveJobs || {}).join(','), err: S.liveErr || '', started: !!S.started }; };
   function allSched() { var live = S.liveJobs || {}; return DATA.schedule.filter(function (e) { return !live[e.job] || e.hol; }).concat(S.liveSched || []); }
+  // Subs: only the schedule items linked to their own vendor ID (the schedule service filters), with a Confirm button.
+  var SCHED_BASE = 'https://kdb-schedule.mekovacs22.workers.dev';
+  function loadMine() {
+    if (!S.key) return;
+    var H = { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' };
+    fetch(SCHED_BASE + '/api/jobs', H).then(function (r) { return r.json(); }).then(function (d) {
+      var js = (Array.isArray(d) ? d : d.jobs || []).map(function (x) { return x.job || x; });
+      return Promise.all(js.map(function (j) { return fetch(SCHED_BASE + '/api/items?job=' + encodeURIComponent(j), H).then(function (r) { return r.json(); }).then(function (x) { return (x.items || []).map(function (i) { i.job = j; return i; }); }).catch(function () { return []; }); }));
+    }).then(function (all) { S.mine = [].concat.apply([], all); S.mineErr = ''; render(); }).catch(function () { S.mine = S.mine || []; S.mineErr = 'Could not reach the schedule just now.'; render(); });
+  }
+  function mineHtml() {
+    var it = (S.mine || []).slice().sort(function (a, b) { return String(a.start) < String(b.start) ? -1 : 1; });
+    var h = it.map(function (i) {
+      var d = function (x) { return x ? dayName(x, { weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
+      var jb = job(i.job); 
+      return '<li><div><b>' + esc(i.title) + '</b><small>' + esc(jb ? jb.name : '') + (jb ? ' · ' : '') + d(i.start) + (i.end && i.end !== i.start ? ' to ' + d(i.end) : '') + '</small></div>' +
+        (i.confirmed ? '<span class="tag">Confirmed</span>' : '<button type="button" class="dk-chip" data-mconf="' + esc(i.id) + '" data-mjob="' + esc(i.job) + '">Confirm</button>') + '</li>';
+    }).join('');
+    return '<section class="card"><div class="ch"><h2>My schedule</h2></div><ul class="ag">' + (h || '<div class="none">' + (S.mine ? esc(S.mineErr || 'Nothing scheduled for you yet') : 'Loading…') + '</div>') + '</ul></section>';
+  }
   function loadLive() {
+    if (isSub()) { if (!S.mineLoaded) { S.mineLoaded = 1; loadMine(); } return; }
     if (!S.base || !S.key) return;
     fetch(S.base + '/api/dash/week', { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' }).then(function (r) { return r.json(); })
       .then(function (d) { if (!d || !d.ok) { S.liveErr = 'bad response'; return; } S.liveJobs = {}; (d.jobs || []).forEach(function (j) { S.liveJobs[j] = 1; }); S.liveSched = d.items || []; S.liveFeed = d.feed || []; render(); }).catch(function (e) { S.liveErr = String(e); });
@@ -1775,7 +1797,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612031100"></script>
+<script src="auth.js?v=202612031230"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261203d"></script>
 <script src="finance.js?v=202612030640"></script>

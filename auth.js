@@ -137,6 +137,8 @@
       '<label>Email<input type="email" name="email" value="' + esc(p.email || '') + '"' + (isNew ? '' : ' readonly') + ' autocomplete="off" inputmode="email"></label>' +
       '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + '</div>' +
       '<label id="tm-tr"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Trade<input type="text" name="trade" value="' + esc(p.trade || '') + '" placeholder="Framing, roofing…"></label>' +
+      '<label id="tm-vi"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Schedule ID (links them to their schedule items)<input type="text" name="vendor_id" value="' + esc(p.vendor_id || '') + '" placeholder="e.g. ace-framing" autocomplete="off"></label>' +
+      '<label id="tm-vn"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Name on the schedule (if different)<input type="text" name="vendor_names" value="' + esc((p.vendor_names || []).join(', ')) + '" placeholder="Ace Framing, Ace Framing LLC" autocomplete="off"></label>' +
       '<fieldset><legend>Jobs</legend><label class="ck"><input type="checkbox" name="alljobs"' + (allJobs ? ' checked' : '') + '><span>All jobs</span></label><div class="jb" id="tm-jb"' + (allJobs ? ' hidden' : '') + '>' +
       js.map(function (j) { return '<label class="ck"><input type="checkbox" name="job" value="' + esc(j.id) + '"' + (picked.indexOf(j.id) >= 0 ? ' checked' : '') + '><span>' + esc(j.name) + '</span></label>'; }).join('') + '</div></fieldset>' +
       (perms ? '<fieldset><legend>What they can do</legend>' + perms + '</fieldset>' : '') +
@@ -169,7 +171,7 @@
     var fd = new FormData(f), get = function (n) { return String(fd.get(n) || '').trim(); };
     var email = get('email').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { saying('Type a valid email.', true); return draw(); }
     var p = T.editing || {}, roleEl = f.elements.role, role = roleEl.disabled ? p.role : roleEl.value;
-    var body = { email: email, name: get('name'), role: role, trade: get('trade') };
+    var body = { email: email, name: get('name'), role: role, trade: get('trade'), vendor_id: get('vendor_id'), vendor_names: get('vendor_names').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
     body.jobs = f.elements.alljobs.checked ? 'all' : Array.prototype.filter.call(f.querySelectorAll('input[name=job]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
     var perms = {}, feats = {};
     Array.prototype.forEach.call(f.elements, function (e) { if (/^perm_/.test(e.name)) perms[e.name.slice(5)] = e.checked; if (/^feat_/.test(e.name)) feats[e.name.slice(5)] = e.checked; });
