@@ -1528,16 +1528,28 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
 
   // ---- Web meeting with someone who is not a job yet (a prospect). Recording goes to the brain's Leads folder; it moves into the job folder if it becomes a job. ----
+  function leadTeam() {   // one row per teammate: a name (not a bare address), once each, Mary at her company address
+    var me = DATA.me.id, seen = {}, out = [];
+    Object.keys(PEOPLE).forEach(function (k) {
+      var em = String(PEOPLE[k] || ''); if (k === me || !/@/.test(em)) return;
+      if (k === 'mary') em = 'mary@kdbla.com';
+      var key = em.toLowerCase(); if (seen[key]) return; seen[key] = 1;
+      out.push({ name: k.charAt(0).toUpperCase() + k.slice(1), email: em });
+    });
+    return out;
+  }
   function openLead() {
-    var t = nextHour(), me = DATA.me.id;
-    dlgShell('Schedule web meeting', '<p class="dlg-sub">For anyone who doesn’t have a job yet. The notes are filed under Leads until it becomes a job.</p><form class="dlg-f" data-form="lead">' +
-      '<div class="dlg-r2l"><label>Name<input name="ln" required placeholder="e.g. Pat Rivera"></label><label>Email<input name="le" type="email" required placeholder="name@example.com"></label></div>' +
-      '<label>Meeting title<input name="title" required value="Introduction meeting"></label>' +
-      '<div class="dlg-r"><label>Date<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time<input name="time" type="time" required value="' + t.toTimeString().slice(0, 5) + '"></label>' +
+    var t = nextHour(), team = leadTeam();
+    dlgShell('Schedule web meeting', '<p class="dlg-sub">For anyone who doesn’t have a job yet. Fields marked * are required. The notes are filed under their name until it becomes a job.</p><form class="dlg-f" data-form="lead" novalidate>' +
+      '<div class="dlg-r2l"><label>Name *<input name="ln" required placeholder="e.g. Pat Rivera"></label><label>Email *<input name="le" type="email" required placeholder="name@example.com"></label></div>' +
+      '<label>Meeting title *<input name="title" required value="Introduction meeting"></label>' +
+      '<div class="dlg-r"><label>Date *<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time *<input name="time" type="time" required value="' + t.toTimeString().slice(0, 5) + '"></label>' +
       '<label>Length<select name="mins"><option value="30" selected>30 min</option><option value="60">1 hour</option><option value="90">90 min</option></select></label></div>' +
-      (Object.keys(PEOPLE).filter(function (k) { return k !== me; }).length ? '<fieldset class="dlg-fs"><legend>Also invite from your team</legend>' + Object.keys(PEOPLE).filter(function (k) { return k !== me; }).map(function (k) { return '<label class="dlg-fl"><input type="checkbox" name="team" value="' + esc(PEOPLE[k]) + '"> <span>' + esc(PEOPLE[k]) + '</span></label>'; }).join('') + '</fieldset>' : '') +
+      (team.length ? '<fieldset class="dlg-fs"><legend>Also invite from your team (optional)</legend>' + team.map(function (m) { return '<label class="dlg-fl"><input type="checkbox" name="team" value="' + esc(m.email) + '"> <span>' + esc(m.name) + '</span></label>'; }).join('') + '</fieldset>' : '') +
       '<label>Note for the invite (optional)<textarea name="note" rows="3" placeholder="What to expect, what to have ready"></textarea></label>' +
-      '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgx>Cancel</button><button type="submit" class="pri">Review invite</button></div></form>');
+      '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgx>Cancel</button><button type="submit" class="pri" disabled title="Add their name and email first">Review invite</button></div></form>');
+    var f = document.querySelector('form[data-form="lead"]');
+    if (f) { var chk = function () { var v = f.elements, ok = !!v.ln.value.trim() && MAILRE.test(v.le.value.trim()) && !!v.title.value.trim() && !!v.date.value && !!v.time.value; var b = f.querySelector('button.pri'); b.disabled = !ok; b.title = ok ? '' : 'Add their name and email first'; }; f.addEventListener('input', chk); f.addEventListener('change', chk); chk(); }
   }
   function reviewLead(f) {
     var v = f.elements, err = f.querySelector('.dlg-err'), nm = v.ln.value.trim(), em = v.le.value.trim();
@@ -1547,7 +1559,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var m = { job: '', lead: { name: nm, email: em }, title: v.title.value.trim(), date: v.date.value, time: v.time.value, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };
     var when = new Date(m.date + 'T' + m.time).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     var body = 'Hi ' + nm.split(' ')[0] + ',\n\nHere is the link for our meeting on ' + when + '.' + (m.note ? '\n\n' + m.note : '') + '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.\n\nThanks,\n' + (DATA.me.name || '');
-    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd><dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd><dt>Notes filed</dt><dd>Leads folder in the brain</dd></dl>' +
+    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd><dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd><dt>Notes filed</dt><dd>Under ' + esc(nm) + ' until it becomes a job</dd></dl>' +
       '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgback="meet" data-job="">Back</button><button type="button" class="pri" data-send="meet">Send invite</button></div>');
     $('dash-dlg').__m = m;
   }
