@@ -2110,10 +2110,12 @@ window.dashJobMounted = function (el, job) {
     changeorder: {
       photos: 1, title: 'Change order draft', btn: 'Save draft', foot: 'Saves a draft change order in the job\u2019s finance. Nothing goes to the client until you send it for approval there.',
       hint: '',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'description', l: 'What is changing', v: c.description || '', area: 1 },
+      fields: function (c) { return [(c.job || !(c.jobs || []).length) ? { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 } : { k: 'job', l: 'Job', v: '', opts: c.jobs }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'description', l: 'What is changing', v: c.description || '', area: 1 },
         { k: 'lines', l: 'Lines, one per row: description | price to the client', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + l.price; }).join('\n'), area: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
       send: function (v, c, photos) {
         var lines = String(v.lines || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*$/); return m ? { desc: m[1].trim(), qty: 1, unit_cost: 0, price_override: parseFloat(m[2].replace(/,/g, '')) } : null; }).filter(function (l) { return l && l.desc; });
+        if (!c.job && v.job) { var pj = (c.jobs || []).filter(function (j) { return j.id === v.job; })[0]; if (pj) { c = Object.assign({}, c, { job: pj.id, jobName: pj.name || pj.id }); } }
+        if (!c.job) return Promise.reject(new Error('Choose the job first.'));
         if (!v.title.trim()) return Promise.reject(new Error('Give the change order a title.'));
         if (!lines.length) return Promise.reject(new Error('Add at least one line like: Fireplace surround | 4200'));
         var viaRequest = function () {   // people without finance access: the full draft goes to BuildFlowAI as a request (photos attached); the draft is made for them, nothing goes to the client
@@ -2201,7 +2203,7 @@ window.dashJobMounted = function (el, job) {
     var els = {}, row = null;
     a.fields(c).forEach(function (f) {
       var wrap = document.createElement('div'), lb = document.createElement('label'); lb.textContent = f.l; wrap.appendChild(lb);
-      var inp = document.createElement(f.area ? 'textarea' : 'input'); if (!f.area) inp.type = f.type || 'text'; inp.value = f.v; wrap.appendChild(inp); els[f.k] = inp;
+      var inp; if (f.opts) { inp = document.createElement('select'); var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose the job…'; inp.appendChild(o0); f.opts.forEach(function (o) { var oe = document.createElement('option'); oe.value = o.id; oe.textContent = o.name || o.id; inp.appendChild(oe); }); inp.value = f.v || ''; } else { inp = document.createElement(f.area ? 'textarea' : 'input'); if (!f.area) inp.type = f.type || 'text'; inp.value = f.v; } wrap.appendChild(inp); els[f.k] = inp;
       if (f.half) { if (!row) { row = document.createElement('div'); row.className = 'row'; cbox.appendChild(row); } row.appendChild(wrap); } else { row = null; cbox.appendChild(wrap); }
     });
     if ((c.attachments || []).length) {
