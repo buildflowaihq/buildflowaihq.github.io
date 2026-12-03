@@ -30,7 +30,7 @@
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'item', l: 'Item', v: c.title, ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from, date: 1, ro: 1, half: 1 }, { k: 'start', l: 'New start', v: c.to, type: 'date', half: 1 }]; },
       ripple: function (c) { return { head: (c.checking ? 'Checking what shifts…' : 'Everything that shifts (' + (c.changes || []).length + ')'), cols: ['Item', 'Was', 'Now'], rows: (c.changes || []).map(function (x) { return [x.title || x.id, x.from || '', x.to || '']; }) }; },
       effects: function (c, v) { return ['Moves ' + esc(c.title) + ' to ' + fmtDate((v && v.start) || c.to) + '.', 'Items that depend on it move with it (' + (c.changes || []).length + ' in all). Dashboard, agenda and the calendar update at once.', 'Activity feed records who moved it.']; },
-      gate: function (c) { return c.checking ? { block: 'Checking what shifts with the new date…' } : c.cycle ? { block: 'That move would create a loop in the schedule, so it can’t be applied.' } : c.needsApproval ? { note: 'This move needs an owner OK.' } : null; }
+      gate: function (c) { return c.checking ? { block: 'Checking what shifts with the new date…' } : (c.cv === 2 && (Array.isArray(c.cycle) ? c.cycle.length : c.cycle)) ? { block: 'That move would create a loop in the schedule, so it can’t be applied.' } : (Array.isArray(c.needsApproval) ? c.needsApproval.length : c.needsApproval) ? { note: 'This move needs an owner OK.' } : null; }
     },
     schedadd: {
       review: 'quick', area: 'Schedule', noun: 'Schedule item', verb: 'New', confirm: 'Add to schedule',

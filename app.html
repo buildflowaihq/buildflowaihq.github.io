@@ -1766,7 +1766,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <link rel="stylesheet" href="finance.css?v=202612030530">
 <script src="auth.js?v=202612030530"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=20261203c"></script>
+<script src="entry-confirm.js?v=20261203d"></script>
 <script src="finance.js?v=202612030640"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
@@ -2252,7 +2252,7 @@ window.dashJobMounted = function (el, job) {
       send: function (v, c) {
         var go = function () { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'move', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })
           .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Moved ' + c.title + ' to ' + ((v && v.start) || c.to) + '. ' + ((r.changes || []).length || (c.changes || []).length) + ' item(s) updated on ' + (c.jobName || c.job) + '.'; }); };
-        if (!nzA(c.cycle)) return go();
+        if (c.cv !== 2 || !nzA(c.cycle)) return go();   // cards saved before the fix carry a bad loop flag; the schedule service is the judge
         return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })   // a saved card can carry an old loop flag: ask the schedule again before refusing
           .then(function (r) { return r.json(); }).then(function (r) { if (r && r.cycle === true) throw new Error('That move would create a loop in the schedule, so it can’t be applied.'); return go(); });
       }
