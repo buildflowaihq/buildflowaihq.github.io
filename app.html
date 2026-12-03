@@ -2479,6 +2479,21 @@ window.dashJobMounted = function (el, job) {
     p.then(finish, function () { ai.text = 'That didn\'t go through. Check your connection and tap send again.'; hist.pop(); box.value = what; finish(); });
   };
 
+  // ---------- Review pop-ups from your recordings ----------
+  // The action items of a recording wait on the server as cards; they show here as editable drafts. Nothing is saved or sent until you confirm.
+  var pullBusy = false;
+  function pullPending() {
+    if (pullBusy || !key || typeof ACT === 'undefined') return; pullBusy = true;
+    fetch(CHAT + '/api/pending-cards', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+      var cs = (r && r.cards) || []; if (!cs.length) return;
+      cs.forEach(function (x) { if (x && x.card && x.card.type) hist.push({ role: 'assistant', text: 'From your recording: review this draft, change anything, then confirm. Nothing is saved or sent until you do.', card: x.card }); });
+      save(); redraw();
+      return fetch(CHAT + '/api/pending-cards/ack', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: cs.map(function (x) { return x.id; }) }) });
+    }).catch(function () { }).then(function () { pullBusy = false; });
+  }
+  setTimeout(pullPending, 2500); setInterval(pullPending, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pullPending(); });
+
   // ---------- Requests ----------
   var reqStop = dictate($('reqMic'), $('reqText'), $('reqHint'));
   function reqLabel(st) { return st === 'done' ? 'Done' : st === 'team' ? 'With the team' : 'Got it'; }
