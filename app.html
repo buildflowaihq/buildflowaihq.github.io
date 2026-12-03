@@ -2225,15 +2225,15 @@ window.dashJobMounted = function (el, job) {
       photos: 1, title: 'Change order draft', btn: 'Save draft', foot: 'Saves a draft change order in the job\u2019s finance. Nothing goes to the client until you send it for approval there.',
       hint: '',
       fields: function (c) { return [(c.job || !(c.jobs || []).length) ? { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 } : { k: 'job', l: 'Job', v: '', opts: c.jobs }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'description', l: 'What is changing', v: c.description || '', area: 1 },
-        { k: 'lines', l: 'Lines, one per row: description | price to the client', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + l.price; }).join('\n'), area: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
+        { k: 'lines', l: 'Lines, one per row: description | price to the client | your cost (optional)', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + (l.price || '') + (l.cost ? ' | ' + l.cost : ''); }).join('\n'), area: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
       send: function (v, c, photos) {
-        var lines = String(v.lines || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*$/); return m ? { desc: m[1].trim(), qty: 1, unit_cost: 0, price_override: parseFloat(m[2].replace(/,/g, '')) } : null; }).filter(function (l) { return l && l.desc; });
+        var lines = String(v.lines || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]*(?:\.\d+)?)\s*(?:[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*)?$/); if (!m) return null; var pr = m[2] ? parseFloat(m[2].replace(/,/g, '')) : 0, cs = m[3] ? parseFloat(m[3].replace(/,/g, '')) : 0; if (!pr && !cs) return null; var o = { desc: m[1].trim(), qty: 1, unit_cost: cs || 0 }; if (pr) o.price_override = pr; return o; }).filter(function (l) { return l && l.desc; });
         if (!c.job && v.job) { var pj = (c.jobs || []).filter(function (j) { return j.id === v.job; })[0]; if (pj) { c = Object.assign({}, c, { job: pj.id, jobName: pj.name || pj.id }); } }
         if (!c.job) return Promise.reject(new Error('Choose the job first.'));
         if (!v.title.trim()) return Promise.reject(new Error('Give the change order a title.'));
         if (!lines.length) return Promise.reject(new Error('Add at least one line like: Fireplace surround | 4200'));
         var viaRequest = function () {   // people without finance access: the full draft goes to BuildFlowAI as a request (photos attached); the draft is made for them, nothing goes to the client
-          var txt = 'Change order draft for ' + (c.jobName || c.job) + ': ' + v.title + '. ' + (v.description || '') + ' Lines: ' + lines.map(function (l) { return l.desc + ' $' + l.price_override; }).join('; ') + '. Days added: ' + (Number(v.days) || 0) + '. Please create this as a DRAFT change order in finance for review. Do not send anything to the client.';
+          var txt = 'Change order draft for ' + (c.jobName || c.job) + ': ' + v.title + '. ' + (v.description || '') + ' Lines: ' + lines.map(function (l) { return l.desc + (l.price_override ? ' $' + l.price_override : ' (builder cost $' + l.unit_cost + ', markup added)'); }).join('; ') + '. Days added: ' + (Number(v.days) || 0) + '. Please create this as a DRAFT change order in finance for review. Do not send anything to the client.';
           return fileRequest(txt, (photos || []).slice(0, 4).map(function (p) { return { name: p.name, type: p.type, data: p.data }; })).then(function () { return 'Sent to BuildFlowAI to set up as a draft change order' + ((photos || []).length ? ' with ' + Math.min(4, photos.length) + ' photo' + (photos.length > 1 ? 's' : '') : '') + '. Nothing goes to the client until you approve it.'; });
         };
         return fetch('https://kdb-finance.mekovacs22.workers.dev/api/co/save', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2351,20 +2351,20 @@ window.dashJobMounted = function (el, job) {
     var fn = document.createElement('div'); fn.className = 'fine'; fn.textContent = a.foot || ('Nothing is sent until you press Send. ' + a.hint); cbox.appendChild(fn);
   }
   function split(raw) { // reply text, SOURCES line, TASK line (work), MAYBE_TASK line (not sure), EMAIL_DRAFT line (JSON)
-    var src = '', task = '', maybe = '', mail = null, links = null, card = null, ask = null;
+    var src = '', task = '', maybe = '', mail = null, links = null, card = null, ask = null, more = [];
     var lines = raw.replace(/\s+$/, '').split('\n').filter(function (l) {
       var s = l.match(/^\s*SOURCES:\s*(.*)$/i), t = l.match(/^\s*TASK:\s*(.*)$/i), mb = l.match(/^\s*MAYBE_TASK:\s*(.*)$/i);
       // Control lines from the answers service are never shown as text (known ones, and any NEW_KIND: line it adds later).
       if (/^\s*(SHOW|FEEDBACK|FILES?|ACTION|INTENT|[A-Z]+_[A-Z_]+):/.test(l) && !/^\s*(SOURCES_JSON|EMAIL_DRAFT|MAYBE_TASK|ACTION_CARD|ASK_CARD):/i.test(l)) return false;
       var ak = l.match(/^\s*ASK_CARD:\s*(.*)$/i); if (ak) { try { ask = JSON.parse(ak[1]); } catch (e) { ask = null; } return false; }
-      var ac = l.match(/^\s*ACTION_CARD:\s*(.*)$/i); if (ac) { try { card = JSON.parse(ac[1]); } catch (e) { card = null; } return false; }
+      var ac = l.match(/^\s*ACTION_CARD:\s*(.*)$/i); if (ac) { try { var cj = JSON.parse(ac[1]); if (card) more.push(cj); else card = cj; } catch (e) { } return false; }
       var sj = l.match(/^\s*SOURCES_JSON:\s*(.*)$/i);
       if (sj) { try { links = JSON.parse(sj[1]); } catch (e) {} return false; }
       var em = l.match(/^\s*EMAIL_DRAFT:\s*(.*)$/i); // hidden while it streams in
       if (em) { try { mail = JSON.parse(em[1]); } catch (e) { mail = null; } return false; }
       if (s) { src = s[1].trim(); return false; } if (t) { task = t[1].trim(); return false; } if (mb) { maybe = mb[1].trim(); return false; } return true;
     });
-    return { ask: ask, text: lines.join('\n').replace(/\s+$/, ''), sources: src, task: task, maybe: maybe, mail: mail, card: card, links: Array.isArray(links) ? links : null };
+    return { ask: ask, text: lines.join('\n').replace(/\s+$/, ''), sources: src, task: task, maybe: maybe, mail: mail, card: card, more: more, links: Array.isArray(links) ? links : null };
   }
   var busy = false;
   $('f').onsubmit = function (ev) {
@@ -2380,7 +2380,7 @@ window.dashJobMounted = function (el, job) {
     var ai = { role: 'assistant', text: '' }, view = bubble(ai); if (pendingTodo) { ai.todo = pendingTodo; pendingTodo = ''; } if (pendingOn) { ai.onTodo = pendingOn; ai.onTodoTitle = pendingTitle; ai.at = Date.now(); pendingOn = ''; pendingTitle = ''; }
     view.text.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
     $('chat').classList.add('talking'); $('msgs').scrollTop = $('msgs').scrollHeight;
-    function finish() { if (ai.onTodo && (ai.text || '').length > 150) prepSave(ai.onTodo, ai.onTodoTitle, ai.text); hist.push(ai); save(); redraw(); busy = false; $('send').disabled = false; }
+    function finish() { if (ai.onTodo && (ai.text || '').length > 150) prepSave(ai.onTodo, ai.onTodoTitle, ai.text); hist.push(ai); (ai.more || []).forEach(function (c) { hist.push({ role: 'assistant', text: '', card: c }); }); delete ai.more; save(); redraw(); busy = false; $('send').disabled = false; }
     function asRequest(text, reply) {
       return Promise.all(files.map(shrink)).then(function (data) { return fileRequest(text, data); }).then(function (d) {
         ai.req = d.num; ai.text = d.reply || reply || 'Got it. BuildFlowAI is on it. You\'ll hear back here or by email.';
@@ -2394,7 +2394,7 @@ window.dashJobMounted = function (el, job) {
       .then(function (raw) {
         var r = split(raw); ai.text = r.text; ai.sources = r.sources; ai.links = r.links;
         if (r.ask && r.ask.q && r.ask.opts && r.ask.opts.length && !ai.onTodo) { ai.dcard = { id: 'D-' + Date.now(), q: String(r.ask.q).slice(0, 140), opts: r.ask.opts.slice(0, 3), what: what, at: new Date().toISOString() }; return; } // unclear: ask on the spot; waits in To-do if unanswered
-        if (r.card) { ai.card = r.card; if (!r.task) return; }
+        if (r.card) { ai.card = r.card; ai.more = (r.more || []).slice(0, 5); if (!r.task) return; }
         if (r.mail) { ai.mail = r.mail; return; } // a draft for them to send from their own email
         if (r.maybe && !r.task && !ai.onTodo) { ai.maybe = r.maybe; ai.ask = what; return; }
         if (r.task && ai.onTodo) return;   // work on an existing To-do: the answer above is the result; no new request or To-do
