@@ -227,7 +227,7 @@
       if (needJob && !vals.job && card.type !== 'todo') { bad('Pick the job first.'); return; }
       var why = T.valid && T.valid(vals); if (why) { bad(why); return; }
       if (needJob) { var pj = card.jobs.filter(function (j) { return j.id === vals.job; })[0]; if (pj) { card.job = pj.id; card.jobName = pj.name || pj.id; } }
-      if (T.twoStep && !armed) { armed = 1; draw(); clearTimeout(timer); timer = setTimeout(function () { armed = 0; if (state === 'edit') draw(); }, 6000); return; }
+      if (T.twoStep && !armed) { armed = 1; draw(); clearTimeout(timer); timer = setTimeout(function () { armed = 0; if (state === 'edit') draw(); }, 20000); return; }
       armed = 0; clearTimeout(timer);
       var go = el.querySelector('[data-go]'); go.disabled = true; go.textContent = 'Working…'; bad('');
       var hi = holdInfo();
