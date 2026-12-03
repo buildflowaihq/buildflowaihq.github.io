@@ -1730,6 +1730,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
       .then(function (d) {
         ['jobs', 'leads', 'actions', 'schedule', 'activity', 'reminders', 'money', 'history'].forEach(function (k) { if (d[k]) DATA[k] = d[k]; });
+        (DATA.jobs || []).forEach(function (j) { ['waiting', 'contacts', 'money', 'team'].forEach(function (f) { if (!Array.isArray(j[f])) j[f] = []; }); if (j.next == null) j.next = ''; if (j.color == null) j.color = '#888'; if (!j.jd || typeof j.jd !== 'object') j.jd = {}; });   // test jobs (zz-) come back with only a few fields
         if (d.people && !opts.people) PEOPLE = d.people;
         SNAP = DATA.schedule;
       }, function () { /* no private data: the dashboard shows what it can */ })
