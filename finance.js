@@ -710,12 +710,13 @@
   }
   window.BFFinance = {
     receiptOnly: receiptOnly,
+    refresh: function () { if (S.data && S.job && S.el && document.body.contains(S.el) && !S.ed) load(); },   // called when the Dashboard tab is shown again
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
       S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab;
       S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
-      if (sameJob && S.data) { draw(); return; }
+      if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }
       draw();
       var jobId = S.job.id;
