@@ -128,6 +128,7 @@
       '<div class="tw"><table class="bt"><thead><tr><th>Cost codes</th><th class="r">Original budget costs</th><th class="r">Revised budget costs</th><th class="r">Pending costs</th><th class="r">Committed costs</th><th class="r">Actual costs</th><th class="r">Builder variance</th><th class="r">Projected costs</th><th class="r">Cost to complete</th></tr></thead><tbody>' + rows +
       '<tr class="grp"><td><b>Totals</b></td>' + cells(r.budget) + '</tr></tbody></table></div>';
   }
+  function intakeTag(r) { return r && r.intake && r.intake.needs_review ? ' <span class="bf-st bf-money" title="Drafted from an email. Review and approve.">$ From email: needs your OK</span>' : ''; }
   function badge(s) { var k = String(s).toLowerCase().replace(/\s+/g, '-'); return '<span class="bf-st bf-' + esc(k) + '">' + esc(s) + '</span>'; }
   var LOWP = ['RFIs','Comments','Client','Created','Files','Builder cost','Viewed','QuickBooks','Due','Paid','Remaining'];   // less important columns drop out on a phone so price and status stay on screen
   function cc(c) { var k = (c[2] ? 'r' : '') + (LOWP.indexOf(c[0]) >= 0 ? ' lo' : ''); return k.trim() ? ' class="' + k.trim() + '"' : ''; }
@@ -143,7 +144,7 @@
     var bl = all.filter(cur[2]);
     var strip = '<div class="bf-btabs">' + BILL_TABS.map(function (t) { return '<button class="bf-btab" data-bf-bt="' + t[0] + '" aria-selected="' + (t[0] === bt) + '">' + t[1] + ' <span>' + all.filter(t[2]).length + '</span></button>'; }).join('') + '</div>';
     return strip + '<div class="bf-bar"><label class="bf-btn alt bf-file">Snap receipt<input type="file" accept="image/*" capture="environment" multiple hidden data-bf-rcpt></label><span class="dk-m">Receipts and supplier bills that aren’t on a purchase order. Paid amounts count as actual cost. For a PO, record the bill on the PO.</span></div>' +
-      table([['Bill', function (r) { return esc(r.number); }], ['Title', function (r) { return esc(r.title); }], ['Pay to', function (r) { return esc(r.vendor.name); }], ['Status', function (r) { return badge(r.display); }], ['Amount', function (r) { return money(r.totals.amount); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Remaining', function (r) { return money(r.totals.remaining); }, 1], ['Due', function (r) { return fdate(r.due_date); }]], bl, 'bill', 'Nothing here.');
+      table([['Bill', function (r) { return esc(r.number); }], ['Title', function (r) { return esc(r.title); }], ['Pay to', function (r) { return esc(r.vendor.name); }], ['Status', function (r) { return badge(r.display) + intakeTag(r); }], ['Amount', function (r) { return money(r.totals.amount); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Remaining', function (r) { return money(r.totals.remaining); }, 1], ['Due', function (r) { return fdate(r.due_date); }]], bl, 'bill', 'Nothing here.');
   }
   function openBill(id) {
     var rec = id ? (S.data.bills || []).filter(function (x) { return x.id === id; })[0] : null;
@@ -204,7 +205,7 @@
       ['RFIs', function (r) { return rf.filter(function (x) { return x.link_kind === 'co' && x.link_id === r.id; }).length || ''; }], ['Comments', function (r) { return (r.comments || []).length || ''; }],
       ['Client', function () { return esc(cl); }], ['Created', function (r) { return fdate((r.created_at || '').slice(0, 10)); }], ['Files', function (r) { return (r.attachments || []).length || ''; }],
       ['Builder cost', function (r) { return money(r.totals.builder); }, 1], ['Total price', function (r) { return money(r.totals.price); }, 1],
-      ['Status', function (r) { return badge(r.superseded ? 'Replaced' : r.status === 'pending' ? 'Waiting on client' : r.status.charAt(0).toUpperCase() + r.status.slice(1)); }],
+      ['Status', function (r) { return badge(r.superseded ? 'Replaced' : r.status === 'pending' ? 'Waiting on client' : r.status.charAt(0).toUpperCase() + r.status.slice(1)) + intakeTag(r); }],
       ['Status changed', function (r) { return fdate((r.decided_at || r.sent_at || r.created_at || '').slice(0, 10)); }],
       ['Related POs', function (r) { return esc((r.po_ids || []).map(function (id) { return poN[id]; }).filter(Boolean).join(', ')); }],
       ['Signed', function (r) { var sg = (r.signers || []).filter(function (x) { return x.status === 'approved'; }); return sg.length ? fdate((sg[sg.length - 1].signed_at || '').slice(0, 10)) + (sg.length < (r.signers || []).length ? ' (' + sg.length + '/' + r.signers.length + ')' : '') : ''; }],
