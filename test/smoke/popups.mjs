@@ -24,15 +24,17 @@ const cards = {
   pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
   budgetnojob: { type: 'budget', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], code: 'HVAC', amount: 6000 },
   todonojob: { type: 'todo', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], title: 'Touch up paint', due: '', assignee: 'Tony' },
+  proofcard: { type: 'proof', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'grading', vendor: '', note: '' },
+  billdup: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000 },
   billpo: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000, vendor: '', costcode: '', note: '' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const chatReply = (last) => { const k = /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
-let owner = true;
+let owner = true, dupBill = false;
 await ctx.route('**/*', async (route) => {
   const req = route.request(), u = new URL(req.url());
   if (u.origin === base) return route.continue();
@@ -40,8 +42,8 @@ await ctx.route('**/*', async (route) => {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname === 'kdb-finance.mekovacs22.workers.dev') {
     const b = JSON.parse(req.postData() || '{}'); rec.fin.push({ path: u.pathname, body: b, auth: req.headers().authorization });
-    if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows } });
     if (u.pathname === '/api/list') return json(route, { ok: true, pos: [{ id: 'p9', number: 'Al-0001', title: 'Framing', status: 'approved', amount: 20000, paid: 5000, vendor: 'Gabriel Framing' }], bills: [] });
+    if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows }, pos: [{ id: 'p9', number: 'Al-0001', title: 'Grading / site prep', status: 'approved', vendor: { name: 'All American Demolition' }, bills: dupBill ? [{ amount: 8000, date: '2026-11-30', method: 'zelle' }] : [] }, { id: 'p8', number: 'Al-0002', title: 'Framing', status: 'approved', vendor: { name: 'Gabriel Framing' }, bills: [] }] });
     if (u.pathname === '/api/file/upload') return json(route, { ok: true, attachments: [] });
     if (u.pathname === '/api/po/save') return json(route, { ok: true, po: { id: 'p1', number: 'PO-7' } });
     if (u.pathname === '/api/po/act') return json(route, owner ? { ok: true, po: { id: 'p1', status: 'approved' } } : { ok: false, error: 'Only an approver can approve a PO' });
@@ -177,6 +179,27 @@ try {
   await c.locator('[data-edit]').click().catch(() => {});
   await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
   check(rec.fin.filter(x => x.path === '/api/file/upload').length === up0 + 1, 'confirming saves the printout as proof on the PO');
+  // 9. proof for a bill that already exists (the thread's follow-up): the card finds the PO by a word and ONLY attaches the file; no bill is recorded
+  dupBill = true; const npo = () => rec.fin.filter(x => x.path === '/api/po/act' && x.body.action === 'bill').length;
+  const ncards9 = await page.locator('#msgs .bfc').count(), pa0 = npo(), up9 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await page.locator('#files').setInputFiles({ name: 'zelle-proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 proof') });
+  await page.locator('#what').fill("proofcard here's the proof for the grading bill"); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards9 + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last(); await c.locator('[data-edit]').click().catch(() => {});
+  check(/Proof of payment|Attach proof/.test(await c.innerText()) && /1 file attached/.test(await c.innerText()), 'proof card shows the file already attached and says it attaches to an existing bill');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up9) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up9 + 1 && npo() === pa0, 'proof attaches to the existing PO and records NO new bill');
+  check(/Attached 1 proof file to PO Al-0001/.test(await page.locator('#msgs').innerText()), 'result names the PO it attached to');
+  // 10. recording the same $8,000 again does not double-count: it attaches the proof to the bill already there
+  const ncards10 = await page.locator('#msgs .bfc').count(), up10 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await page.locator('#files').setInputFiles({ name: 'zelle-proof2.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 proof2') });
+  await page.locator('#what').fill('billdup paid bill for the grading PO 8000'); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards10 + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last(); await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up10) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(npo() === pa0 && /already has this \$8,000 bill/.test(await page.locator('#msgs').innerText()), 'the same bill recorded twice is refused and says it is already there');
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up10 + 1, 'the proof still gets attached to the existing bill');
+  dupBill = false;
   // 8. a form inside the dashboard that is not the To-Do box must not be turned into a to-do (the Record bill bug: amount 8000 -> "Add to my to-do: 8000")
   await page.evaluate(() => { const f = document.createElement('form'); f.id = 'zzform'; f.innerHTML = '<input value="8000"><button type="submit">x</button>'; document.getElementById('dash').appendChild(f); });
   await page.evaluate(() => { document.getElementById('zzform').requestSubmit(); }); await page.waitForTimeout(300);
