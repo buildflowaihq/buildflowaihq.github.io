@@ -10,6 +10,66 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16181B">
 <script>
+/* Old home-screen icons and links carry ?k=<old key>. Once this device holds a real sign-in (bf_ token), ignore and strip that old key before anything reads it, so the icon opens straight in and never bounces to sign-in. */
+(function () { try { var u = new URL(location.href), k = u.searchParams.get('k'), s = localStorage.getItem('abf_k'); if (k && s && /^bf_/.test(s) && !/^bf_/.test(k)) { u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { } })();
+</script>
+<script>
+/* ERROR + USAGE LOG (per client, Michael 12/3): lets support see what a person does and what breaks. Events go to the client's own log (chat worker /api/clientlog), batched.
+   Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
+   Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
+(function () {
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040610', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  if (!realFetch) return;
+  var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
+  var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
+  document.addEventListener('click', function (e) { try { var b = e.target && e.target.closest && e.target.closest('button,a,[role=button],[role=tab],select,input[type=submit]'); if (b) last = { t: Date.now(), a: txt(b) }; } catch (x) { } }, true);
+  var parts = function () {
+    try {
+      var tab = ['tabDash', 'tabTodo', 'tabChat'].filter(function (id) { var b = document.getElementById(id); return b && b.classList.contains('on'); })[0] || '', pt = document.querySelector('.dk-pt'), pk = document.getElementById('dash-pick');
+      return { tab: tab.replace('tab', ''), page: pt ? pt.textContent.trim() : '', job: pk && pk.selectedIndex > 0 ? pk.options[pk.selectedIndex].text : '' };
+    } catch (e) { return { tab: '', page: '', job: '' }; }
+  };
+  var screen = function () { var q = parts(); return (q.tab + (q.page ? ' > ' + q.page : '') + (q.job ? ' > ' + q.job : '')).slice(0, 100) || (location.pathname.split('/').pop() || 'app'); };
+  var flush = function (keep) {
+    try {
+      timer = 0; var k = tok(); if (!k || !buf.length) { buf = []; return; }
+      var events = buf.splice(0, 50);
+      realFetch(CHATBASE + '/api/clientlog', { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify({ events: events }), keepalive: true }).catch(function () { });
+      if (buf.length) timer = setTimeout(flush, 5000);
+    } catch (e) { }
+  };
+  var push = function (ev, soon) { try { ev.t = new Date().toISOString(); ev.build = BUILD; if (buf.length < 200) buf.push(ev); if (!timer || soon) { if (timer) clearTimeout(timer); timer = setTimeout(flush, soon ? 4000 : 45000); } } catch (e) { } };
+  var report = function (kind, msg, path, status) {
+    try {
+      if (!tok() || total >= 60) return;
+      var key = kind + '|' + path + '|' + status + '|' + String(msg).slice(0, 60), now = Date.now(); if (sent[key] && now - sent[key] < 120000) return; sent[key] = now; total++;
+      push({ kind: kind, screen: screen(), action: now - last.t < 30000 ? last.a : '', path: path || '', status: status || 0, msg: String(msg || '').slice(0, 300) }, true);
+    } catch (e) { }
+  };
+  window.__bfReport = report;
+  setInterval(function () { try { if (!tok()) return; var q = parts(), sc = screen(); if (q.job && q.job !== lastJob) { lastJob = q.job; push({ kind: 'job', screen: sc, msg: q.job }); } if (sc !== lastScreen) { lastScreen = sc; push({ kind: 'screen', screen: sc }); } } catch (e) { } }, 1500);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); }); window.addEventListener('pagehide', function () { flush(); });
+  var mine = function (u) { return /\.workers\.dev$/.test(u.hostname) || u.hostname === 'script.google.com'; };
+  var askText = function (init) { try { var b = JSON.parse(init && init.body || '{}'); var m = (b.messages || []).filter(function (x) { return x && (x.role === 'user' || x.role == null) && x.text; }).pop(); return m ? String(m.text) : ''; } catch (e) { return ''; } };
+  window.fetch = function (input, init) {
+    var u = null, method = 'GET';
+    try { u = new URL(typeof input === 'string' ? input : input.url, location.href); method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase(); } catch (e) { }
+    var p = realFetch(input, init);
+    if (!u || !mine(u) || u.pathname === '/api/clientlog' || method === 'OPTIONS') return p;
+    var path = u.hostname.replace('.mekovacs22.workers.dev', '').replace('script.google.com', 'apps-script') + u.pathname, ask = u.pathname === '/api/chat' && method === 'POST' ? askText(init) : '';
+    p.then(function (r) {
+      if (!r) return;
+      if (ask) push({ kind: 'ask', screen: screen(), msg: ask, status: r.status, path: path }, true);
+      else if (r.status < 400 && method !== 'GET' && !/\/api\/(chat|me|dash\/week)$/.test(u.pathname)) push({ kind: 'save', screen: screen(), action: Date.now() - last.t < 30000 ? last.a : '', path: path, status: r.status }, false);
+      if (r.status >= 400) { r.clone().text().then(function (t) { var m = ''; try { var j = JSON.parse(t); m = j.error || j.message || ''; } catch (e) { m = t.slice(0, 100); } report('http-' + r.status, method + ' ' + m, path, r.status); }).catch(function () { report('http-' + r.status, method, path, r.status); }); }
+    }, function (err) { if (ask) push({ kind: 'ask', screen: screen(), msg: ask, status: 0, path: path }, true); report('network', method + ' ' + (err && err.message || 'failed'), path, 0); });
+    return p;
+  };
+  window.addEventListener('error', function (e) { if (e && e.target && e.target !== window) return; report('js-error', (e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0), '', 0); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; report('js-promise', (r && (r.message || r)) || 'rejected', '', 0); });
+})();
+</script>
+<script>
 /* PRACTICE MODE SAFETY (Michael 12/3): when the link has zz=1, or the message/invite is for a zz- job, every outgoing email, message and invite goes ONLY to mike@kdbla.com,
    and contracts / e-sign are not sent at all. One chokepoint on every send, so new buttons are covered too. Normal jobs are untouched. */
 (function () {
@@ -742,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040540";
+(function(){var BUILD="202612040620";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -862,7 +922,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var list = DATA.newItems.filter(function (n) { return !jobId || n.job === jobId; });
     var more = list.length > 8 && !jobId ? list.length - 8 : 0; if (!jobId) list = list.slice(0, 8);
     return '<section class="card"><div class="ch"><h2>New since yesterday</h2></div>' + (list.length ? '<ul class="feed">' + list.map(function (n) {
-      return '<li><time>' + esc(whenText(n.when)) + '</time><span>' + (!jobId ? tag(n.job) : '') + '<b>' + esc(n.kind) + '</b> · ' + esc(n.who) + ': ' + esc(n.text) + '</span></li>';
+      return '<li>' + (n.when ? '<time>' + esc(whenText(n.when)) + '</time>' : '') + '<span>' + (!jobId ? tag(n.job) : '') + '<b>' + esc(n.kind) + '</b>' + (n.who ? ' · ' + esc(n.who) : '') + ': ' + esc(n.text) + '</span></li>';
     }).join('') + '</ul>' + (more ? '<p class="dk-src">and ' + more + ' more</p>' : '') : '<p class="dk-src">Nothing new since yesterday.</p>') + '</section>';
   }
   function activityHtml(list) {
@@ -1044,9 +1104,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     c.push(['logs', 'Daily logs']);
     if (H.files && H.files.length) c.push(['files', 'Files']);
     if (H.messages && H.messages.length) c.push(['messages', 'Messages']);
-    if (H.photos && H.photos.length) c.push(['photos', 'Photos']);
+    if ((H.photos && H.photos.length) || !sub) c.push(['photos', 'Photos']);
     if (H.comments && H.comments.length) c.push(['comments', 'Comments']);
-    if (H.selections && H.selections.length && !sub) c.push(['selections', 'Selections']);
+    if (((H.selections && H.selections.length) || (!isField())) && !sub) c.push(['selections', 'Selections']);
     if (!sub && !isField() && (S.fin || j.fin || (j.money && j.money.length))) c.push(['money', 'Money']);
     return '<nav class="dk-chips dk-tabs" aria-label="Sections">' + c.map(function (x) { return '<button type="button" class="dk-chip" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
   }
@@ -1137,13 +1197,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         return '<li><details><summary><b>' + esc(ttl) + '</b><span class="dk-dm">' + esc(String(f.date || '').slice(0, 10)) + ' · ' + cs.length + ' comment' + (cs.length === 1 ? '' : 's') + '</span></summary>' + cs.map(one).join('') + '</details></li>';
       }).join('') + '</ul></section>';
     }
-    if (H.selections && H.selections.length) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span></div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
+    var canAddSel = !isSub() && !isField();
+    if ((H.selections && H.selections.length) || canAddSel) H.selections = H.selections || [];
+    if (H.selections && (H.selections.length || canAddSel)) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span>' + (canAddSel ? '<button type="button" class="chip" data-addsel="' + esc(id) + '" style="margin-left:auto">Add selection</button>' : '') + '</div>' + (S.selForm === id ? '<div class="dk-selform" style="display:grid;gap:8px;padding:10px 0"><input id="sel-title" placeholder="Title, e.g. 12.2 Light Fixtures" maxlength="200" style="padding:8px;border-radius:10px;font:inherit"><select id="sel-type" style="padding:8px;border-radius:10px;font:inherit"><option>Allowance</option><option>Selection</option><option>Option</option></select><input id="sel-allow" inputmode="decimal" placeholder="Allowance $ (optional)" style="padding:8px;border-radius:10px;font:inherit"><textarea id="sel-desc" rows="2" placeholder="Description (optional)" style="padding:8px;border-radius:10px;font:inherit"></textarea><div><button type="button" class="chip" data-selsave="' + esc(id) + '">Save selection</button> <button type="button" class="chip" data-selcancel="1" style="margin-left:8px">Cancel</button></div></div>' : '') + (H.selections.length ? '' : '<p class="empty">No selections yet.</p>') + '<div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
       return '<tr><td>' + esc(x.title || '') + (x.description ? '<div class="dk-src">' + esc(x.description) + '</div>' : '') + '</td><td>' + esc(x.type || '') + '</td><td>' + esc(x.allowance || '') + '</td><td>' + esc(x.spent || '') + '</td><td>' + esc(x.remaining || '') + '</td><td>' + esc(x.status || '') + '</td></tr>';
     }).join('') + '</tbody></table></div></section>';
-    if (H.photos && H.photos.length) {
+    if ((H.photos && H.photos.length) || !isSub()) {
+      H.photos = H.photos || [];
       var pa = {}, pord = [];
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
-      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span></div><div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
+      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:auto">Add photos</button>') + '</div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
         return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
           return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph">' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
         }).join('') + '</div></details>';
@@ -1378,6 +1441,21 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
+    if ((b = e.target.closest('[data-addsel]'))) { S.selForm = b.getAttribute('data-addsel'); render(); var st = document.getElementById('sel-title'); if (st) st.focus(); return; }
+    if ((b = e.target.closest('[data-selcancel]'))) { S.selForm = ''; render(); return; }
+    if ((b = e.target.closest('[data-selsave]'))) {
+      var sj = b.getAttribute('data-selsave'), ti = (document.getElementById('sel-title') || {}).value || '', al = (document.getElementById('sel-allow') || {}).value || '';
+      if (!ti.trim()) { toast('Give the selection a title first.'); return; }
+      if (al.trim() && !/^\$?\s*[\d,]+(\.\d{1,2})?$/.test(al.trim())) { toast('Allowance must be a dollar amount, like 5000 or 5,000.00.'); return; }
+      var body = { job: sj, title: ti.trim(), type: (document.getElementById('sel-type') || {}).value || 'Allowance', allowance: al.trim(), description: ((document.getElementById('sel-desc') || {}).value || '').trim() };
+      b.disabled = true;
+      fetch(S.base + '/api/dash/selection', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.status); return d; }); })
+        .then(function (d) { var hh = ((DATA.history = DATA.history || {})[sj] = DATA.history[sj] || {}); hh.selections = hh.selections || []; if (d.added) hh.selections.push(d.selection); S.selForm = ''; render(); toast(d.added ? 'Selection added.' : 'That selection is already on this job.'); })
+        .catch(function (e) { b.disabled = false; toast('Couldn’t save the selection: ' + (e && e.message ? e.message : 'try again') + '.'); });
+      return;
+    }
+    if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
     if ((b = e.target.closest('[data-jump]'))) { var tg = document.getElementById('dk-c-' + b.getAttribute('data-jump')); if (tg) { tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.classList.add('dk-hl'); setTimeout(function () { tg.classList.remove('dk-hl'); }, 2500); } return; }
     if ((b = e.target.closest('[data-sdone]'))) { S.sdone = !S.sdone; render(); return; }
     if ((b = e.target.closest('[data-notedone]'))) { toggleNote(b.getAttribute('data-notedone')); return; }
@@ -1731,7 +1809,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     // Pre-sale data lives in tabs named "Pre-sale <tab>" (same columns), so builds that don't know about pre-sale jobs never see it. Merged only where pre-sale is turned on.
     if (S.presale) ['Jobs', 'Job financials', 'Budget by cost code', 'Invoices', 'Bills', 'Purchase orders', 'Change orders', 'Schedule', 'Activity', 'New since yesterday', 'Contacts', 'Files', 'Messages'].forEach(function (n) { if (T['Pre-sale ' + n]) T[n] = (T[n] || []).concat(T['Pre-sale ' + n]); });
     DATA.btWhen = snap.when;
-    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: r.who || '', kind: r.kind || 'Update', text: String(r.text).replace(/(^|\s)NOT_READ:\s*/g, '$1').replace(/\s{2,}/g, ' ').trim() }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
+    var nr = function (x) { return String(x == null ? '' : x).replace(/NOT_READ:?/g, ' ').replace(/\s{2,}/g, ' ').trim(); };   // the old sheet marks unread rows with NOT_READ; never show it
+    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: nr(r.when), who: nr(r.who), kind: nr(r.kind) || 'Update', text: nr(r.text) }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
     (T.Jobs || []).forEach(function (r) {   // a Jobs row marked pre-sale becomes a full job with the same screens
       var nm = String(r.job || r.Job || '').trim(); if (!nm || !(/pre[- ]?(sale|con)/i.test(String(r.status || '')) || (snap.tabs['Pre-sale Jobs'] || []).indexOf(r) >= 0) || jobFor(nm)) return;
       var pal = ['#B8B8C2', '#D9A7C7', '#A7C7D9', '#C7D9A7', '#D9C7A7', '#A7D9C7'], c = r.client || '';
@@ -1873,14 +1952,32 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (dl && dl.v && (dl.v === 'all' || dl.v === 'list' || job(dl.v))) { S.view = dl.v; S.tab = 'over'; if (dl.c && DCMAP[dl.c]) { S.page = DCMAP[dl.c]; } if (job(dl.v)) remember(dl.v); }
     else { try { var sv = localStorage.getItem('dk-job'); if (sv && job(sv) && shown(job(sv))) { S.view = sv; S.last = sv; } } catch (e) { } }
     var base = (opts.api || '').replace(/\/$/, '');
-    fetch(base + '/api/dash' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
-      .then(function (d) {
+    var dashUrl = base + '/api/dash' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : '');
+    // The job list must never silently come back empty: try up to 3 times (now, +1.5 s, +4 s), and if it still fails say so with a Retry button.
+    var dashTry = function (n) {
+      return fetch(dashUrl, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
+        .then(function (r) { if (r.status === 401) { var ex = new Error('dash 401'); ex.auth = true; throw ex; } if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
+        .then(function (d) { if (!d || !Array.isArray(d.jobs)) throw new Error('dash empty'); return d; })
+        .catch(function (e) { if (e && e.auth) { try { var t0 = +sessionStorage.getItem('abf_401') || 0; if (Date.now() - t0 > 60000) { sessionStorage.setItem('abf_401', String(Date.now())); sessionStorage.setItem('abf_note', 'Your saved sign-in on this device is no longer active. Sign in again to continue.'); localStorage.removeItem('abf_k'); var u0 = new URL(location.href); u0.searchParams.delete('k'); location.replace(u0.pathname + (u0.search || '') + u0.hash); } } catch (x) { } throw e; } if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
+    };
+    var dashBanner = function (show) {
+      var b = document.getElementById('dk-dasherr');
+      if (!show) { if (b) b.remove(); return; }
+      if (b || !root || !root.parentNode) return;
+      try { window.__bfReport && window.__bfReport('dash-load-failed', 'job list did not load after 3 tries', '/api/dash', 0); } catch (e) { }
+      b = document.createElement('div'); b.id = 'dk-dasherr'; b.setAttribute('role', 'alert');
+      b.style.cssText = 'margin:8px 12px;padding:10px 14px;border:1px solid #c9a24a;border-radius:10px;background:rgba(201,162,74,.12);color:inherit;font:14px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+      b.innerHTML = '<span>Couldn\u2019t load your jobs. What you see may be missing jobs.</span><button type="button" style="padding:6px 12px;border-radius:8px;border:0;background:#c9a24a;color:#1a1a1a;font-weight:600">Tap to retry</button>';
+      b.querySelector('button').onclick = function () { b.querySelector('span').textContent = 'Loading your jobs\u2026'; dashTry(0).then(function (d) { applyDash(d); dashBanner(false); render(); }, function () { b.querySelector('span').textContent = 'Still couldn\u2019t load your jobs. Check your connection and tap retry.'; }); };
+      root.parentNode.insertBefore(b, root);
+    };
+    var applyDash = function (d) {
         ['jobs', 'leads', 'actions', 'schedule', 'activity', 'reminders', 'money', 'history'].forEach(function (k) { if (d[k]) DATA[k] = d[k]; });
         (DATA.jobs || []).forEach(function (j) { ['waiting', 'contacts', 'money', 'team'].forEach(function (f) { if (!Array.isArray(j[f])) j[f] = []; }); if (j.next == null) j.next = ''; if (j.color == null) j.color = '#888'; if (!j.jd || typeof j.jd !== 'object') j.jd = {}; });   // test jobs (zz-) come back with only a few fields
         if (d.people && !opts.people) PEOPLE = d.people;
         SNAP = DATA.schedule;
-      }, function () { /* no private data: the dashboard shows what it can */ })
+    };
+    dashTry(0).then(function (d) { applyDash(d); dashBanner(false); }, function () { dashBanner(true); /* no private data: the dashboard shows what it can, and says so */ })
       .then(function () { var gj = new URLSearchParams(location.search).get('job'); if (gj && (gj === 'list' || job(gj))) S.view = gj; render(); loadCal(); loadSnap(); loadFin(); });
     if (dl) {
       var go = 0, tryGo = function () {
@@ -1904,11 +2001,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612031900"></script>
+<link rel="stylesheet" href="finance.css?v=202612040230">
+<script src="auth.js?v=202612040200"></script>
+<script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=20261203e"></script>
-<script src="finance.js?v=202612040540"></script>
+<script src="entry-confirm.js?v=202612040230"></script>
+<script src="finance.js?v=202612040620"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -1944,6 +2042,7 @@ window.dashJobMounted = function (el, job) {
     $('chat').hidden = tab !== 'chat'; $('todo').hidden = tab !== 'todo'; $('dash').hidden = tab !== 'dash';
     document.querySelector('.app').classList.toggle('wide', tab === 'dash');
     if (tab === 'todo') loadTodos();
+    if (tab === 'dash') { try { if (window.BFFinance && window.BFFinance.refresh) window.BFFinance.refresh(); } catch (e) { } }
     if ((tab === 'dash' || tab === 'todo') && !dashReady && window.dashInit) { dashReady = true; var __go = function () { window.__bfMe = String(me || '').toLowerCase(); window.dashInit({ presale: true, key: key, api: CHAT, cal: CAL, who: String(me || '').toLowerCase(), lead: String(me || '').toLowerCase() === 'michael', wx: { lat: 34.19, lon: -118.13 }, fin: 'https://kdb-finance.mekovacs22.workers.dev', tz: 'America/Los_Angeles', viewAs: (String(me || '').toLowerCase() === 'michael' ? [{ id: 'michael', name: 'Michael', lead: true, contract: true, presale: true }, { id: 'kyle', name: 'Kyle' }, { id: 'mary', name: 'Mary' }, { id: 'sam', name: 'Sam' }] : undefined) }); }; if (!me) { try { var __o = JSON.parse(localStorage.getItem('abf_me') || '{}'); if (__o && __o.k === String(key).slice(-6) && __o.me) me = __o.me; } catch (e) { } } if (me) { __go(); if (tab === 'dash') loadTodos(); } else { var __p = loadTodos(); Promise.resolve(__p).then(__go, __go); } }
   }
   window.showTab = show;
@@ -2146,7 +2245,7 @@ window.dashJobMounted = function (el, job) {
   $('camBtn').onclick = function () { $('cam').click(); };
   $('addBtn').onclick = function () { $('files').click(); };
   $('cam').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; };
-  $('files').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; };
+  $('files').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; this.removeAttribute('accept'); if (window.__pjh && picked.length) { box.value = ''; $('f').requestSubmit(); } else window.__pjh = ''; };
   ['dragenter', 'dragover'].forEach(function (t) { window.addEventListener(t, function (e) {
     if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') > -1) { e.preventDefault(); $('dropover').hidden = false; } }); });
   ['dragleave', 'dragend'].forEach(function (t) { window.addEventListener(t, function (e) { if (!e.relatedTarget) $('dropover').hidden = true; }); });
@@ -2214,6 +2313,7 @@ window.dashJobMounted = function (el, job) {
     }
     return out;
   }
+  window.__pjh = '';   // set by the Photos page "Add photos" button: file to this job without guessing
   function photoFlow(imgs, what, view, ai, fallback) {
     var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
     return Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
@@ -2222,14 +2322,14 @@ window.dashJobMounted = function (el, job) {
       return fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).then(function (g) {
         if (!g.ok) throw new Error('guess');
         return new Promise(function (resolve) {
-          var job = g.job, jobs = g.jobs || [], left = 8, timer = null, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
+          var job = (window.__pjh && (g.jobs || []).some(function (x) { return x.id === window.__pjh; })) ? window.__pjh : g.job, jobs = g.jobs || [], left = 8, timer = null, canShow = g.client_toggle !== false, noteClient = false, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
           var nameOf = function (id) { var j = jobs.filter(function (x) { return x.id === id; })[0]; return j ? j.name.replace(/^\d+\s+(?:[NSEW]\s+)?/i, '') : id; };
-          function done(t) { clearInterval(timer); ai.text = t; resolve(); }
+          function done(t) { clearInterval(timer); window.__pjh = ''; ai.text = t; resolve(); }
           function fileNow() {
             clearInterval(timer); box.textContent = 'Filing ' + word + '…';
-            fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
+            fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, caption_client: noteClient, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
               if (!f.ok) throw new Error(f.error || 'file');
-              done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. They are internal, so the client can’t see them.' + (what ? ' Your note went into today’s daily log.' : '') + ' I’ll ask at the end of the day if you want to share them.');
+              done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. ' + (f.shared ? f.shared + ' shown to the client, ' + (f.filed - f.shared) + ' internal.' : 'All internal, the client can’t see them.') + (what ? ' Your note went into today’s daily log' + (noteClient ? ' (client can see it).' : ' (internal).') : ''));
             }, function () { fallback().then(resolve, resolve); });
           }
           function picker() {
@@ -2237,43 +2337,43 @@ window.dashJobMounted = function (el, job) {
             var sel = document.createElement('select'); sel.style.cssText = 'margin:8px 8px 0 0;padding:8px;border-radius:10px;font:inherit;max-width:100%';
             var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a job'; sel.appendChild(o0);
             jobs.forEach(function (j) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; if (j.id === job) o.selected = true; sel.appendChild(o); });
-            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'File photos'; go.onclick = function () { if (!sel.value) return; job = sel.value; fileNow(); };
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'Next'; go.onclick = function () { if (!sel.value) return; job = sel.value; chip(); clearInterval(timer); cnt.textContent = 'Check the switches, then tap File photos.'; };
             box.appendChild(sel); box.appendChild(go);
+          }
+          var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:8px';
+          function pause() { clearInterval(timer); cnt.textContent = 'Tap File photos when you are ready.'; }
+          function toggles(host) {   // one "Show to client" switch per photo, off by default; the note has its own switch when there is one
+            if (!canShow) return;
+            var grid = document.createElement('div'); grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 2px';
+            data.forEach(function (d) {
+              var c = document.createElement('label'); c.style.cssText = 'display:block;width:96px;font-size:12px;color:#A9A79F;cursor:pointer';
+              var im = document.createElement('img'); im.src = 'data:' + d.type + ';base64,' + d.data; im.alt = ''; im.style.cssText = 'display:block;width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #33373D';
+              var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px';
+              var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.client; cb.onchange = function () { d.client = cb.checked; pause(); };
+              var t = document.createElement('span'); t.textContent = 'Show to client';
+              row.appendChild(cb); row.appendChild(t); c.appendChild(im); c.appendChild(row); grid.appendChild(c);
+            });
+            host.appendChild(grid);
+            if (what) {
+              var nl = document.createElement('label'); nl.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px';
+              var nc = document.createElement('input'); nc.type = 'checkbox'; nc.checked = noteClient; nc.onchange = function () { noteClient = nc.checked; pause(); };
+              var nt = document.createElement('span'); nt.textContent = 'Show my note to the client too'; nl.appendChild(nc); nl.appendChild(nt); host.appendChild(nl);
+            }
           }
           function chip() {
             box.textContent = ''; var l = document.createElement('div'); l.innerHTML = 'Got ' + word + ' for <b></b> ✓'; l.querySelector('b').textContent = nameOf(job); box.appendChild(l);
-            var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:6px';
-            var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change'; ch.onclick = picker;
-            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File now'; now.onclick = fileNow;
+            toggles(box);
+            var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change job'; ch.onclick = picker;
+            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File photos'; now.onclick = fileNow;
             box.appendChild(ch); box.appendChild(now); box.appendChild(cnt);
-            var tick = function () { cnt.textContent = 'Filing to this job in ' + left + 's unless you change it.'; };
-            tick(); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
+            var tick = function () { cnt.textContent = 'Filing in ' + left + 's.' + (canShow ? ' Photos stay hidden from the client unless you switch them on.' : ''); };
+            tick(); clearInterval(timer); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
           }
           if (job) chip(); else picker();
         });
       });
     }).catch(function () { return fallback(); });
   }
-  // End-of-day prompt for the owner: one card per job, Yes shares that day's photos with the client, No keeps them internal.
-  function photoPrompts() {
-    if (!key) return;
-    var force = /[?&]photos=1\b/.test(location.search), hr = new Date().getHours();
-    if (!force && hr < 16) return;
-    fetch(CHAT + '/api/photo/pending' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { 'Authorization': 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      var host = $('photoPrompts'); if (!host) { host = document.createElement('div'); host.id = 'photoPrompts'; host.style.cssText = 'padding:0 16px'; $('msgs').parentNode.insertBefore(host, $('msgs')); }
-      host.textContent = '';
-      (d.jobs || []).forEach(function (j) {
-        var c = document.createElement('div'); c.className = 'dcard'; c.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:14px;background:#232A16;border:1px solid rgba(180,238,58,.35)';
-        var q = document.createElement('div'); q.textContent = 'Share today’s ' + j.count + ' photo' + (j.count === 1 ? '' : 's') + ' from ' + j.name + ' with ' + (j.first || 'the client') + '?'; c.appendChild(q);
-        var act = function (yes) { Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.disabled = true; });
-          fetch(CHAT + '/api/photo/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ job: j.job, date: j.date, yes: yes, zz: /[?&]zz=1\b/.test(location.search) }) }).then(function (r) { return r.json(); }).then(function (x) { c.textContent = yes ? (x.ok ? 'Shared ' + x.shared + ' photo' + (x.shared === 1 ? '' : 's') + ' with ' + (j.first || 'the client') + '.' : 'That did not share. Nothing changed.') : 'Kept internal.'; }, function () { c.textContent = 'That did not go through. Nothing changed.'; }); };
-        var y = document.createElement('button'); y.type = 'button'; y.className = 'chip'; y.textContent = 'Yes, share'; y.onclick = function () { act(true); };
-        var nn = document.createElement('button'); nn.type = 'button'; nn.className = 'chip'; nn.style.marginLeft = '8px'; nn.textContent = 'Keep internal'; nn.onclick = function () { act(false); };
-        c.appendChild(y); c.appendChild(nn); host.appendChild(c);
-      });
-    }).catch(function () { });
-  }
-  photoPrompts();
 
   // ---------- box: autogrow, Enter to send on a computer, mic ----------
   box.addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 200) + 'px'; });
@@ -2374,7 +2474,7 @@ window.dashJobMounted = function (el, job) {
       photos: 1, title: 'Change order draft', btn: 'Save draft', foot: 'Saves a draft change order in the job\u2019s finance. Nothing goes to the client until you send it for approval there.',
       hint: '',
       fields: function (c) { return [(c.job || !(c.jobs || []).length) ? { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 } : { k: 'job', l: 'Job', v: '', opts: c.jobs }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'description', l: 'What is changing', v: c.description || '', area: 1 },
-        { k: 'lines', l: 'Lines, one per row: description | price to the client | your cost (optional)', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + (l.price || '') + (l.cost ? ' | ' + l.cost : ''); }).join('\n'), area: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
+        { k: 'lines', l: 'Cost and price', costlines: (c.lines && c.lines.length ? c.lines : [{ desc: '', price: '', cost: '' }]), v: '' }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
       send: function (v, c, photos) {
         var lines = String(v.lines || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]*(?:\.\d+)?)\s*(?:[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*)?$/); if (!m) return null; var pr = m[2] ? parseFloat(m[2].replace(/,/g, '')) : 0, cs = m[3] ? parseFloat(m[3].replace(/,/g, '')) : 0; if (!pr && !cs) return null; var o = { desc: m[1].trim(), qty: 1, unit_cost: cs || 0 }; if (pr) o.price_override = pr; return o; }).filter(function (l) { return l && l.desc; });
         if (!c.job && v.job) { var pj = (c.jobs || []).filter(function (j) { return j.id === v.job; })[0]; if (pj) { c = Object.assign({}, c, { job: pj.id, jobName: pj.name || pj.id }); } }
@@ -2525,7 +2625,7 @@ window.dashJobMounted = function (el, job) {
     });
   }
   try { redraw(); } catch (e) {}
-  var BFC_CFG = { holdClientSends: true, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
+  var BFC_CFG = { holdClientSends: true, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
@@ -2598,6 +2698,16 @@ window.dashJobMounted = function (el, job) {
     if (msg.cardDone) { var d = document.createElement('div'); d.className = 'ok'; d.textContent = '✓ ' + msg.cardDone; cbox.appendChild(d); return; }
     var els = {}, row = null;
     a.fields(c).forEach(function (f) {
+      if (f.costlines) {   // change order lines: Item, Your cost and Client price each get their own labeled box (blank price = your cost plus the company markup)
+        var cw = document.createElement('div'), ch = document.createElement('label'); ch.textContent = f.l; cw.appendChild(ch);
+        var cn = document.createElement('div'); cn.className = 'fine'; cn.style.margin = '2px 0 6px'; cn.textContent = 'Your cost is what you pay. Client price is what the client pays. Leave Client price blank and the company markup is added to your cost for you.'; cw.appendChild(cn);
+        var rows = []; var mkBox = function (ph, v, lab, flex) { var w = document.createElement('div'); w.style.cssText = 'flex:' + flex + ';min-width:0'; var l = document.createElement('div'); l.className = 'fine'; l.textContent = lab; var i = document.createElement('input'); i.placeholder = ph; i.value = v; if (lab !== 'Item') i.inputMode = 'decimal'; w.appendChild(l); w.appendChild(i); return { w: w, i: i }; };
+        var list = document.createElement('div'); var addRow = function (l) { var r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;margin:4px 0;align-items:flex-end'; var d = mkBox('What is it', l.desc || '', 'Item', '3'), co = mkBox('0.00', l.cost || '', 'Your cost ($)', '1.2'), pr = mkBox('auto', l.price || '', 'Client price ($)', '1.2'); r.appendChild(d.w); r.appendChild(co.w); r.appendChild(pr.w); list.appendChild(r); rows.push({ d: d.i, c: co.i, p: pr.i }); };
+        f.costlines.forEach(addRow); cw.appendChild(list);
+        var ab = document.createElement('button'); ab.type = 'button'; ab.textContent = '+ Add line'; ab.onclick = function () { addRow({}); }; cw.appendChild(ab);
+        els[f.k] = { get value() { return rows.map(function (r) { var d = r.d.value.replace(/[|\n]+/g, ' ').trim(), co = r.c.value.replace(/[$,\s]/g, ''), p = r.p.value.replace(/[$,\s]/g, ''); return d ? d + ' | ' + p + (co ? ' | ' + co : '') : ''; }).filter(Boolean).join('\n'); } };
+        cbox.appendChild(cw); row = null; return;
+      }
       var wrap = document.createElement('div'), lb = document.createElement('label'); lb.textContent = f.l; wrap.appendChild(lb);
       var inp; if (f.opts) { inp = document.createElement('select'); var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose the job…'; inp.appendChild(o0); f.opts.forEach(function (o) { var oe = document.createElement('option'); oe.value = o.id; oe.textContent = o.name || o.id; inp.appendChild(oe); }); inp.value = f.v || ''; } else { inp = document.createElement(f.area ? 'textarea' : 'input'); if (!f.area) inp.type = f.type || 'text'; inp.value = f.v; } wrap.appendChild(inp); els[f.k] = inp;
       if (f.half) { if (!row) { row = document.createElement('div'); row.className = 'row'; cbox.appendChild(row); } row.appendChild(wrap); } else { row = null; cbox.appendChild(wrap); }
@@ -2741,7 +2851,7 @@ window.dashJobMounted = function (el, job) {
   };
 
   // ---------- To-do ----------
-  var todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
+  var todosState = 'loading', todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
   // Things only a person can do (be on site, an inspection, a meeting): offer help getting ready instead of "Do it".
   function humanOnly(t) { return t.kind === 'human' || /\b(site ready|on site|site walk|inspection|walkthrough|walk-through|meet (him|her|them) at|in person|meeting|prepare for)\b/i.test(t.title + ' ' + t.detail); }
   // Decision cards: a To-do whose Detail starts with DECISION {"opts":[{"l":"label","r":"what happens","rec":true,"why":"reason"}]} shows as one question, 2 to 3 tap-to-answer options, one marked Recommended.
@@ -2837,8 +2947,8 @@ window.dashJobMounted = function (el, job) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; drawTodos();
-    }).catch(function () { $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
+      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
+    }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   function act(id, op, until) {
     if (/^D-/.test(id)) { var hm = hist.filter(function (m) { return m.dcard && m.dcard.id === id; })[0]; if (hm && (op === 'cancel' || op === 'done')) { hm.dcard.chosen = 'Dismissed'; save(); redraw(); drawTodos(); } return; }
@@ -2950,7 +3060,7 @@ window.dashJobMounted = function (el, job) {
     if (ask.length) { sec('Did these get done?'); ask.forEach(card); }
     if (working.length) { sec('BuildFlowAI is working on'); working.forEach(card); }
     if (open.length) { if (jb === 'all') { sec('Open'); open.forEach(card); } else { var ot = open.filter(function (t) { return jobIdOf(t); }), ou = open.filter(function (t) { return !jobIdOf(t); }); if (ot.length) { sec('Open'); ot.forEach(card); } if (ou.length) { sec('Not tied to a job'); ou.forEach(card); } } }
-    if (!ask.length && !open.length) out.innerHTML += '<p class="empty">Nothing open. Nice.</p>';
+    if (!ask.length && !open.length) out.innerHTML += todosState === 'loading' ? '<p class="empty">Loading your list…</p>' : todosState === 'fail' ? '<p class="empty">Couldn’t load your list yet, so this is not empty. Tap To-do to try again.</p>' : '<p class="empty">Nothing open. Nice.</p>';
     if (snoozed.length) { sec('Snoozed'); snoozed.forEach(small); }
     if (fin.length) { sec('Done recently'); fin.forEach(small); }
   }

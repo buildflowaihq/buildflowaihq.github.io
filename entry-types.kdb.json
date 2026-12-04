@@ -1,10 +1,28 @@
 {
   "client": "kdb",
   "holdClientSends": true,
-  "brand": { "name": "Kovacs Design Build", "approver": "Kyle Kovacs" },
+  "brand": {
+    "name": "Kovacs Design Build",
+    "approver": "Kyle Kovacs"
+  },
   "types": {
-    "schedmove": {}, "schedadd": {}, "changeorder": {}, "email": {}, "meeting": {},
-    "dailylog": {}, "todo": {}, "message": {}, "file": {}, "bill": {}, "payment": {}, "invoice": {}, "po": {}, "budget": {},
-    "estimate": {}, "schedbuild": {}, "lienwaiver": {}
-  }
+    "schedmove": {},
+    "schedadd": {},
+    "changeorder": {},
+    "email": {},
+    "meeting": {},
+    "dailylog": {},
+    "todo": {},
+    "message": {},
+    "file": {},
+    "bill": {},
+    "payment": {},
+    "invoice": {},
+    "po": {},
+    "budget": {},
+    "estimate": {},
+    "schedbuild": {},
+    "lienwaiver": {}
+  },
+  "markupPct": 21.95
 }

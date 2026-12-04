@@ -3,6 +3,7 @@
    so the rest of the app keeps working unchanged. Old ?k= links keep working. No invites are sent unless "Send sign-in email" is ticked. */
 (function () {
   var CHAT = 'https://buildflowai-chat.mekovacs22.workers.dev';
+  var PORTAL = 'https://kdb-portal.mekovacs22.workers.dev';   // the client portal worker (per-client setting once there is a second client)
   var q = new URLSearchParams(location.search);
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -10,6 +11,42 @@
   function api(path, method, body) {
     return fetch(CHAT + '/api/auth/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+  function papi(path, method, body) {
+    return fetch(PORTAL + '/api/app/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); }).catch(function () { return { _status: 0, error: 'Could not reach the client portal.' }; });
+  }
+  function fmtAt(s) { try { return new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+  function threadHtml() {
+    var t = T.thread; if (!t) return T.visJob ? '<p class="note">Loading the conversation…</p>' : '';
+    if (t.error) return '<p class="note">' + esc(t.error) + '</p>';
+    var msgs = (t.messages || []).slice(-30);
+    var h = '<h2 style="margin-top:14px">Client messages' + (t.owners && t.owners.length ? ' · ' + esc(t.owners.join(', ')) : '') + '</h2><div class="jb" style="max-height:320px;overflow:auto">' +
+      (msgs.length ? msgs.map(function (m) { return '<div class="pc" style="display:block;' + (m.from === 'owner' ? '' : 'opacity:.85') + '"><small>' + esc(m.name || m.from) + ' · ' + esc(fmtAt(m.at)) + '</small><div style="white-space:pre-wrap">' + esc(m.text) + '</div></div>'; }).join('') : '<p class="note">No messages yet.</p>') + '</div>' +
+      '<label>Reply to the client<textarea id="tm-rt" rows="3" maxlength="4000" style="width:100%;box-sizing:border-box;background:transparent;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:10px;color:inherit;padding:8px;font:inherit"></textarea></label>' +
+      '<div class="bar" style="margin-top:8px"><button type="button" class="go" data-x="reply">Send reply</button><button type="button" data-x="preview">View as client</button></div><div class="msg' + (T.replyBad ? ' bad' : ' ok') + '">' + esc(T.replyMsg || '') + '</div>';
+    var cs = (t.comments || []).slice(0, 20);
+    if (cs.length) h += '<h2 style="margin-top:14px">Client comments</h2><div class="jb">' + cs.map(function (c) { return '<div class="pc" style="display:block"><small>' + esc(c.from) + (c.on ? ' · on ' + esc(c.on) : '') + ' · ' + esc(fmtAt(c.at)) + '</small><div style="white-space:pre-wrap">' + esc(c.body) + '</div></div>'; }).join('') + '</div>';
+    var ad = t.client_added || [];
+    if (ad.length) h += '<p class="note">Added by the client: ' + ad.map(function (a) { return esc(a.title || a.type); }).join(', ') + '</p>';
+    return h;
+  }
+  function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function portalJobFor(appJobId) {   // the app and the client portal name jobs differently; match them by address
+    var mine = jobsList().filter(function (j) { return j.id === appJobId; })[0]; if (!mine) return Promise.resolve(null);
+    var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
+    if (T.portalJobs) return Promise.resolve(find(T.portalJobs));
+    return papi('jobs').then(function (d) { if (d._status !== 200) { T.portalErr = d.error || 'Could not reach the client portal.'; return null; } T.portalErr = ''; T.portalJobs = d.jobs || []; return find(T.portalJobs); });
+  }
+  function loadThread() {
+    if (!T.visJob) { T.thread = null; return; }
+    var job = T.visJob; T.thread = null; T.portalJob = null;
+    return portalJobFor(job).then(function (pj) {
+      if (T.visJob !== job) return;
+      if (!pj) { T.thread = { error: T.portalErr || 'This job has no client portal yet.' }; return draw(); }
+      T.portalJob = pj.id;
+      return papi('thread/' + encodeURIComponent(pj.id)).then(function (d) { if (T.visJob !== job) return; T.thread = d._status === 200 ? d : { error: d.error || 'Could not load the conversation.' }; draw(); });
+    });
   }
   function injectCss() {
     if (document.getElementById('tm-css')) return;
@@ -42,13 +79,14 @@
     o.innerHTML = '<div class="c">' + inner + '</div>'; return o;
   }
   function setMsg(t, bad) { var m = document.querySelector('#si .msg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); location.replace(u.pathname + (u.search || '') + u.hash); }
+  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); location.replace(u.pathname + (u.search || '') + u.hash); }
 
   function loadGsi(cid, cb) {
     if (window.google && google.accounts && google.accounts.id) return cb();
     var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = cb; s.onerror = function () { }; document.head.appendChild(s);
   }
   function showSignIn(note) {
+    try { var sn = sessionStorage.getItem('abf_note'); if (sn) { sessionStorage.removeItem('abf_note'); note = note || sn; } } catch (e) { }
     overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or</div>' +
       '<input id="si-e" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"><button class="go" id="si-b" type="button">Email me a link</button><div class="msg" role="status"></div>');
     var email = document.getElementById('si-e');
@@ -77,7 +115,7 @@
     api('logout', 'POST').catch(function () { }).then(function () { st('abf_k', null); var u = new URL(location.href); u.searchParams.delete('k'); location.replace(u.pathname + (u.search || '')); });
   };
 
-  if (q.get('signin') === '1' && !q.get('k')) st('abf_k', null);   // "app.html?signin=1": forget the saved link on this device and show the sign-in screen
+  if (q.get('signin') === '1' && !q.get('k')) { st('abf_k', null); try { var su = new URL(location.href); su.searchParams.delete('signin'); history.replaceState(null, '', su.pathname + (su.search || '') + su.hash); } catch (e) { } }   // "app.html?signin=1": forget the saved link on this device and show the sign-in screen
   var code = q.get('login');
   if (code) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -154,6 +192,7 @@
     var h = '<hr><h2>What clients see</h2><p class="note">Per job: switch off anything a client should not see in their portal. The portal reads these settings.</p><label>Job<select id="tm-vj"><option value="">Pick a job…</option>' + js.map(function (j) { return '<option value="' + esc(j.id) + '"' + (T.visJob === j.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label>';
     if (T.vis && T.visJob) {
       h += '<div class="jb" style="margin-top:8px">' + Object.keys(T.vis.catalog || {}).map(function (k) { return '<label class="ck"><input type="checkbox" data-vk="' + esc(k) + '"' + (T.vis.client_features[k] ? ' checked' : '') + '><span>' + esc(T.vis.catalog[k]) + '</span></label>'; }).join('') + '</div><div class="msg' + (T.visBad ? ' bad' : ' ok') + '">' + esc(T.visMsg || '') + '</div>';
+      h += threadHtml();
     }
     return h;
   }
@@ -188,6 +227,15 @@
     var t = e.target.closest('[data-ed],[data-x]'); if (!t) return;
     var x = t.getAttribute('data-x');
     if (t.hasAttribute('data-ed')) { T.editing = T.data.people[+t.getAttribute('data-ed')] || null; var sorted = (T.data.people || []).slice().sort(function (a, b) { return (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0) || String(a.name || a.email).localeCompare(String(b.name || b.email)); }); T.editing = sorted[+t.getAttribute('data-ed')]; saying(''); return draw(); }
+    if (x === 'reply') {
+      var ta = document.getElementById('tm-rt'), txt = ta ? ta.value.trim() : ''; if (!txt) { T.replyMsg = 'Write a reply first.'; T.replyBad = true; return draw(); }
+      T.replyMsg = 'Sending…'; T.replyBad = false; draw();
+      return papi('reply', 'POST', { job: T.portalJob, text: txt }).then(function (d) { T.replyBad = d._status !== 200 || !!d.error; T.replyMsg = T.replyBad ? (d.error || 'Could not send.') : 'Sent. The client sees it in their portal.'; return T.replyBad ? draw() : loadThread(); });
+    }
+    if (x === 'preview') {
+      var w = window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
+      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
+    }
     if (x === 'out') return window.bfSignOut();
     if (x === 'add') { T.editing = {}; saying(''); return draw(); }
     if (x === 'cancel') { T.editing = null; saying(''); return draw(); }
@@ -201,7 +249,7 @@
     var t = e.target;
     if (t.name === 'alljobs') { var jb = document.getElementById('tm-jb'); if (jb) jb.hidden = t.checked; }
     if (t.name === 'role' && T.editing) { var cur = (T.data.assignable || []).filter(function (a) { return a.role === t.value; })[0] || {}; var n = document.getElementById('tm-rn'); if (n) n.textContent = cur.note || ''; var tr = document.getElementById('tm-tr'); if (tr) tr.hidden = !(cur.sub || t.value === 'sub'); var aj = document.querySelector('#tm-f input[name=alljobs]'); if (aj && cur.all_jobs) { aj.checked = true; document.getElementById('tm-jb').hidden = true; } }
-    if (t.id === 'tm-vj') { T.visJob = t.value; T.vis = null; T.visMsg = ''; if (!t.value) return draw(); api('visibility?job=' + encodeURIComponent(t.value)).then(function (d) { if (d._status === 200) T.vis = d; else { T.visMsg = d.error || 'Could not load.'; T.visBad = true; } draw(); }); }
+    if (t.id === 'tm-vj') { T.visJob = t.value; T.vis = null; T.visMsg = ''; T.thread = null; T.replyMsg = ''; if (!t.value) return draw(); loadThread(); api('visibility?job=' + encodeURIComponent(t.value)).then(function (d) { if (d._status === 200) T.vis = d; else { T.visMsg = d.error || 'Could not load.'; T.visBad = true; } draw(); }); }
     if (t.hasAttribute && t.hasAttribute('data-vk')) {
       var cf = {}; Array.prototype.forEach.call(document.querySelectorAll('[data-vk]'), function (c) { cf[c.getAttribute('data-vk')] = c.checked; });
       api('visibility', 'POST', { job: T.visJob, client_features: cf }).then(function (d) { T.visBad = d._status !== 200 || !!d.error; T.visMsg = T.visBad ? (d.error || 'Could not save.') : 'Saved.'; if (!T.visBad && T.vis) T.vis.client_features = cf; draw(); });
