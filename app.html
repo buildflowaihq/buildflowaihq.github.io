@@ -816,7 +816,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612041915";
+(function(){var BUILD="202612041930";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2055,10 +2055,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612041915"></script>
+<script src="auth.js?v=202612041930"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612040230"></script>
+<script src="entry-confirm.js?v=202612041850"></script>
 <script src="finance.js?v=202612040655"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
@@ -2584,6 +2584,15 @@ window.dashJobMounted = function (el, job) {
   };
   var FINW = 'https://kdb-finance.mekovacs22.workers.dev', finPost = function (path, body) { return fetch(FINW + '/api/' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer from finance.' }; }); }); };
   var moneyTxt = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
+    send: function (v, c) {
+      return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '' }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || 'The invite did not go out. Nothing was sent.');
+          return 'Portal invites sent for ' + (c.jobName || c.job) + ': ' + r.sent + ' of ' + r.total + ' delivered' + (r.held ? ', ' + r.held + ' held (not on the approved list)' : '') + '. The job is now live for its clients.';
+        });
+    }
+  };
   ACT.po = {   // purchase order pop-up: saves a draft PO in the job's finance, and approves it only when asked (owner). Never emailed to the vendor from here.
     send: function (v, c) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the cost.'));
