@@ -225,6 +225,14 @@
   .typing i { display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--muted); animation:blink 1.2s infinite; }
   .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
   @keyframes blink { 0%,80%,100% { opacity:.25; } 40% { opacity:1; } }
+  .ideabtn { background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:0 8px; text-decoration:underline; }
+  .ideamod { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:flex-end; justify-content:center; }
+  .ideamod .box { background:var(--card,#fff); color:inherit; width:min(560px,100%); max-height:85vh; overflow:auto; border-radius:18px 18px 0 0; padding:18px 16px 22px; }
+  .ideamod h2 { margin:0 0 4px; font-size:19px; } .ideamod p { margin:4px 0 10px; font-size:14px; color:var(--muted); }
+  .ideamod textarea { width:100%; min-height:110px; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; }
+  .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; }
+  .ideamod .err { color:#b00020; font-size:14px; }
   .newchat { display:none; margin:2px auto 0; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
   .chat.talking .newchat { display:block; }
 
@@ -728,6 +736,8 @@
           <button class="tool" id="mic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <a class="tool rec" href="#record" data-rec aria-label="Record a meeting" title="Record a meeting"><i></i></a>
           <span class="spacer"></span>
+          <button class="ideabtn" id="ideaBtn" type="button" hidden>Suggest an idea</button>
+          <button class="ideabtn" id="ideaRev" type="button" hidden>Ideas to review</button>
           <button class="newchat" id="newchat" type="button">New chat</button>
         </div>
         <div class="plusmenu" id="plusMenu" hidden>
@@ -3275,6 +3285,38 @@ window.dashJobMounted = function (el, job) {
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } window.addEventListener('resize', fit); fit();
   })();
 
+
+  // ---------- Suggest an idea (staff the owner switched on) and the admin's review list. Ideas are never applied by themselves. ----------
+  (function () {
+    if (!key) return;
+    var H = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+    function modal(inner) { var m = document.createElement('div'); m.className = 'ideamod'; m.innerHTML = '<div class="box" role="dialog" aria-modal="true">' + inner + '</div>'; m.addEventListener('click', function (e) { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
+    function esc2(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function openSuggest() {
+      var m = modal('<h2>Suggest an idea</h2><p>Tell us how BuildFlowAI could work better for you. Nothing changes by itself: your idea goes to Michael to review.</p><textarea id="ideaTxt" placeholder="Type your idea…" aria-label="Your idea"></textarea><p class="err" id="ideaErr" hidden></p><div class="acts"><button type="button" id="ideaNo">Cancel</button><button type="button" class="pri" id="ideaGo">Send idea</button></div>');
+      m.querySelector('#ideaNo').onclick = function () { m.remove(); };
+      m.querySelector('#ideaGo').onclick = function () {
+        var go = this, txt = m.querySelector('#ideaTxt').value.trim(), er = m.querySelector('#ideaErr'); er.hidden = true;
+        if (txt.length < 5) { er.textContent = 'Tell us a little more about the idea.'; er.hidden = false; return; }
+        go.disabled = true;
+        fetch(CHAT + '/api/ideas', { method: 'POST', headers: H, body: JSON.stringify({ text: txt }) }).then(function (r) { return r.json(); }).then(function (d) {
+          if (d && d.ok) { m.remove(); hist.push({ role: 'user', text: 'Idea: ' + txt }); hist.push({ role: 'assistant', text: d.reply || 'Thanks, your idea was sent for review.' }); save(); redraw(); $('chat').classList.add('talking'); }
+          else { er.textContent = (d && d.error) || 'That did not go through. Try again.'; er.hidden = false; go.disabled = false; }
+        }).catch(function () { er.textContent = 'That did not go through. Check your connection and try again.'; er.hidden = false; go.disabled = false; });
+      };
+    }
+    function openReview(list) {
+      var rows = list.length ? list.map(function (i) { return '<div class="it" data-id="' + esc2(i.id) + '"><small>' + esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + '</small>' + esc2(i.text) + '<br><select aria-label="Status">' + ['new', 'planned', 'built', 'declined'].map(function (s) { return '<option' + (s === i.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'; }).join('') : '<p>No ideas yet.</p>';
+      var m = modal('<h2>Ideas to review</h2><p>Only you see this list. Nothing is built until you say so.</p>' + rows + '<div class="acts"><button type="button" id="ideaX">Close</button></div>');
+      m.querySelector('#ideaX').onclick = function () { m.remove(); };
+      Array.prototype.forEach.call(m.querySelectorAll('.it select'), function (sel) { sel.onchange = function () { fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: sel.parentNode.getAttribute('data-id'), status: sel.value }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? 'Saved.' : 'Could not save.'); }); }; });
+    }
+    fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d) return;
+      if (d.can_suggest) { $('ideaBtn').hidden = false; $('ideaBtn').onclick = openSuggest; }
+      if (d.can_review) { var n = (d.ideas || []).filter(function (i) { return i.status === 'new'; }).length; $('ideaRev').hidden = false; $('ideaRev').textContent = 'Ideas to review' + (n ? ' (' + n + ')' : ''); $('ideaRev').onclick = function () { fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) { openReview(x.ideas || []); }); }; }
+    }).catch(function () { });
+  })();
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
   if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; if (d.name === 'Michael') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } } }).catch(function () {});
 
