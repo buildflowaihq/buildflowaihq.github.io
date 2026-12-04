@@ -16,6 +16,8 @@ const check = (ok, what) => { (ok ? log : fails).push((ok ? 'ok   ' : 'FAIL ') +
 const LINK = 'https://kdb-portal.mekovacs22.workers.dev/';
 const card = { type: 'portalinvite', job: '700-alameda-st', jobName: '700 Alameda St', owners: [{ name: 'Adam Ealovega', email: 'adam@ealovega.com' }, { name: 'Yvonne Mejia-Ealovega', email: 'yvonnemejia.e@gmail.com' }], live: false, link: LINK, subject: 'Your 700 Alameda St project page from Kovacs Design Build',
   body: 'Hello Adam,\n\nKovacs Design Build set up a private page for your project at 700 Alameda St. You can see updates, photos, documents, dates and messages, and write to us there.\n\nOpen it here: ' + LINK + '\n\nEnter this email address (adam@ealovega.com) and we will email you a 6-digit code. No password is needed.\n\nQuestions? Reply to mike@kdbla.com.', note: '' };
+const scard = { type: 'staffinvite', name: 'Sam Swisher', email: 'sam@kdbla.com', title: 'Business Development Manager', role_label: 'Business Development Manager', subject: 'You have been added - sign in', body: 'You have been added. Tap to sign in (good for 7 days, one use):\n\n[Their one-use sign-in link goes here when you approve]\n\nIf you did not expect this, ignore this email.' };
+let useStaff = false;
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
@@ -25,7 +27,8 @@ await ctx.route('**/*', async (route) => {
   if (u.origin === base) return route.continue();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: "Here's the portal invite.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(card) });
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: "Here's the portal invite.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(useStaff ? scard : card) });
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/auth/invite') { rec.staff = (rec.staff || []).concat([JSON.parse(req.postData() || '{}')]); return json(route, { ok: true, invited: true }); }
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/dash/portal-invite') { rec.invite.push(JSON.parse(req.postData() || '{}')); return json(route, { ok: true, sent: 2, held: 0, total: 2, live: true }); }
   if (u.hostname === 'script.google.com') { if (req.method() === 'GET') { const a = u.searchParams.get('action'); return json(route, a === 'todos' ? { ok: true, me: 'Kyle', admin: true, items: [] } : a === 'reqstatus' ? { ok: true, s: {}, l: [] } : { ok: true }); } const b = JSON.parse(req.postData() || '{}'); if (b.action === 'mail') rec.mail.push(b); return json(route, { ok: true }); }
   rec.external.push(u.hostname); return json(route, { ok: false });
@@ -55,6 +58,17 @@ try {
   check(rec.invite.length === 1 && rec.invite[0].job === '700-alameda-st' && rec.invite[0].note === 'Draw 2 payment is pending.', 'Approve sends one invite request for the job with the note');
   check(rec.mail.length === 0, 'no loose email went through the mail path');
   check(/Portal invites sent for 700 Alameda St: 2 of 2/.test(await page.locator('#msgs').innerText()), 'result says 2 of 2 delivered');
+  // staff login invite: card first, nothing sent until Approve
+  useStaff = true;
+  await page.locator('#what').fill('send sam his login invite'); await page.click('#send');
+  await page.waitForFunction(() => document.querySelectorAll('#msgs .bfc').length >= 2, null, T).catch(() => {});
+  const sc = page.locator('#msgs .bfc').last(); const st = await sc.innerText();
+  check(/sam@kdbla\.com/.test(st) && /Business Development Manager/.test(st), 'staff invite card shows who and the title');
+  check(!rec.staff, 'staff invite: nothing sent before Approve');
+  await sc.locator('button[data-go]').click(); await page.waitForTimeout(400); check(!rec.staff, 'staff invite: first press only arms it');
+  await sc.locator('button[data-go]').click(); await page.waitForTimeout(800);
+  check(rec.staff && rec.staff.length === 1 && rec.staff[0].email === 'sam@kdbla.com', 'staff invite: Approve sends one invite for Sam');
+  check(/Login invite sent to Sam Swisher/.test(await page.locator('#msgs').innerText()), 'staff invite result says it was sent');
 } catch (e) { fails.push('EXCEPTION ' + e.message); }
 check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close(); srv.close();
