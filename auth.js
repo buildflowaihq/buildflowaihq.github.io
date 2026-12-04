@@ -143,7 +143,7 @@
   }
 
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', admin_cards: 'Admin and accounting cards' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
@@ -183,7 +183,7 @@
     return '<form id="tm-f" data-new="' + (isNew ? 1 : 0) + '"><h2>' + (isNew ? 'Add a person' : esc(p.name || p.email)) + '</h2>' +
       '<label>Name<input type="text" name="name" value="' + esc(p.name || '') + '" autocomplete="off"></label>' +
       '<label>Email<input type="email" name="email" value="' + esc(p.email || '') + '"' + (isNew ? '' : ' readonly') + ' autocomplete="off" inputmode="email"></label>' +
-      '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + '</div>' +
+      '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + (selfEdit ? ' You cannot change your own role, so nobody gets locked out. Another owner or Michael can change it.' : '') + '</div>' +
       '<label id="tm-tr"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Trade<input type="text" name="trade" value="' + esc(p.trade || '') + '" placeholder="Framing, roofing…"></label>' +
       '<label id="tm-vi"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Schedule ID (links them to their schedule items)<input type="text" name="vendor_id" value="' + esc(p.vendor_id || '') + '" placeholder="e.g. ace-framing" autocomplete="off"></label>' +
       '<label id="tm-vn"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Name on the schedule (if different)<input type="text" name="vendor_names" value="' + esc((p.vendor_names || []).join(', ')) + '" placeholder="Ace Framing, Ace Framing LLC" autocomplete="off"></label>' +
