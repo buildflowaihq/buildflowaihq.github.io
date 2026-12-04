@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050001', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050045', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -846,7 +846,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050001";
+(function(){var BUILD="202612050045";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2090,11 +2090,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612050001"></script>
-<script src="bell.js?v=202612050001"></script>
+<script src="auth.js?v=202612050045"></script>
+<script src="bell.js?v=202612050045"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612050001"></script>
-<script src="finance.js?v=202612050001"></script>
+<script src="entry-confirm.js?v=202612050045"></script>
+<script src="finance.js?v=202612050045"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3054,6 +3054,25 @@ window.dashJobMounted = function (el, job) {
 
   // ---------- To-do ----------
   var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
+  // Assigning a to-do to a teammate: who may (owners, coordinator) and the teammates come from the company's own settings (/api/dash/todo-team), never names in this file.
+  var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false };
+  function assignedBy(t) { var m = /^Assigned by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
+  function sentBackBy(t) { var m = /^Sent back by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
+  function asgToast(m) { var e = $('dash-toast'); if (!e) return; e.textContent = m; e.hidden = false; clearTimeout(asgToast.t); asgToast.t = setTimeout(function () { e.hidden = true; }, 2800); }
+  function asgErr(m) { $('todoErr').hidden = false; $('todoErr').textContent = m; }
+  function loadAsg() {
+    if (asg.loaded || !key) return; asg.loaded = true;
+    fetch(CHAT + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { asg.may = !!d.may_assign; asg.team = d.team || []; drawTodos(); } else asg.loaded = false; }).catch(function () { asg.loaded = false; });
+  }
+  function asgPost(path, body) { return fetch(CHAT + '/api/dash/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }); }
+  function assignTo(t, name) {
+    asg.busy = t.id; drawTodos();
+    asgPost('todo-assign', { id: t.id, assignee: name }).then(function (j) { asg.busy = ''; if (j.ok) { asg.open = ''; asgToast('Gave it to ' + j.assigned_to); } else if (j.ambiguous) asgErr('More than one match: ' + j.ambiguous.join(', ') + '.'); else asgErr(j.error || 'That didn’t save. Try again.'); return loadTodos(); }).catch(function () { asg.busy = ''; asgErr('That didn’t save. Try again.'); drawTodos(); });
+  }
+  function sendBack(t, note) {
+    asg.busy = t.id; drawTodos();
+    asgPost('todo-return', { id: t.id, note: note }).then(function (j) { asg.busy = ''; if (j.ok) { asg.ret = ''; asgToast('Sent back to ' + j.sent_back_to); } else asgErr(j.error || 'That didn’t save. Try again.'); return loadTodos(); }).catch(function () { asg.busy = ''; drawTodos(); });
+  }
   // Things only a person can do (be on site, an inspection, a meeting): offer help getting ready instead of "Do it".
   function humanOnly(t) { return t.kind === 'human' || /\b(site ready|on site|site walk|inspection|walkthrough|walk-through|meet (him|her|them) at|in person|meeting|prepare for)\b/i.test(t.title + ' ' + t.detail); }
   // Decision cards: a To-do whose Detail starts with DECISION {"opts":[{"l":"label","r":"what happens","rec":true,"why":"reason"}]} shows as one question, 2 to 3 tap-to-answer options, one marked Recommended.
@@ -3061,7 +3080,7 @@ window.dashJobMounted = function (el, job) {
   function decide(t, o) {
     if (t.synthetic) { var hm = hist.filter(function (m) { return m.dcard && m.dcard.id === t.id; })[0]; if (hm) { show('chat'); answerAsk(hm.dcard, o); } return; }
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
-    box.value = 'Decision for ' + (t.person || me) + ': "' + t.title + '". Chosen: ' + o.l + (o.r ? ' (' + o.r + ')' : '') + '. Do it now. This answers an existing To-do: carry it out and answer here in the chat. Anything to a client or vendor comes back to me as a draft first. Do not create a new To-do or request.';
+    box.value = 'Decision for ' + (t.person || me) + ' (To-do id ' + t.id + '): "' + t.title + '". Chosen: ' + o.l + (o.r ? ' (' + o.r + ')' : '') + '. Do it now. This answers an existing To-do: carry it out and answer here in the chat. Anything to a client or vendor comes back to me as a draft first. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
   }
   // Ask on the spot: an unclear chat message becomes one question card; the answer files the ORIGINAL request with the choice.
@@ -3081,7 +3100,7 @@ window.dashJobMounted = function (el, job) {
   var pendingTodo = '', pendingOn = '', pendingTitle = '';   // pendingOn: the chat message is work ON an existing To-do (Do it / Help me): it never files a new request or To-do
   function doIt(t) { // the assistant does the work now: the draft (email, invite...) opens in chat ready to edit and Send; the item checks off when it is sent
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
-    box.value = 'Do this to-do for ' + (t.person || me) + ': ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
+    box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
       ' Prepare it ready to send. Anything to a client or vendor comes back to me as a draft to review first. This is an existing To-do: do the work now and answer here in the chat. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
   }
@@ -3149,7 +3168,7 @@ window.dashJobMounted = function (el, job) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
+      todos = d.items; me = d.me; admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg();
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   function act(id, op, until) {
@@ -3159,7 +3178,7 @@ window.dashJobMounted = function (el, job) {
     t.status = { done: 'done', yes: 'done', doit: 'working', cancel: 'cancelled', snooze: 'snoozed', notyet: 'open', undo: 'open' }[op] || t.status;
     t.updated = new Date().toISOString(); openSnooze = ''; drawTodos();
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'todo', id: id, op: op, until: until }) })
-      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); return loadTodos(); })
+      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && assignedBy(t) && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
@@ -3198,7 +3217,7 @@ window.dashJobMounted = function (el, job) {
     function sec(label) { var h = document.createElement('p'); h.className = 'sec'; h.textContent = label; out.appendChild(h); }
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '');
-      var meta = [t.job, (admin || team) ? t.person : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
+      var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
       c.innerHTML = '<div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
@@ -3231,10 +3250,23 @@ window.dashJobMounted = function (el, job) {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
+        if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
+        if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
       }
       c.appendChild(a);
+      if (asg.open === t.id) {
+        var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
+        asg.team.forEach(function (m) { var b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.disabled = asg.busy === t.id; b.onclick = function () { assignTo(t, m.full || m.name); }; ap.appendChild(b); });
+        c.appendChild(ap);
+      }
+      if (asg.ret === t.id) {
+        var rp = document.createElement('div'); rp.className = 'snz';
+        var ri = document.createElement('input'); ri.type = 'text'; ri.placeholder = 'Why? (optional note for ' + assignedBy(t) + ')'; ri.maxLength = 300; ri.setAttribute('aria-label', 'Note for ' + assignedBy(t)); ri.style.cssText = 'flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit';
+        var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Send back'; rb.disabled = asg.busy === t.id; rb.onclick = function () { sendBack(t, ri.value); };
+        rp.appendChild(ri); rp.appendChild(rb); c.appendChild(rp);
+      }
       if (openMore === t.id) {
         var mm = document.createElement('div'); mm.className = 'snz';
         var ad = document.createElement('button'); ad.type = 'button'; ad.textContent = 'Already done (I did it myself)';
@@ -3252,7 +3284,7 @@ window.dashJobMounted = function (el, job) {
     function small(t) {
       var c = document.createElement('div'); c.className = 'item finished';
       var label = t.status === 'cancelled' ? 'Cancelled' : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
-        t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
+        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
       c.innerHTML = '<div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
       var u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = t.status === 'snoozed' ? 'Bring back' : 'Undo';
       u.onclick = function () { act(t.id, 'undo'); }; c.appendChild(u);
@@ -3263,6 +3295,17 @@ window.dashJobMounted = function (el, job) {
     if (working.length) { sec('BuildFlowAI is working on'); working.forEach(card); }
     if (open.length) { if (jb === 'all') { sec('Open'); open.forEach(card); } else { var ot = open.filter(function (t) { return jobIdOf(t); }), ou = open.filter(function (t) { return !jobIdOf(t); }); if (ot.length) { sec('Open'); ot.forEach(card); } if (ou.length) { sec('Not tied to a job'); ou.forEach(card); } } }
     if (!ask.length && !open.length) out.innerHTML += todosState === 'loading' ? '<p class="empty">Loading your list…</p>' : todosState === 'fail' ? '<p class="empty">Couldn’t load your list yet, so this is not empty. Tap To-do to try again.</p>' : '<p class="empty">Nothing open. Nice.</p>';
+    // Assigned out: what this person handed to teammates, until it is done. Open ones wait on the teammate; finished ones say who did it or sent it back.
+    var gaveOut = (who === 'mine' || who === me) ? todos.filter(function (t) { return !t.synthetic && assignedBy(t) === me && t.person !== me && t.status !== 'cancelled'; }).sort(function (a, b) { return new Date(b.created) - new Date(a.created); }) : [];
+    if (gaveOut.length) {
+      sec('Assigned out');
+      gaveOut.forEach(function (t) {
+        var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
+        var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : 'Done by ' + (t.by && t.by !== me ? t.by : t.person)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
+        c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
+        out.appendChild(c);
+      });
+    }
     if (snoozed.length) { sec('Snoozed'); snoozed.forEach(small); }
     if (fin.length) { sec('Done recently'); fin.forEach(small); }
   }
