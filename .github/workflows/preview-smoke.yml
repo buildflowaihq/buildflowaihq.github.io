@@ -16,6 +16,7 @@ jobs:
       - run: node test/smoke/popups.mjs app.html
       - run: node test/smoke/portalinvite.mjs app.html
       - run: node test/smoke/dashretry.mjs app.html
+      - run: node test/smoke/moneycolor.mjs
       - run: node test/smoke/errorlog.mjs app.html
       - run: node test/smoke/signin.mjs
       - run: node test/smoke/oldkey.mjs

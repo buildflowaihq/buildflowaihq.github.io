@@ -91,4 +91,4 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 .bf-how{font-size:13px;color:var(--muted);margin:6px 0 4px;line-height:1.4}.bf-how b{color:var(--ink,inherit)}.bf-lc{display:block;font-weight:400;font-size:11px;color:var(--muted)}
 
 /* money colour: bills and change orders waiting on a person (drafted from email) */
-.bf-st.bf-money{background:#1f9d6b;color:#fff;border-color:#1f9d6b;font-weight:600}
+.bf-st.bf-money{background:#FFC21A;color:#1A1300;border-color:#FFC21A;font-weight:700}
