@@ -226,10 +226,11 @@
   .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
   @keyframes blink { 0%,80%,100% { opacity:.25; } 40% { opacity:1; } }
   .ideabtn { background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:0 8px; text-decoration:underline; }
-  .ideamod { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:flex-end; justify-content:center; }
-  .ideamod .box { background:var(--card,#fff); color:inherit; width:min(560px,100%); max-height:85vh; overflow:auto; border-radius:18px 18px 0 0; padding:18px 16px 22px; }
+  .ideamod { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:flex-start; justify-content:center; padding-top:env(safe-area-inset-top,0); }
+  .ideamod .box { background:var(--card,#fff); color:inherit; width:min(560px,100%); max-height:100vh; max-height:100dvh; overflow:auto; border-radius:0 0 18px 18px; padding:18px 16px 22px; }   /* sits at the TOP so a phone keyboard never covers the text */
   .ideamod h2 { margin:0 0 4px; font-size:19px; } .ideamod p { margin:4px 0 10px; font-size:14px; color:var(--muted); }
-  .ideamod textarea { width:100%; min-height:110px; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; }
+  .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
+  .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
   .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; }
   .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
@@ -3364,6 +3365,7 @@ window.dashJobMounted = function (el, job) {
       if (!window.bfDictate) m.querySelector('#ideaMic').hidden = true;
       m.addEventListener('click', function (e) { if (e.target === m) closeIt(); });
       m.querySelector('#ideaNo').onclick = closeIt;
+      try { m.querySelector('#ideaTxt').focus({ preventScroll: true }); } catch (e) { }
       m.querySelector('#ideaGo').onclick = function () {
         try { stopTalk(); } catch (e) { } var go = this, txt = m.querySelector('#ideaTxt').value.trim(), er = m.querySelector('#ideaErr'); er.hidden = true;
         if (txt.length < 5) { er.textContent = 'Tell us a little more about the idea.'; er.hidden = false; return; }
