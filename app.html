@@ -18,7 +18,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040610', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040530";
+(function(){var BUILD="202612040610";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2851,7 +2851,7 @@ window.dashJobMounted = function (el, job) {
   };
 
   // ---------- To-do ----------
-  var todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
+  var todosState = 'loading', todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
   // Things only a person can do (be on site, an inspection, a meeting): offer help getting ready instead of "Do it".
   function humanOnly(t) { return t.kind === 'human' || /\b(site ready|on site|site walk|inspection|walkthrough|walk-through|meet (him|her|them) at|in person|meeting|prepare for)\b/i.test(t.title + ' ' + t.detail); }
   // Decision cards: a To-do whose Detail starts with DECISION {"opts":[{"l":"label","r":"what happens","rec":true,"why":"reason"}]} shows as one question, 2 to 3 tap-to-answer options, one marked Recommended.
@@ -2947,8 +2947,8 @@ window.dashJobMounted = function (el, job) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; drawTodos();
-    }).catch(function () { $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
+      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
+    }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   function act(id, op, until) {
     if (/^D-/.test(id)) { var hm = hist.filter(function (m) { return m.dcard && m.dcard.id === id; })[0]; if (hm && (op === 'cancel' || op === 'done')) { hm.dcard.chosen = 'Dismissed'; save(); redraw(); drawTodos(); } return; }
@@ -3060,7 +3060,7 @@ window.dashJobMounted = function (el, job) {
     if (ask.length) { sec('Did these get done?'); ask.forEach(card); }
     if (working.length) { sec('BuildFlowAI is working on'); working.forEach(card); }
     if (open.length) { if (jb === 'all') { sec('Open'); open.forEach(card); } else { var ot = open.filter(function (t) { return jobIdOf(t); }), ou = open.filter(function (t) { return !jobIdOf(t); }); if (ot.length) { sec('Open'); ot.forEach(card); } if (ou.length) { sec('Not tied to a job'); ou.forEach(card); } } }
-    if (!ask.length && !open.length) out.innerHTML += '<p class="empty">Nothing open. Nice.</p>';
+    if (!ask.length && !open.length) out.innerHTML += todosState === 'loading' ? '<p class="empty">Loading your list…</p>' : todosState === 'fail' ? '<p class="empty">Couldn’t load your list yet, so this is not empty. Tap To-do to try again.</p>' : '<p class="empty">Nothing open. Nice.</p>';
     if (snoozed.length) { sec('Snoozed'); snoozed.forEach(small); }
     if (fin.length) { sec('Done recently'); fin.forEach(small); }
   }
