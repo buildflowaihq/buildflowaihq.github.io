@@ -922,7 +922,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var list = DATA.newItems.filter(function (n) { return !jobId || n.job === jobId; });
     var more = list.length > 8 && !jobId ? list.length - 8 : 0; if (!jobId) list = list.slice(0, 8);
     return '<section class="card"><div class="ch"><h2>New since yesterday</h2></div>' + (list.length ? '<ul class="feed">' + list.map(function (n) {
-      return '<li><time>' + esc(whenText(n.when)) + '</time><span>' + (!jobId ? tag(n.job) : '') + '<b>' + esc(n.kind) + '</b> · ' + esc(n.who) + ': ' + esc(n.text) + '</span></li>';
+      return '<li>' + (n.when ? '<time>' + esc(whenText(n.when)) + '</time>' : '') + '<span>' + (!jobId ? tag(n.job) : '') + '<b>' + esc(n.kind) + '</b>' + (n.who ? ' · ' + esc(n.who) : '') + ': ' + esc(n.text) + '</span></li>';
     }).join('') + '</ul>' + (more ? '<p class="dk-src">and ' + more + ' more</p>' : '') : '<p class="dk-src">Nothing new since yesterday.</p>') + '</section>';
   }
   function activityHtml(list) {
@@ -1792,7 +1792,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.presale) ['Jobs', 'Job financials', 'Budget by cost code', 'Invoices', 'Bills', 'Purchase orders', 'Change orders', 'Schedule', 'Activity', 'New since yesterday', 'Contacts', 'Files', 'Messages'].forEach(function (n) { if (T['Pre-sale ' + n]) T[n] = (T[n] || []).concat(T['Pre-sale ' + n]); });
     DATA.btWhen = snap.when;
     var nr = function (x) { return String(x == null ? '' : x).replace(/NOT_READ:?/g, ' ').replace(/\s{2,}/g, ' ').trim(); };   // the old sheet marks unread rows with NOT_READ; never show it
-    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: nr(r.who), kind: nr(r.kind) || 'Update', text: nr(r.text) }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
+    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: nr(r.when), who: nr(r.who), kind: nr(r.kind) || 'Update', text: nr(r.text) }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
     (T.Jobs || []).forEach(function (r) {   // a Jobs row marked pre-sale becomes a full job with the same screens
       var nm = String(r.job || r.Job || '').trim(); if (!nm || !(/pre[- ]?(sale|con)/i.test(String(r.status || '')) || (snap.tabs['Pre-sale Jobs'] || []).indexOf(r) >= 0) || jobFor(nm)) return;
       var pal = ['#B8B8C2', '#D9A7C7', '#A7C7D9', '#C7D9A7', '#D9C7A7', '#A7D9C7'], c = r.client || '';
