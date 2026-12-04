@@ -25,7 +25,7 @@ await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<butt
 await page.evaluate(async () => { await fetch('https://kdb-schedule.mekovacs22.workers.dev/api/item?k=bf_0123456789abcdef0123456789abcdef&job=x', { method: 'POST', headers: { Authorization: 'Bearer bf_0123456789abcdef0123456789abcdef' }, body: JSON.stringify({ secret: 'typed text' }) }); try { await fetch('https://kdb-finance.mekovacs22.workers.dev/api/list?job=x'); } catch (e) {} setTimeout(() => { throw new Error('boom from test'); }, 0); });
 await page.evaluate(async () => { document.getElementById('zz-save').click(); await fetch('https://kdb-schedule.mekovacs22.workers.dev/api/item2?k=bf_0123456789abcdef0123456789abcdef', { method: 'POST', body: JSON.stringify({ title: 'private typed text' }) }); await fetch('https://buildflowai-chat.mekovacs22.workers.dev/api/chat', { method: 'POST', body: JSON.stringify({ messages: [{ role: 'user', text: 'move Exterior Insulation to Dec 16' }] }) }); });
 await page.waitForTimeout(7000);
-const h = logged.find((x) => x.body.kind === 'http-403'), n = logged.find((x) => x.body.kind === 'network'), j = logged.find((x) => x.body.kind === 'js-error');
+const h = logged.find((x) => x.body.kind === 'http-403'), n = logged.find((x) => x.body.kind === 'network' && x.body.path === 'kdb-finance/api/list'), j = logged.find((x) => x.body.kind === 'js-error');
 check(!!h && h.body.status === 403 && /owner only/.test(h.body.msg) && h.body.path === 'kdb-schedule/api/item', 'a failed save is reported with status, path and the server message');
 check(!!h && h.body.action === 'Save item', 'the last button tapped is attached');
 check(!!n && n.body.path === 'kdb-finance/api/list', 'a network failure is reported');
