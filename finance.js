@@ -258,6 +258,7 @@
     if (q.busy) h += '<p class="dk-m">Working…</p>';
     if (q.link) h += '<div class="bf-ready"><b>' + esc(q.link.label) + '</b><input readonly value="' + esc(q.link.url) + '" onclick="this.select()"><div class="bf-bar"><button class="bf-btn" data-bf-qb="copy">Copy link</button>' + (navigator.share ? '<button class="bf-btn alt" data-bf-qb="share">Share…</button>' : '') + '</div><small class="dk-m">' + esc(q.link.note) + '</small></div>';
     if (q.steps) h += '<ul class="bf-qbl">' + q.steps.map(function (s) { return '<li>' + (s.ok ? '✓ ' : '✗ ') + esc(s.name) + (s.detail ? ' · <small>' + esc(s.detail) + '</small>' : '') + '</li>'; }).join('') + '</ul>';
+    h += '<small class="dk-m">Help: <a href="mailto:support@buildflowai.io">support@buildflowai.io</a></small>';
     return h + '</details>';
   }
   function qbAct(a) {
