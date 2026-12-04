@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612042345', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612042346', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -846,7 +846,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612042345";
+(function(){var BUILD="202612042346";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1608,6 +1608,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     e.preventDefault();
     if (e.target.id === 'dash-addd') { saveDate(e.target); return; }
     var fm = e.target.getAttribute('data-form'); if (fm) { if (fm === 'lead') reviewLead(e.target); else if (fm === 'meet') reviewMeet(e.target); else reviewContract(e.target); return; }
+    if (!e.target.matches || !e.target.matches('form[data-qa]')) return;   // only the To-Do box files a to-do; Finance, comment and other forms handle their own submit (a Record bill amount used to land here as "Add to my to-do: 8000")
     var i = e.target.querySelector('input'), t = i.value.trim(); if (!t) return;
     i.value = '';
     if (window.chatDraft) window.chatDraft('Add to my to-do: ' + t); else toast('Couldn’t open Chat.');
@@ -2089,11 +2090,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612042215"></script>
+<script src="auth.js?v=202612042346"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612042215"></script>
-<script src="finance.js?v=202612042215"></script>
+<script src="entry-confirm.js?v=202612042346"></script>
+<script src="finance.js?v=202612042346"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2672,6 +2673,37 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.bill = {   // bill pop-up: with a PO named, records the bill on that PO (same as the PO's Record bill button), marked paid by the method given; otherwise saves a bill in the job's Bills inbox. Proof-of-payment photos are saved with the record. Records only; no money moves.
+    send: function (v, c, photos) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the bill amount.'));
+      var poq = String(v.po || c.po || '').toLowerCase().replace(/\s+/g, '');
+      var d0 = new Date(), ymd = v.date || (d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2));
+      var proof = function (kind, id) {   // each proof is its own save, so a failed one is reported instead of silently dropped
+        var list = (photos || []).slice(0, 4), bad = 0;
+        return list.reduce(function (p, f, i) { return p.then(function () { return finPost('file/upload', { job: c.job, kind: kind, id: id, name: f.name || ('proof-of-payment-' + (i + 1)), mime: f.type, data: f.data, stage: 'post' }).then(function (r) { if (!r.ok) bad++; }).catch(function () { bad++; }); }); }, Promise.resolve())
+          .then(function () { return list.length ? (bad ? ' ' + bad + ' of ' + list.length + ' proof file' + (list.length > 1 ? 's' : '') + ' did not attach; add it on the record.' : ' Proof of payment attached (' + list.length + ').') : ''; });
+      };
+      if (!poq) {
+        var title = String(v.note || '').trim() || ('Bill from ' + (v.vendor || 'vendor'));
+        return finPost('bill/save', { job: c.job, title: title, vendor: { name: v.vendor || '' }, cost_code: v.costcode || '', amount: amt, bill_date: ymd, notes: [v.note || '', v.method ? 'Paid by ' + v.method + ' on ' + ymd : ''].filter(Boolean).join(' | ') }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
+          return proof('bill', r.bill && r.bill.id).then(function (pm) { return 'Saved bill ' + ((r.bill && r.bill.number) || '') + ' (' + moneyTxt(amt) + (v.vendor ? ' from ' + v.vendor : '') + ') in Bills for ' + (c.jobName || c.job) + (v.method ? '. Noted as paid by ' + v.method + ' (approve it in Bills to count it)' : '') + '.' + pm; });
+        });
+      }
+      return fetch(FINW + '/api/list?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'Could not read the purchase orders. Nothing was recorded.');
+        var po = (r.pos || []).filter(function (x) { return String(x.number || '').toLowerCase().replace(/\s+/g, '') === poq; })[0];
+        if (!po) throw new Error('No purchase order ' + (v.po || c.po) + ' on ' + (c.jobName || c.job) + '. Nothing was recorded.');
+        if (po.status !== 'approved') throw new Error('PO ' + po.number + ' is not approved yet, so a bill cannot be recorded on it. Nothing was recorded.');
+        var left = Number(po.amount) - Number(po.paid || 0);
+        if (amt > left + 0.004) throw new Error('That is ' + moneyTxt(amt - left) + ' more than what is left on PO ' + po.number + ' (' + moneyTxt(left) + '). Raise the PO first. Nothing was recorded.');
+        return finPost('po/act', { job: c.job, id: po.id, action: 'bill', amount: amt, date: ymd, method: v.method || '', ref: String(v.note || '').slice(0, 80) }).then(function (a) {
+          if (!a.ok) throw new Error(a.error || 'That did not record. Nothing changed.');
+          return proof('po', po.id).then(function (pm) { return 'Recorded a ' + moneyTxt(amt) + ' bill on PO ' + po.number + (po.vendor ? ' (' + po.vendor + ')' : '') + (v.method ? ', paid by ' + v.method + ' on ' + ymd : '') + '. ' + moneyTxt(left - amt) + ' left on the PO.' + pm + ' No money moved from here.'; });
+        });
+      });
+    }
+  };
   ACT.payment = {   // bill payment pop-up: records the payment on the matching approved bill (records only; no money moves)
     send: function (v, c) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the payment amount.'));
@@ -2791,6 +2823,7 @@ window.dashJobMounted = function (el, job) {
         }, function () { return viaRequest(); });
     }
   };
+  var PROOFS = {};   // proof-of-payment files attached with a message, held in memory only (not saved with the chat) until the bill card is confirmed
   function drawConfirm(host, msg) {
     var c = msg.card;
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
@@ -2802,6 +2835,7 @@ window.dashJobMounted = function (el, job) {
       onJob: function (card, pj) { if (card.type !== 'budget') return null; if (msg.edits) delete msg.edits.code; card.checking = true; return budgetLookup(card).then(function () { card.checking = false; save(); }, function (e) { card.checking = false; card.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); }); },
       onRedraw: function () { redraw(); },
       readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
+      initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
       onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); },
@@ -2897,6 +2931,7 @@ window.dashJobMounted = function (el, job) {
     stopMic();
     busy = true; $('send').disabled = true; $('plusMenu').hidden = true;
     var files = picked.slice(); picked = []; drawFiles();
+    var proofIntent = files.length && !files.every(function (f) { return /^image\//i.test(f.type || ''); }) && /\b(paid|payment|bill|zelle|receipt|proof)\b/i.test(what);   // "paid bill for the grading PO" + a bank printout: a bill card with the printout as proof, not a blind request
     var me = { role: 'user', text: what || 'Photos and files', files: files.map(function (f) { return f.name || 'photo'; }).join(', ') };
     hist.push(me); save(); box.value = ''; box.style.height = ''; redraw();
     var ai = { role: 'assistant', text: '' }, view = bubble(ai); if (pendingTodo) { ai.todo = pendingTodo; pendingTodo = ''; } if (pendingOn) { ai.onTodo = pendingOn; ai.onTodoTitle = pendingTitle; ai.at = Date.now(); pendingOn = ''; pendingTitle = ''; }
@@ -2908,19 +2943,19 @@ window.dashJobMounted = function (el, job) {
         ai.req = d.num; ai.text = d.reply || reply || 'Got it. BuildFlowAI is on it. You\'ll hear back here or by email.';
       });
     }
-    var p;
+    var p, proofData = [];
     var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
     if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
-    else if (files.length) p = asRequest(what || 'Photos and files from the app'); // other files always go in as work
-    else p = askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; })
+    else if (files.length && !proofIntent) p = asRequest(what || 'Photos and files from the app'); // other files go in as work
+    else p = (proofIntent ? Promise.all(files.map(shrink)).then(function (d) { proofData = d; me.text = what + ' (proof of payment file attached: ' + files.map(function (f) { return f.name || 'file'; }).join(', ') + ')'; }) : Promise.resolve()).then(function () { return askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; }); })
       .then(function (raw) {
         var r = split(raw); ai.text = r.text; ai.sources = r.sources; ai.links = r.links;
         if (r.ask && r.ask.q && r.ask.opts && r.ask.opts.length && !ai.onTodo) { ai.dcard = { id: 'D-' + Date.now(), q: String(r.ask.q).slice(0, 140), opts: r.ask.opts.slice(0, 3), what: what, at: new Date().toISOString() }; return; } // unclear: ask on the spot; waits in To-do if unanswered
-        if (r.card) { ai.card = r.card; ai.more = (r.more || []).slice(0, 5); if (!r.task) return; }
+        if (r.card) { if (proofData.length) { var pk = 'pf' + Date.now(); PROOFS[pk] = proofData; r.card.proofKey = pk; } ai.card = r.card; ai.more = (r.more || []).slice(0, 5); if (!r.task) return; }
         if (r.mail) { ai.mail = r.mail; return; } // a draft for them to send from their own email
         if (r.maybe && !r.task && !ai.onTodo) { ai.maybe = r.maybe; ai.ask = what; return; }
         if (r.task && ai.onTodo) return;   // work on an existing To-do: the answer above is the result; no new request or To-do
-        if (r.task) return fileRequest(what + (r.task && r.task !== what ? '\n\n(BuildFlowAI summary: ' + r.task + ')' : ''), []).then(function (d) { ai.req = d.num; if (ai.todo) act(ai.todo, 'doit'); });
+        if (r.task) return fileRequest(what + (r.task && r.task !== what ? '\n\n(BuildFlowAI summary: ' + r.task + ')' : ''), proofData.slice(0, 4).map(function (x) { return { name: x.name, type: x.type, data: x.data }; })).then(function (d) { ai.req = d.num; if (ai.todo) act(ai.todo, 'doit'); });
       }, function () { // answers service down: say so, and let them choose to send it as a task (never file one by itself)
         ai.text = 'I couldn\'t get an answer just now. Try again in a minute, or send this to BuildFlowAI as a task.'; ai.retry = what;
       });
