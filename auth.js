@@ -79,7 +79,7 @@
     o.innerHTML = '<div class="c">' + inner + '</div>'; return o;
   }
   function setMsg(t, bad) { var m = document.querySelector('#si .msg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); location.replace(u.pathname + (u.search || '') + u.hash); }
+  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); location.replace(u.pathname + (u.search || '') + u.hash); }
 
   function loadGsi(cid, cb) {
     if (window.google && google.accounts && google.accounts.id) return cb();
@@ -114,7 +114,7 @@
     api('logout', 'POST').catch(function () { }).then(function () { st('abf_k', null); var u = new URL(location.href); u.searchParams.delete('k'); location.replace(u.pathname + (u.search || '')); });
   };
 
-  if (q.get('signin') === '1' && !q.get('k')) st('abf_k', null);   // "app.html?signin=1": forget the saved link on this device and show the sign-in screen
+  if (q.get('signin') === '1' && !q.get('k')) { st('abf_k', null); try { var su = new URL(location.href); su.searchParams.delete('signin'); history.replaceState(null, '', su.pathname + (su.search || '') + su.hash); } catch (e) { } }   // "app.html?signin=1": forget the saved link on this device and show the sign-in screen
   var code = q.get('login');
   if (code) {
     document.addEventListener('DOMContentLoaded', function () {
