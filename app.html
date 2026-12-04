@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612041720";
+(function(){var BUILD="202612041745";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2853,7 +2853,7 @@ window.dashJobMounted = function (el, job) {
   };
 
   // ---------- To-do ----------
-  var todosState = 'loading', todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
+  var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
   // Things only a person can do (be on site, an inspection, a meeting): offer help getting ready instead of "Do it".
   function humanOnly(t) { return t.kind === 'human' || /\b(site ready|on site|site walk|inspection|walkthrough|walk-through|meet (him|her|them) at|in person|meeting|prepare for)\b/i.test(t.title + ' ' + t.detail); }
   // Decision cards: a To-do whose Detail starts with DECISION {"opts":[{"l":"label","r":"what happens","rec":true,"why":"reason"}]} shows as one question, 2 to 3 tap-to-answer options, one marked Recommended.
@@ -2949,7 +2949,7 @@ window.dashJobMounted = function (el, job) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
+      todos = d.items; me = d.me; admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   function act(id, op, until) {
@@ -2968,8 +2968,8 @@ window.dashJobMounted = function (el, job) {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
     if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); }); // Kyle, Mary and Sam never see Michael's name
     var people = []; TEAM.forEach(function (m) { var n = String(m.name).split(' ')[0]; if (/^BuildFlowAI/.test(m.role || '') && n !== me) return; if (people.indexOf(n) < 0) people.push(n); }); todos.forEach(function (t) { if (people.indexOf(t.person) < 0) people.push(t.person); }); // everyone on the team is in the toggle, including people with nothing assigned yet
-    var fl = $('filters'); fl.hidden = !admin; fl.innerHTML = '';
-    if (admin) ['all'].concat(people).forEach(function (p) {
+    var fl = $('filters'); fl.hidden = !(admin || team); fl.innerHTML = '';
+    if (admin || team) ['all'].concat(people).forEach(function (p) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = p === 'all' ? 'Everyone' : p; b.className = (who === p || (who === 'mine' && p === me)) ? 'on' : '';
       b.onclick = function () { who = p; drawTodos(); }; fl.appendChild(b);
     });
@@ -2985,7 +2985,7 @@ window.dashJobMounted = function (el, job) {
       var found = ''; keys.forEach(function (x) { x.k.split(' ').filter(function (w) { return w.length > 3 && !/^\d+$/.test(w); }).forEach(function (w) { var uniq = keys.filter(function (y) { return (' ' + y.k + ' ').indexOf(' ' + w + ' ') >= 0; }).length === 1; if (uniq && txt.indexOf(' ' + w + ' ') >= 0) found = x.id; }); });
       return found;
     }
-    var list = todos.filter(function (t) { return !admin || who === 'all' || (who === 'mine' ? t.person === me : t.person === who); }); // admins start on their OWN list; Everyone shows the team
+    var list = todos.filter(function (t) { return !(admin || team) || who === 'all' || (who === 'mine' ? t.person === me : t.person === who); }); // admins start on their OWN list; Everyone shows the team
     if (jb !== 'all') list = list.filter(function (t) { var id = jobIdOf(t); return !id || id === jb; });
     var ask = list.filter(function (t) { return t.status === 'ask'; });
     var working = list.filter(function (t) { return t.status === 'working'; });
@@ -2998,7 +2998,7 @@ window.dashJobMounted = function (el, job) {
     function sec(label) { var h = document.createElement('p'); h.className = 'sec'; h.textContent = label; out.appendChild(h); }
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '');
-      var meta = [t.job, admin ? t.person : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
+      var meta = [t.job, (admin || team) ? t.person : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
       c.innerHTML = '<div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
