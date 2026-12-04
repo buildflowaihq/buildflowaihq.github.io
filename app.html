@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050110', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050140', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -323,7 +323,7 @@
   .recA small { display:block; color:var(--muted); font-size:14px; }
 
   /* ---------- To-do ---------- */
-  .todo { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:4px 0 max(30px, env(safe-area-inset-bottom)); }
+  .todo { flex:1; min-height:0; overflow-x:hidden; touch-action:pan-y; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:4px 0 max(30px, env(safe-area-inset-bottom)); }
   #dash { --dash-top:120px; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
   .todo h1 { font-size:26px; font-weight:600; margin:6px 0 4px; }
   .todo .sub { color:var(--muted); font-size:15px; margin:0 0 14px; }
@@ -331,7 +331,9 @@
   .filters button { padding:6px 14px; border-radius:999px; border:1.5px solid var(--line); background:transparent; font-size:15px; color:var(--muted); cursor:pointer; }
   .filters button.on { border-color:var(--ink); color:var(--ink); }
   .sec { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:18px 2px 8px; }
-  .item { background:var(--card); border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
+  .todo, .todo .item, .todo .item * { min-width:0; overflow-wrap:anywhere; }
+  .todo .item img, .todo .item iframe, .todo .item table { max-width:100%; }
+  .item { background:var(--card); max-width:100%; box-sizing:border-box; border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
   .item.urgent { border-left:4px solid var(--coral); }
   .item .t { font-weight:600; font-size:18px; line-height:1.3; }
   .item .meta { font-size:14px; color:var(--muted); margin-top:3px; }
@@ -847,7 +849,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050110";
+(function(){var BUILD="202612050140";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2091,11 +2093,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612050110"></script>
+<script src="auth.js?v=202612050140"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612050110"></script>
-<script src="finance.js?v=202612050110"></script>
+<script src="entry-confirm.js?v=202612050140"></script>
+<script src="finance.js?v=202612050140"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
