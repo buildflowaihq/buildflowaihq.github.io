@@ -26,10 +26,17 @@ def html(n, t, p):
             '<div style="font-size:13px;font-weight:bold;color:#00280F">Kovacs Design Build</div><div style="font-size:13px;color:#333">' + p + '</div><div style="font-size:12px;color:#5f6368">CSLB 1088610 &middot; Los Angeles</div>'
             '<div style="font-size:12px"><a href="https://kdbla.com" style="color:#00280F">kdbla.com</a></div></td></tr></table>')
 mode = sys.argv[1] if len(sys.argv) > 1 else 'check'
+# Mary's mailbox is mary@aramyankovacsdesign.com with mary@kdbla.com as an alias: sign in as the primary and set every send-as address she has.
+ONLY = sys.argv[2:] 
 for e, n, t, p in PEOPLE:
-    a, r = access(e)
+    if ONLY and e not in ONLY: continue
+    sub = 'mary@aramyankovacsdesign.com' if e == 'mary@kdbla.com' else e
+    a, r = access(sub)
     if not a: print(e, 'NO TOKEN', str(r)[:200]); continue
-    h = {'Authorization': 'Bearer ' + a}; u = 'https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs/' + e
-    cur = call(u, None, h)
-    print(e, 'current signature chars:', len(cur.get('signature', '')) if 'err' not in cur else cur)
-    if mode == 'set' and 'err' not in cur: print(e, 'set ->', 'ok' if 'err' not in call(u, {'signature': html(n, t, p)}, h, method='PATCH') else 'FAILED')
+    h = {'Authorization': 'Bearer ' + a}; base = 'https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs'
+    lst = call(base, None, h)
+    for x in lst.get('sendAs', []):
+        ad = x.get('sendAsEmail', ''); u = base + '/' + ad
+        print(sub, 'send-as', ad, 'current signature chars:', len(x.get('signature', '')))
+        if mode == 'set' and ad in (e, sub): print(ad, 'set ->', 'ok' if 'err' not in call(u, {'signature': html(n, t, p)}, h, method='PATCH') else 'FAILED')
+    if 'sendAs' not in lst: print(sub, 'LIST FAILED', str(lst)[:200])
