@@ -18,7 +18,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040429', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040429";
+(function(){var BUILD="202612040530";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1106,7 +1106,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (H.messages && H.messages.length) c.push(['messages', 'Messages']);
     if ((H.photos && H.photos.length) || !sub) c.push(['photos', 'Photos']);
     if (H.comments && H.comments.length) c.push(['comments', 'Comments']);
-    if (H.selections && H.selections.length && !sub) c.push(['selections', 'Selections']);
+    if (((H.selections && H.selections.length) || (!isField())) && !sub) c.push(['selections', 'Selections']);
     if (!sub && !isField() && (S.fin || j.fin || (j.money && j.money.length))) c.push(['money', 'Money']);
     return '<nav class="dk-chips dk-tabs" aria-label="Sections">' + c.map(function (x) { return '<button type="button" class="dk-chip" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
   }
@@ -1197,7 +1197,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         return '<li><details><summary><b>' + esc(ttl) + '</b><span class="dk-dm">' + esc(String(f.date || '').slice(0, 10)) + ' · ' + cs.length + ' comment' + (cs.length === 1 ? '' : 's') + '</span></summary>' + cs.map(one).join('') + '</details></li>';
       }).join('') + '</ul></section>';
     }
-    if (H.selections && H.selections.length) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span></div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
+    var canAddSel = !isSub() && !isField();
+    if ((H.selections && H.selections.length) || canAddSel) H.selections = H.selections || [];
+    if (H.selections && (H.selections.length || canAddSel)) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span>' + (canAddSel ? '<button type="button" class="chip" data-addsel="' + esc(id) + '" style="margin-left:auto">Add selection</button>' : '') + '</div>' + (S.selForm === id ? '<div class="dk-selform" style="display:grid;gap:8px;padding:10px 0"><input id="sel-title" placeholder="Title, e.g. 12.2 Light Fixtures" maxlength="200" style="padding:8px;border-radius:10px;font:inherit"><select id="sel-type" style="padding:8px;border-radius:10px;font:inherit"><option>Allowance</option><option>Selection</option><option>Option</option></select><input id="sel-allow" inputmode="decimal" placeholder="Allowance $ (optional)" style="padding:8px;border-radius:10px;font:inherit"><textarea id="sel-desc" rows="2" placeholder="Description (optional)" style="padding:8px;border-radius:10px;font:inherit"></textarea><div><button type="button" class="chip" data-selsave="' + esc(id) + '">Save selection</button> <button type="button" class="chip" data-selcancel="1" style="margin-left:8px">Cancel</button></div></div>' : '') + (H.selections.length ? '' : '<p class="empty">No selections yet.</p>') + '<div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
       return '<tr><td>' + esc(x.title || '') + (x.description ? '<div class="dk-src">' + esc(x.description) + '</div>' : '') + '</td><td>' + esc(x.type || '') + '</td><td>' + esc(x.allowance || '') + '</td><td>' + esc(x.spent || '') + '</td><td>' + esc(x.remaining || '') + '</td><td>' + esc(x.status || '') + '</td></tr>';
     }).join('') + '</tbody></table></div></section>';
     if ((H.photos && H.photos.length) || !isSub()) {
@@ -1439,6 +1441,20 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
+    if ((b = e.target.closest('[data-addsel]'))) { S.selForm = b.getAttribute('data-addsel'); render(); var st = document.getElementById('sel-title'); if (st) st.focus(); return; }
+    if ((b = e.target.closest('[data-selcancel]'))) { S.selForm = ''; render(); return; }
+    if ((b = e.target.closest('[data-selsave]'))) {
+      var sj = b.getAttribute('data-selsave'), ti = (document.getElementById('sel-title') || {}).value || '', al = (document.getElementById('sel-allow') || {}).value || '';
+      if (!ti.trim()) { toast('Give the selection a title first.'); return; }
+      if (al.trim() && !/^\$?\s*[\d,]+(\.\d{1,2})?$/.test(al.trim())) { toast('Allowance must be a dollar amount, like 5000 or 5,000.00.'); return; }
+      var body = { job: sj, title: ti.trim(), type: (document.getElementById('sel-type') || {}).value || 'Allowance', allowance: al.trim(), description: ((document.getElementById('sel-desc') || {}).value || '').trim() };
+      b.disabled = true;
+      fetch(S.base + '/api/dash/selection', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.status); return d; }); })
+        .then(function (d) { var hh = ((DATA.history = DATA.history || {})[sj] = DATA.history[sj] || {}); hh.selections = hh.selections || []; if (d.added) hh.selections.push(d.selection); S.selForm = ''; render(); toast(d.added ? 'Selection added.' : 'That selection is already on this job.'); })
+        .catch(function (e) { b.disabled = false; toast('Couldn’t save the selection: ' + (e && e.message ? e.message : 'try again') + '.'); });
+      return;
+    }
     if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
     if ((b = e.target.closest('[data-jump]'))) { var tg = document.getElementById('dk-c-' + b.getAttribute('data-jump')); if (tg) { tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.classList.add('dk-hl'); setTimeout(function () { tg.classList.remove('dk-hl'); }, 2500); } return; }
     if ((b = e.target.closest('[data-sdone]'))) { S.sdone = !S.sdone; render(); return; }
