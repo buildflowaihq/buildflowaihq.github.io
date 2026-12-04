@@ -86,6 +86,7 @@
     var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = cb; s.onerror = function () { }; document.head.appendChild(s);
   }
   function showSignIn(note) {
+    try { var sn = sessionStorage.getItem('abf_note'); if (sn) { sessionStorage.removeItem('abf_note'); note = note || sn; } } catch (e) { }
     overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or</div>' +
       '<input id="si-e" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"><button class="go" id="si-b" type="button">Email me a link</button><div class="msg" role="status"></div>');
     var email = document.getElementById('si-e');
