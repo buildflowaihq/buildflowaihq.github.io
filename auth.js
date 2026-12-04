@@ -208,13 +208,66 @@
     return h;
   }
 
+
+  // ---------------- Client and company contacts (Add / Edit / Remove) ----------------
+  var C = { list: null, q: '', editing: null, msg: '', bad: false, loading: false, all: false };
+  var CROLES = [['client', 'Client'], ['sub', 'Subcontractor'], ['vendor', 'Vendor'], ['designer', 'Designer'], ['staff', 'Staff'], ['other', 'Other']];
+  function fapi(path, method, body) {
+    return fetch('https://kdb-finance.mekovacs22.workers.dev/api/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); }).catch(function () { return { _status: 0, error: 'Could not reach BuildFlowAI.' }; });
+  }
+  function loadContacts() {
+    if (C.loading) return; C.loading = true;
+    fapi('contacts?q=' + encodeURIComponent(C.q || '')).then(function (d) { C.loading = false; if (d._status !== 200 || !d.contacts) { C.list = []; C.err = d.error || 'Not allowed.'; } else { C.list = d.contacts; C.err = ''; } draw(); });
+  }
+  function contactsHtml() {
+    if (C.list === null) { loadContacts(); return '<hr><h2>Contacts</h2><p class="note">Loading…</p>'; }
+    if (C.err) return '<hr><h2>Contacts</h2><p class="note">' + esc(C.err) + '</p>';
+    var msg = C.msg ? '<div class="msg' + (C.bad ? ' bad' : ' ok') + '">' + esc(C.msg) + '</div>' : '';
+    if (C.editing) {
+      var c = C.editing, opts = CROLES.map(function (r) { return '<option value="' + r[0] + '"' + ((c.role || 'client') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('');
+      return '<hr><h2>' + (c.id || c.email ? 'Edit contact' : 'Add contact') + '</h2><form data-cform><input type="hidden" name="id" value="' + esc(c.id || '') + '">' +
+        '<label>Name<input name="name" required value="' + esc(c.name || '') + '"></label><label>Email<input name="email" type="email" value="' + esc(c.email || '') + '"></label>' +
+        '<label>Phone<input name="phone" value="' + esc(c.phone || '') + '"></label><label>Mailing address<input name="address" value="' + esc(c.address || '') + '" placeholder="Street, city, state, zip"></label>' +
+        '<label>Role<select name="role">' + opts + '</select></label><label>Company<input name="company" value="' + esc(c.company || '') + '"></label>' +
+        '<p class="note">Saving never sends anything to this person.</p><div class="bar"><button type="submit" class="go">Save</button><button type="button" data-cx="cancel">Cancel</button></div></form>' + msg;
+    }
+    var rows = C.list.map(function (c, i) {
+      return '<div class="jb"><b>' + esc(c.name || c.email) + '</b> <span class="note">' + esc((CROLES.filter(function (r) { return r[0] === c.role; })[0] || ['', 'Contact'])[1]) + (c.company ? ' · ' + esc(c.company) : '') + '</span><br>' +
+        '<span class="note">' + [c.email, c.phone, c.address].filter(Boolean).map(esc).join(' · ') + (!c.email ? ' · no email' : '') + '</span>' +
+        '<div class="bar" style="margin-top:6px"><button type="button" data-cx="edit" data-i="' + i + '">Edit</button><button type="button" data-cx="remove" data-i="' + i + '">Remove</button></div></div>';
+    }).join('') || '<p class="note">No matches.</p>';
+    return '<hr><h2>Contacts</h2><p class="note">Clients, subs, vendors and staff. Remove keeps the person on record but hides them.</p>' +
+      '<div class="bar"><input id="cx-q" placeholder="Search name, email or company" value="' + esc(C.q) + '"><button type="button" data-cx="search">Search</button><button type="button" class="go" data-cx="add">Add contact</button></div>' + msg + rows;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-cx]') : null; if (!b || !T.el || !T.el.contains(b)) return; e.preventDefault();
+    var a = b.getAttribute('data-cx'), i = +b.getAttribute('data-i'); C.msg = '';
+    if (a === 'add') C.editing = { role: 'client' };
+    else if (a === 'cancel') C.editing = null;
+    else if (a === 'edit') C.editing = Object.assign({}, C.list[i]);
+    else if (a === 'search') { var qi = document.getElementById('cx-q'); C.q = qi ? qi.value.trim() : ''; C.list = null; }
+    else if (a === 'remove') {
+      var c = C.list[i]; if (!c || !window.confirm('Remove ' + (c.name || c.email) + '? They stay on record but are hidden from lookups and sends.')) return;
+      fapi('contacts/save', 'POST', { id: c.id || undefined, name: c.name, email: c.email, superseded: true, superseded_note: 'Removed in the app' }).then(function (d) { C.msg = d.ok ? 'Removed. Still on record.' : (d.error || 'Could not remove.'); C.bad = !d.ok; C.list = null; draw(); }); return;
+    }
+    draw();
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || !f.hasAttribute || !f.hasAttribute('data-cform')) return; e.preventDefault();
+    var fd = new FormData(f), g = function (n) { return String(fd.get(n) || '').trim(); };
+    var body = { id: g('id') || undefined, name: g('name'), email: g('email').toLowerCase(), phone: g('phone'), address: g('address'), role: g('role'), company: g('company'), source: 'app' };
+    if (!body.name) { C.msg = 'Type a name.'; C.bad = true; return draw(); }
+    fapi('contacts/save', 'POST', body).then(function (d) { if (d.ok) { C.editing = null; C.msg = 'Saved. Nothing was sent to this person.'; C.bad = false; C.list = null; } else { C.msg = d.error || 'Could not save.'; C.bad = true; } draw(); });
+  });
+
   function draw() {
     var el = T.el; if (!el || !document.body.contains(el)) return;
     if (!T.data) return;   // keep the plain list the dashboard drew
     var me = T.me || {};
     el.innerHTML = '<div class="tm"><div class="row"><div class="me"><span class="who">Signed in as ' + esc(me.name || me.email || 'you') + (me.label ? ' · ' + esc(me.label) : '') + '</span>' + (/^bf_/.test(tok()) ? '<button type="button" data-x="out">Sign out</button>' : '') + '</div>' +
       (T.editing ? '' : '<button type="button" class="go" data-x="add">Add person</button>') + '</div>' +
-      (T.editing ? formHtml(T.editing) : listHtml() + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : visHtml()) + '</div>';
+      (T.editing ? formHtml(T.editing) : listHtml() + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : visHtml() + contactsHtml()) + '</div>';
   }
 
   function submit(f) {
