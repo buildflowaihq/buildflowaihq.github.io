@@ -27,9 +27,11 @@ const cards = {
   proofcard: { type: 'proof', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'grading', vendor: '', note: '' },
   billdup: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000 },
   billpo: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000, vendor: '', costcode: '', note: '' },
+  ponoemail: { type: 'po', job: 'zz-test-sched', jobName: 'ZZ test job', vendor: 'ABC Plumbing', vendorEmail: '', title: 'Finish plumbing', amount: 900, costcode: '1200' },
+  ponoemail2: { type: 'po', job: 'zz-test-sched', jobName: 'ZZ test job', vendor: 'Unknown Co', vendorEmail: '', title: 'Odd job', amount: 300, costcode: '1200' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const chatReply = (last) => { const k = /ponoemail2/i.test(last) ? 'ponoemail2' : /ponoemail/i.test(last) ? 'ponoemail' : /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
@@ -45,6 +47,7 @@ await ctx.route('**/*', async (route) => {
     if (u.pathname === '/api/list') return json(route, { ok: true, pos: [{ id: 'p9', number: 'Al-0001', title: 'Framing', status: 'approved', amount: 20000, paid: 5000, vendor: 'Gabriel Framing' }], bills: [] });
     if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows }, pos: [{ id: 'p9', number: 'Al-0001', title: 'Grading / site prep', status: 'approved', vendor: { name: 'All American Demolition' }, bills: dupBill ? [{ amount: 8000, date: '2026-11-30', method: 'zelle' }] : [] }, { id: 'p8', number: 'Al-0002', title: 'Framing', status: 'approved', vendor: { name: 'Gabriel Framing' }, bills: [] }] });
     if (u.pathname === '/api/file/upload') return json(route, { ok: true, attachments: [] });
+    if (u.pathname === '/api/vendors') return json(route, { ok: true, vendors: [{ name: 'ABC Plumbing LLC', email: 'bids@abc.com', contacts: [] }] });
     if (u.pathname === '/api/po/save') return json(route, { ok: true, po: { id: 'p1', number: 'PO-7' } });
     if (u.pathname === '/api/po/act') return json(route, owner ? { ok: true, po: { id: 'p1', status: 'approved' } } : { ok: false, error: 'Only an approver can approve a PO' });
     if (u.pathname === '/api/budget/save') return json(route, owner ? { ok: true, changes: ['x'] } : { ok: false, error: 'Only the owner can edit the budget' });
@@ -200,6 +203,17 @@ try {
   check(npo() === pa0 && /already has this \$8,000 bill/.test(await page.locator('#msgs').innerText()), 'the same bill recorded twice is refused and says it is already there');
   check(rec.fin.filter(x => x.path === '/api/file/upload').length === up10 + 1, 'the proof still gets attached to the existing bill');
   dupBill = false;
+  // 11. a PO never needs the vendor's email: it is looked up from the vendor list, and a vendor with no email on file still saves
+  c = await ask('ponoemail PO to ABC Plumbing finish plumbing 900', await page.locator('#msgs .bfc').count() + 1);
+  await c.locator('[data-edit]').click().catch(() => {});
+  await page.waitForFunction(() => !!document.querySelector('#msgs .bfc:last-of-type input[value="bids@abc.com"]'), null, T).catch(() => {});
+  check(await page.locator('#msgs .bfc').last().locator('input[value="bids@abc.com"]').count() === 1, 'PO card fills the vendor email in from the vendor list');
+  c = await ask('ponoemail2 PO to Unknown Co odd job 300', await page.locator('#msgs .bfc').count() + 1);
+  const ps2 = rec.fin.filter(x => x.path === '/api/po/save').length;
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/po/save').length === ps2) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  const pe = rec.fin.filter(x => x.path === '/api/po/save').at(-1);
+  check(rec.fin.filter(x => x.path === '/api/po/save').length === ps2 + 1 && pe.body.vendor.name === 'Unknown Co' && pe.body.vendor.email === '', 'PO saves with no vendor email and is not blocked');
+  check(/No email on file for Unknown Co/.test(await page.locator('#msgs').innerText()), 'result says there is no email on file and how to add it');
   // 8. a form inside the dashboard that is not the To-Do box must not be turned into a to-do (the Record bill bug: amount 8000 -> "Add to my to-do: 8000")
   await page.evaluate(() => { const f = document.createElement('form'); f.id = 'zzform'; f.innerHTML = '<input value="8000"><button type="submit">x</button>'; document.getElementById('dash').appendChild(f); });
   await page.evaluate(() => { document.getElementById('zzform').requestSubmit(); }); await page.waitForTimeout(300);
