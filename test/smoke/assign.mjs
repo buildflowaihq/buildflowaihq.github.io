@@ -16,6 +16,7 @@ const scenarios = {
     { id: 'T1-aaaa', person: 'Kyle', title: 'Grade the Alameda lot', detail: 'Before the pour.', job: '700 Alameda St', source: 'Ask', status: 'open', created: now },
     { id: 'T5-eeee', person: 'Kyle', title: 'Did the inspector call?', detail: '', job: '', source: 'Ask', status: 'ask', note: 'Did this get done?', created: now },
     { id: 'T6-ffff', person: 'Kyle', title: 'Pick the tile vendor', detail: 'DECISION {"opts":[{"l":"Vendor A","r":"cheaper","rec":true,"why":"in stock"},{"l":"Vendor B"}]}', job: '', source: 'Ask', status: 'open', created: now },
+    { id: 'T7-gggg', person: 'Kyle', title: 'Send https://example.com/a/very/long/unbroken/link/that/never/ends/and/keeps/going/and/going/forever/and/ever/12345678901234567890', detail: 'Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious_end', job: '700 Alameda St Altadena California 91001 Very Long Job Name', source: 'Ask', status: 'open', created: now },
     { id: 'T2-bbbb', person: 'Sam', title: 'Order the rebar', detail: '', job: '700 Alameda St', source: 'Assigned by Kyle', status: 'open', created: now },
     { id: 'T3-cccc', person: 'Tony', title: 'Check the forms', detail: '', job: '', source: 'Assigned by Kyle', status: 'autodone', note: 'Sent back to Kyle: need the survey', created: now, updated: now },
     { id: 'T4-dddd', person: 'Mary', title: 'Pick tile', detail: '', job: '', source: 'Assigned by Kyle', status: 'done', by: 'Mary', created: now, updated: now }] },
@@ -63,7 +64,9 @@ try {
   await card('Grade the Alameda lot').locator('.acts button', { hasText: /^Assign$/ }).click();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   { const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, over: [...document.querySelectorAll('#todoList .item *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length, small: [...document.querySelectorAll('#todoList .acts button, #todoList .snz button')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).length }));
-    check(m.sw <= m.cw && m.over === 0, 'phone 375px: no sideways scroll or overflow (' + m.sw + '/' + m.cw + ', ' + m.over + ' overflowing)'); check(m.small === 0, 'phone: every button at least 40px tall'); }
+    check(m.sw <= m.cw && m.over === 0, 'phone 375px: no sideways scroll or overflow (' + m.sw + '/' + m.cw + ', ' + m.over + ' overflowing)'); check(m.small === 0, 'phone: every button at least 40px tall');
+    const sx = await page.evaluate(() => { const e = document.getElementById('todo'); e.scrollLeft = 50; const r = { sw: e.scrollWidth, cw: e.clientWidth, moved: e.scrollLeft }; e.scrollLeft = 0; return r; });
+    check(sx.sw <= sx.cw && sx.moved === 0, 'phone: the to-do list itself cannot move sideways, even with long links and words (' + sx.sw + '/' + sx.cw + ')'); }
   const names = await card('Grade the Alameda lot').locator('.snz button').allInnerTexts();
   check(names.join(',') === 'Mary,Sam,Tony', 'picker lists the team from the company settings: ' + names.join(','));
   await card('Grade the Alameda lot').locator('.snz button', { hasText: 'Sam' }).click(); await page.waitForTimeout(600);
