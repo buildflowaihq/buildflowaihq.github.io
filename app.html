@@ -14,6 +14,27 @@
 (function () { try { var u = new URL(location.href), k = u.searchParams.get('k'), s = localStorage.getItem('abf_k'); if (k && s && /^bf_/.test(s) && !/^bf_/.test(k)) { u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { } })();
 </script>
 <script>
+/* Stay signed in on phones: keep a second copy of the saved sign-in (cookie + IndexedDB) and restore it if the phone clears the first copy; ask the phone not to clear this site's storage. Hide the Phone/Desktop switch on a real phone: it always gets the phone layout. */
+(function () {
+  try { if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500) document.documentElement.className += ' bfreal'; } catch (e) { }
+  var K = 'abf_k';
+  function ck(v) { try { if (v == null) document.cookie = K + '=; Max-Age=0; path=/; SameSite=Lax; Secure'; else document.cookie = K + '=' + encodeURIComponent(v) + '; Max-Age=31536000; path=/; SameSite=Lax; Secure'; } catch (e) { } }
+  function rck() { try { var m = document.cookie.match(new RegExp('(?:^|; )' + K + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+  function idb(mode, val, cb) { try { var r = indexedDB.open('bf-keep', 1); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { cb && cb(''); }; r.onsuccess = function () { try { var tx = r.result.transaction('k', mode === 'get' ? 'readonly' : 'readwrite'), os = tx.objectStore('k'); if (mode === 'get') { var g = os.get(K); g.onsuccess = function () { cb && cb(g.result || ''); }; } else { if (val == null) os.delete(K); else os.put(val, K); tx.oncomplete = function () { cb && cb(); }; } } catch (e) { cb && cb(''); } }; } catch (e) { cb && cb(''); } }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+  var cur = ''; try { cur = localStorage.getItem(K) || ''; } catch (e) { }
+  if (/^bf_/.test(cur)) { ck(cur); idb('put', cur); }
+  else if (!new URLSearchParams(location.search).get('k') && new URLSearchParams(location.search).get('signin') !== '1') {
+    var c = rck();
+    if (/^bf_/.test(c)) { try { localStorage.setItem(K, c); } catch (e) { } }
+    else { window.__bfNeedIdb = true; idb('get', null, function (v) { if (/^bf_/.test(v)) { try { localStorage.setItem(K, v); location.reload(); } catch (e) { } } }); }
+  }
+  /* explicit sign-out / "no longer active" removes the copies too */
+  var rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { if (k === K && this === window.localStorage) { ck(null); idb('del', null); } return rm.apply(this, arguments); };
+  var si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === K && this === window.localStorage && /^bf_/.test(v)) { ck(v); idb('put', v); } return si.apply(this, arguments); };
+})();
+</script>
+<script>
 /* ERROR + USAGE LOG (per client, Michael 12/3): lets support see what a person does and what breaks. Events go to the client's own log (chat worker /api/clientlog), batched.
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
@@ -164,7 +185,7 @@
   .reqs .ritem .st.done { background:transparent; border-color:var(--line); color:var(--muted); }
   .reqs .ritem .meta { font-size:14px; color:var(--muted); margin-top:6px; }
   .chip a { color:inherit; text-decoration:underline; margin-left:4px; cursor:pointer; }
-  .bfph .call { display:none !important; }
+  .bfph .call, .bfreal .call { display:none !important; }
   .call { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; background:var(--card);
           border:1.5px solid var(--line); font-size:16px; font-weight:500; cursor:pointer; }
   .call svg { color:var(--accent); }
@@ -240,6 +261,7 @@
   .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
   .ideamod .err { color:#b00020; font-size:14px; }
+  @media (max-height:520px) { .ideamod textarea { min-height:90px; } .ideamod .box { padding:10px 14px 12px; } .ideamod p { display:none; } }
   .newchat { display:none; margin:2px auto 0; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
   .chat.talking .newchat { display:block; }
 
