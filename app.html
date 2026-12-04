@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040620";
+(function(){var BUILD="202612040710";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2455,14 +2455,25 @@ window.dashJobMounted = function (el, job) {
   var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
-      title: 'Email draft', hint: 'Sends from BuildFlowAI in your name, with the files attached. Replies come to you.',
+      title: 'Email draft', hint: 'Sends from your own email address when it is switched on for you (replies come straight to you), otherwise from BuildFlowAI in your name. Nothing goes out until you press Send.',
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject || '' }, { k: 'body', l: 'Message', v: c.body || '', area: 1 }]; },
       send: function (v, c) {
         var to = v.to.split(/[,;\s]+/).filter(Boolean); if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to (a full email address).'));
         if (!v.subject.trim() || !v.body.trim()) return Promise.reject(new Error('Add a subject and a message.'));
         var files = (c.attachments || []).filter(function (f) { return !f.off; }).map(function (f) { return { title: f.title, url: f.url }; });
-        return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files } }) })
-          .then(function (r) { return r.json(); }).then(function (r) {
+        var viaApps = function () { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files } }) }).then(function (r) { return r.json(); }); };
+        // first choice: send from the person's own work mailbox (their address, appears in their Sent). Not switched on or not a work account: the older sender below.
+        return fetch(CHAT + '/api/mail/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ to: to, subject: v.subject, body: v.body, attachments: files }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); })
+          .then(function (j) {
+            if (j.ok) return 'Sent from your own email to ' + to.join(', ') + (j.linked ? ' (' + j.linked + ' link' + (j.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
+            if (j.status === 429) throw new Error('You have reached today\u2019s sending limit. Nothing was sent.');
+            if (j.status === 502) throw new Error('That didn\u2019t send. Nothing went out. Try again in a moment.');
+            if (j.status === 400) throw new Error('Check the addresses, subject and message. Nothing was sent.');
+            return viaApps();
+          }, function () { return viaApps(); })
+          .then(function (r) {
+            if (typeof r === 'string') return r;
             if (r.ok) return 'Sent to ' + to.join(', ') + (r.attached ? ' with ' + r.attached + ' file' + (r.attached > 1 ? 's' : '') + ' attached' : '') + (r.linked ? ' (' + r.linked + ' link' + (r.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
             if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
             if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
