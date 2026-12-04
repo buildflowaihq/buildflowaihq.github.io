@@ -14,6 +14,8 @@ const now = new Date().toISOString();
 const scenarios = {
   kyle: { me: 'Kyle', may: true, team: [{ name: 'Mary', full: 'Mary Kovacs' }, { name: 'Sam', full: 'Sam Swisher' }, { name: 'Tony', full: 'Tony Leon' }], items: [
     { id: 'T1-aaaa', person: 'Kyle', title: 'Grade the Alameda lot', detail: 'Before the pour.', job: '700 Alameda St', source: 'Ask', status: 'open', created: now },
+    { id: 'T5-eeee', person: 'Kyle', title: 'Did the inspector call?', detail: '', job: '', source: 'Ask', status: 'ask', note: 'Did this get done?', created: now },
+    { id: 'T6-ffff', person: 'Kyle', title: 'Pick the tile vendor', detail: 'DECISION {"opts":[{"l":"Vendor A","r":"cheaper","rec":true,"why":"in stock"},{"l":"Vendor B"}]}', job: '', source: 'Ask', status: 'open', created: now },
     { id: 'T2-bbbb', person: 'Sam', title: 'Order the rebar', detail: '', job: '700 Alameda St', source: 'Assigned by Kyle', status: 'open', created: now },
     { id: 'T3-cccc', person: 'Tony', title: 'Check the forms', detail: '', job: '', source: 'Assigned by Kyle', status: 'autodone', note: 'Sent back to Kyle: need the survey', created: now, updated: now },
     { id: 'T4-dddd', person: 'Mary', title: 'Pick tile', detail: '', job: '', source: 'Assigned by Kyle', status: 'done', by: 'Mary', created: now, updated: now }] },
@@ -22,7 +24,7 @@ const scenarios = {
 const run = async (who) => {
   const sc = scenarios[who], rec = { assign: [], ret: [], done: [], todoPost: [] };
   const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
-  const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
   await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
   const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
   await ctx.route('**/*', async (route) => {
@@ -56,7 +58,12 @@ try {
   const txt = await page.locator('#todoList').innerText();
   check(/Assigned out/i.test(txt) && /Sent back to Kyle: need the survey/.test(txt) && /Done by Mary/.test(txt), 'Assigned out shows sent back (with note) and done by Mary');
   check(await page.locator('#todoList .item', { hasText: 'Order the rebar' }).locator('.acts').count() === 0, 'an assigned-out row has no action buttons for the assigner');
+  check(await card('Did the inspector call').locator('.acts button', { hasText: /^Assign$/ }).count() === 1, 'owner can assign a "did this get done?" item');
+  check(await card('Pick the tile vendor').locator('.acts button', { hasText: /^Assign$/ }).count() === 1, 'owner can assign a decision item');
   await card('Grade the Alameda lot').locator('.acts button', { hasText: /^Assign$/ }).click();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  { const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, over: [...document.querySelectorAll('#todoList .item *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length, small: [...document.querySelectorAll('#todoList .acts button, #todoList .snz button')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).length }));
+    check(m.sw <= m.cw && m.over === 0, 'phone 375px: no sideways scroll or overflow (' + m.sw + '/' + m.cw + ', ' + m.over + ' overflowing)'); check(m.small === 0, 'phone: every button at least 40px tall'); }
   const names = await card('Grade the Alameda lot').locator('.snz button').allInnerTexts();
   check(names.join(',') === 'Mary,Sam,Tony', 'picker lists the team from the company settings: ' + names.join(','));
   await card('Grade the Alameda lot').locator('.snz button', { hasText: 'Sam' }).click(); await page.waitForTimeout(600);
@@ -73,6 +80,7 @@ try {
   check(/from Kyle/.test(await tc('Order the rebar').innerText()), 'assigned item is tagged "from Kyle"');
   check(await tc('Sweep the site').locator('.acts button', { hasText: /Send back/ }).count() === 0, 'a to-do that was not assigned has no Send back');
   await tc('Order the rebar').locator('.acts button', { hasText: /Send back/ }).click();
+  { const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })); check(m.sw <= m.cw, 'phone 375px: send-back row fits (' + m.sw + '/' + m.cw + ')'); }
   await tc('Order the rebar').locator('input').fill('Need the survey first'); await tc('Order the rebar').locator('.snz button', { hasText: 'Send back' }).click(); await page.waitForTimeout(600);
   check(rec.ret.length === 1 && rec.ret[0].id === 'T2-bbbb' && rec.ret[0].note === 'Need the survey first', 'Send back posts the id and the note');
   await tc('Order the rebar').locator('.acts button', { hasText: /^Done$/ }).click(); await page.waitForTimeout(600);
