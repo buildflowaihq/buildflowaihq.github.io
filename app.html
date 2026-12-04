@@ -18,7 +18,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040230', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040200";
+(function(){var BUILD="202612040230";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1983,12 +1983,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612030530">
+<link rel="stylesheet" href="finance.css?v=202612040230">
 <script src="auth.js?v=202612040200"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=20261203e"></script>
-<script src="finance.js?v=202612030640"></script>
+<script src="entry-confirm.js?v=202612040230"></script>
+<script src="finance.js?v=202612040230"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2454,7 +2454,7 @@ window.dashJobMounted = function (el, job) {
       photos: 1, title: 'Change order draft', btn: 'Save draft', foot: 'Saves a draft change order in the job\u2019s finance. Nothing goes to the client until you send it for approval there.',
       hint: '',
       fields: function (c) { return [(c.job || !(c.jobs || []).length) ? { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 } : { k: 'job', l: 'Job', v: '', opts: c.jobs }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'description', l: 'What is changing', v: c.description || '', area: 1 },
-        { k: 'lines', l: 'Lines, one per row: description | price to the client | your cost (optional)', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + (l.price || '') + (l.cost ? ' | ' + l.cost : ''); }).join('\n'), area: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
+        { k: 'lines', l: 'Cost and price', costlines: (c.lines && c.lines.length ? c.lines : [{ desc: '', price: '', cost: '' }]), v: '' }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), half: 1 }]; },
       send: function (v, c, photos) {
         var lines = String(v.lines || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]*(?:\.\d+)?)\s*(?:[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*)?$/); if (!m) return null; var pr = m[2] ? parseFloat(m[2].replace(/,/g, '')) : 0, cs = m[3] ? parseFloat(m[3].replace(/,/g, '')) : 0; if (!pr && !cs) return null; var o = { desc: m[1].trim(), qty: 1, unit_cost: cs || 0 }; if (pr) o.price_override = pr; return o; }).filter(function (l) { return l && l.desc; });
         if (!c.job && v.job) { var pj = (c.jobs || []).filter(function (j) { return j.id === v.job; })[0]; if (pj) { c = Object.assign({}, c, { job: pj.id, jobName: pj.name || pj.id }); } }
@@ -2605,7 +2605,7 @@ window.dashJobMounted = function (el, job) {
     });
   }
   try { redraw(); } catch (e) {}
-  var BFC_CFG = { holdClientSends: true, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
+  var BFC_CFG = { holdClientSends: true, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
@@ -2678,6 +2678,16 @@ window.dashJobMounted = function (el, job) {
     if (msg.cardDone) { var d = document.createElement('div'); d.className = 'ok'; d.textContent = '✓ ' + msg.cardDone; cbox.appendChild(d); return; }
     var els = {}, row = null;
     a.fields(c).forEach(function (f) {
+      if (f.costlines) {   // change order lines: Item, Your cost and Client price each get their own labeled box (blank price = your cost plus the company markup)
+        var cw = document.createElement('div'), ch = document.createElement('label'); ch.textContent = f.l; cw.appendChild(ch);
+        var cn = document.createElement('div'); cn.className = 'fine'; cn.style.margin = '2px 0 6px'; cn.textContent = 'Your cost is what you pay. Client price is what the client pays. Leave Client price blank and the company markup is added to your cost for you.'; cw.appendChild(cn);
+        var rows = []; var mkBox = function (ph, v, lab, flex) { var w = document.createElement('div'); w.style.cssText = 'flex:' + flex + ';min-width:0'; var l = document.createElement('div'); l.className = 'fine'; l.textContent = lab; var i = document.createElement('input'); i.placeholder = ph; i.value = v; if (lab !== 'Item') i.inputMode = 'decimal'; w.appendChild(l); w.appendChild(i); return { w: w, i: i }; };
+        var list = document.createElement('div'); var addRow = function (l) { var r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;margin:4px 0;align-items:flex-end'; var d = mkBox('What is it', l.desc || '', 'Item', '3'), co = mkBox('0.00', l.cost || '', 'Your cost ($)', '1.2'), pr = mkBox('auto', l.price || '', 'Client price ($)', '1.2'); r.appendChild(d.w); r.appendChild(co.w); r.appendChild(pr.w); list.appendChild(r); rows.push({ d: d.i, c: co.i, p: pr.i }); };
+        f.costlines.forEach(addRow); cw.appendChild(list);
+        var ab = document.createElement('button'); ab.type = 'button'; ab.textContent = '+ Add line'; ab.onclick = function () { addRow({}); }; cw.appendChild(ab);
+        els[f.k] = { get value() { return rows.map(function (r) { var d = r.d.value.replace(/[|\n]+/g, ' ').trim(), co = r.c.value.replace(/[$,\s]/g, ''), p = r.p.value.replace(/[$,\s]/g, ''); return d ? d + ' | ' + p + (co ? ' | ' + co : '') : ''; }).filter(Boolean).join('\n'); } };
+        cbox.appendChild(cw); row = null; return;
+      }
       var wrap = document.createElement('div'), lb = document.createElement('label'); lb.textContent = f.l; wrap.appendChild(lb);
       var inp; if (f.opts) { inp = document.createElement('select'); var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose the job…'; inp.appendChild(o0); f.opts.forEach(function (o) { var oe = document.createElement('option'); oe.value = o.id; oe.textContent = o.name || o.id; inp.appendChild(oe); }); inp.value = f.v || ''; } else { inp = document.createElement(f.area ? 'textarea' : 'input'); if (!f.area) inp.type = f.type || 'text'; inp.value = f.v; } wrap.appendChild(inp); els[f.k] = inp;
       if (f.half) { if (!row) { row = document.createElement('div'); row.className = 'row'; cbox.appendChild(row); } row.appendChild(wrap); } else { row = null; cbox.appendChild(wrap); }
