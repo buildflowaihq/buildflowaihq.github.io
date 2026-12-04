@@ -1975,7 +1975,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var h = it.map(function (i) {
       var d = function (x) { return x ? dayName(x, { weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
       var jb = job(i.job); 
-      return '<li><div><b>' + esc(i.title) + '</b><small>' + esc(jb ? jb.name : '') + (jb ? ' · ' : '') + d(i.start) + (i.end && i.end !== i.start ? ' to ' + d(i.end) : '') + '</small></div>' +
+      return '<li><div><b>' + esc(i.titleClean || i.title) + '</b><small>' + esc(jb ? jb.name : '') + (jb ? ' · ' : '') + d(i.start) + (i.timeLabel ? ' · ' + esc(i.timeLabel) : '') + (i.end && i.end !== i.start ? ' to ' + d(i.end) : '') + '</small></div>' +
         (i.confirmed ? '<span class="tag">Confirmed</span>' : '<button type="button" class="dk-chip" data-mconf="' + esc(i.id) + '" data-mjob="' + esc(i.job) + '">Confirm</button>') + '</li>';
     }).join('');
     return '<section class="card"><div class="ch"><h2>My schedule</h2></div><ul class="ag">' + (h || '<div class="none">' + (S.mine ? esc(S.mineErr || 'Nothing scheduled for you yet') : 'Loading…') + '</div>') + '</ul></section>';
@@ -2594,10 +2594,10 @@ window.dashJobMounted = function (el, job) {
     },
     schedadd: {
       title: 'New schedule item', btn: 'Add to schedule', foot: 'Adds the item to the job’s schedule when you press the button.', hint: '',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
       send: function (v, c) {
         if (!v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start)) return Promise.reject(new Error('Add a title and a start date.'));
-        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, workDays: Number(v.days) || 1, notes: v.notes }) })
+        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, time: /^\d\d:\d\d$/.test(v.time || '') ? v.time : undefined, workDays: Number(v.days) || 1, notes: v.notes }) })
           .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Added ' + v.title + ' on ' + v.start + ' to ' + (c.jobName || c.job) + '.'; });
       }
     },
@@ -2627,6 +2627,17 @@ window.dashJobMounted = function (el, job) {
         });
     }
   };
+  var invPost = function (path, body) { return fetch(CHAT + '/api/dash/invite' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { error: 'No answer.' }; }); }); };
+  ACT.invite = {   // rule v3: an unsure match gets one question; Yes confirms the person (or the typed email replaces them) and sends the standard calendar invite
+    send: function (v, c) {
+      var fix = String((v && v.fix) || '').trim(), people = (c.people || []).filter(function (p) { return p.match && !p.match.confirmed; });
+      if (fix && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fix)) return Promise.reject(new Error('That is not a full email address.'));
+      var chain = Promise.resolve();
+      people.forEach(function (p, i) { chain = chain.then(function () { return invPost('/confirm-person', Object.assign({ id: c.id, email: p.email }, i === 0 && fix ? { correct_email: fix } : {})); }).then(function (r) { if (r.error) throw new Error(r.error); }); });
+      return chain.then(function () { return invPost('/approve', { id: c.id }); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Invite sent. They can accept, decline or ask for a new time.'; });
+    }
+  };
+  ACT.invitesent = { send: function (v, c) { return invPost('/cancel', { id: c.id }).then(function (r) { if (r.error) throw new Error(r.error); return 'Canceled. A cancel notice went to everyone.'; }); } };
   ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
     send: function (v, c) {
       return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '' }) })

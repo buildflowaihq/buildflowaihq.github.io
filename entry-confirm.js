@@ -38,7 +38,7 @@
     },
     schedadd: {
       review: 'quick', area: 'Schedule', noun: 'Schedule item', verb: 'New', confirm: 'Add to schedule',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
       effects: function (c, v) { return ['Adds “' + esc(v.title) + '” to the job’s schedule starting ' + fmtDate(v.start) + ' for ' + esc(v.days) + ' work day(s) (weekends skipped).', 'Shows on the calendar and the agenda. Activity feed records it.']; },
       valid: function (v) { return !v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start) ? 'Add a title and a start date.' : ''; }
     },
@@ -66,6 +66,18 @@
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
       effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from BuildFlowAI in your name to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'An address that is not on the approved list is saved as a draft in Gmail instead of sending.']; },
       client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+    },
+    invite: {
+      review: 'quick', area: 'Calendar', noun: 'Meeting invite', verb: 'Send', confirm: 'Yes, send the invite',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.job, ro: 1, half: 1 }, { k: 'title', l: 'Meeting', v: c.title, ro: 1, half: 1 }, { k: 'when', l: 'When', v: c.when, ro: 1 }].concat((c.people || []).map(function (p, i) { return { k: 'p' + i, l: p.match && !p.match.confirmed ? (p.match.question || 'Is this the right person?') : 'Invited', v: p.name + ' <' + p.email + '>' + (p.match && p.match.source ? '\nFound in: ' + p.match.source : ''), area: 1, ro: 1 }; })).concat([{ k: 'fix', l: 'Not them? Type the right email instead (optional)', v: '' }]); },
+      effects: function (c) { return ['Sends a standard calendar invite from the company address. They can accept, decline or ask for a new time.', 'The person is saved as a contact on this job.']; },
+      valid: function () { return ''; }
+    },
+    invitesent: {
+      review: 'quick', area: 'Calendar', noun: 'Meeting invite', verb: 'Sent', confirm: 'Cancel the invite',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.job, ro: 1, half: 1 }, { k: 'title', l: 'Meeting', v: c.title, ro: 1, half: 1 }, { k: 'when', l: 'When', v: c.when, ro: 1 }, { k: 'who', l: 'Sent to', v: (c.people || []).map(function (p) { return p.name + ' <' + p.email + '> (' + p.response + ')'; }).join('\n'), area: 1, ro: 1 }]; },
+      effects: function () { return ['Already sent. Pressing the button sends a cancel notice and removes it from their calendars.']; },
+      valid: function () { return ''; }
     },
     meeting: {
       review: 'quick', area: 'Calendar', noun: 'Meeting', verb: 'New', confirm: 'Send invite',
