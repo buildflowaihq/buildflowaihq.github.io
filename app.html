@@ -1303,7 +1303,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0];
     return '<div class="dk-top"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function allPage(p) {
@@ -2004,7 +2004,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612040200"></script>
+<script src="auth.js?v=202612041620"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612040230"></script>

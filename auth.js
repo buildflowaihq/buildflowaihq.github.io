@@ -24,7 +24,7 @@
     var h = '<h2 style="margin-top:14px">Client messages' + (t.owners && t.owners.length ? ' · ' + esc(t.owners.join(', ')) : '') + '</h2><div class="jb" style="max-height:320px;overflow:auto">' +
       (msgs.length ? msgs.map(function (m) { return '<div class="pc" style="display:block;' + (m.from === 'owner' ? '' : 'opacity:.85') + '"><small>' + esc(m.name || m.from) + ' · ' + esc(fmtAt(m.at)) + '</small><div style="white-space:pre-wrap">' + esc(m.text) + '</div></div>'; }).join('') : '<p class="note">No messages yet.</p>') + '</div>' +
       '<label>Reply to the client<textarea id="tm-rt" rows="3" maxlength="4000" style="width:100%;box-sizing:border-box;background:transparent;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:10px;color:inherit;padding:8px;font:inherit"></textarea></label>' +
-      '<div class="bar" style="margin-top:8px"><button type="button" class="go" data-x="reply">Send reply</button><button type="button" data-x="preview">View as client</button></div><div class="msg' + (T.replyBad ? ' bad' : ' ok') + '">' + esc(T.replyMsg || '') + '</div>';
+      '<div class="bar" style="margin-top:8px"><button type="button" class="go" data-x="reply">Send reply</button></div><div class="msg' + (T.replyBad ? ' bad' : ' ok') + '">' + esc(T.replyMsg || '') + '</div>';
     var cs = (t.comments || []).slice(0, 20);
     if (cs.length) h += '<h2 style="margin-top:14px">Client comments</h2><div class="jb">' + cs.map(function (c) { return '<div class="pc" style="display:block"><small>' + esc(c.from) + (c.on ? ' · on ' + esc(c.on) : '') + ' · ' + esc(fmtAt(c.at)) + '</small><div style="white-space:pre-wrap">' + esc(c.body) + '</div></div>'; }).join('') + '</div>';
     var ad = t.client_added || [];
@@ -32,6 +32,16 @@
     return h;
   }
   function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  // "View as client": a read-only portal view of one job (2 hours, nothing is sent, never signs in as the client). Works from the job page and the Team screen.
+  function viewClient(appName, jobId) {
+    var w = window.open('', '_blank');
+    var fail = function (m) { if (w) w.close(); var msg = m || 'Could not open the preview.'; if (document.getElementById('tm-pv')) { var el = document.getElementById('tm-pv'); el.textContent = msg; el.className = 'msg bad'; } else { try { alert(msg); } catch (e) { } } };
+    var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(appName); })[0] || null; };
+    var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
+    if (T.portalJobs) return go(find(T.portalJobs));
+    return papi('jobs').then(function (d) { if (d._status !== 200) return fail(d.error || 'Could not reach the client portal.'); T.portalJobs = d.jobs || []; return go(find(T.portalJobs)); });
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-bfview]') : null; if (b) { e.preventDefault(); viewClient(b.getAttribute('data-bfview')); } });
   function portalJobFor(appJobId) {   // the app and the client portal name jobs differently; match them by address
     var mine = jobsList().filter(function (j) { return j.id === appJobId; })[0]; if (!mine) return Promise.resolve(null);
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
@@ -190,6 +200,7 @@
   function visHtml() {
     var js = jobsList(); if (!js.length) return '';
     var h = '<hr><h2>What clients see</h2><p class="note">Per job: switch off anything a client should not see in their portal. The portal reads these settings.</p><label>Job<select id="tm-vj"><option value="">Pick a job…</option>' + js.map(function (j) { return '<option value="' + esc(j.id) + '"' + (T.visJob === j.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label>';
+    if (T.visJob) { var vj = js.filter(function (j) { return j.id === T.visJob; })[0]; if (vj) h += '<div class="bar" style="margin-top:8px"><button type="button" data-bfview="' + esc(vj.name) + '">View as client</button></div><div class="msg" id="tm-pv" role="status"></div>'; }
     if (T.vis && T.visJob) {
       h += '<div class="jb" style="margin-top:8px">' + Object.keys(T.vis.catalog || {}).map(function (k) { return '<label class="ck"><input type="checkbox" data-vk="' + esc(k) + '"' + (T.vis.client_features[k] ? ' checked' : '') + '><span>' + esc(T.vis.catalog[k]) + '</span></label>'; }).join('') + '</div><div class="msg' + (T.visBad ? ' bad' : ' ok') + '">' + esc(T.visMsg || '') + '</div>';
       h += threadHtml();
