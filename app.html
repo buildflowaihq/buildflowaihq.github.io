@@ -199,7 +199,9 @@
 
   /* ---------- Chat ---------- */
   .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
-  .hello { flex:1; display:flex; flex-direction:column; justify-content:center; padding:10px 0 8px; }
+  .hello { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px 0 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }   /* scrolls when the keyboard shrinks the screen, so the Ask box is always reachable */
+  .hello > :first-child { margin-top:auto; } .hello > :last-child { margin-bottom:auto; }
+  @media (max-height:640px) { .hello img { display:none; } .hello h1 { font-size:22px; margin-bottom:8px; } }
   .hello img { width:min(230px, 62vw); height:auto; display:block; margin:0 auto 18px; }
   .hello h1 { font-size:28px; font-weight:600; margin:0 0 14px; }
   .chat.talking .hello { display:none; }
@@ -733,7 +735,7 @@
     <div class="tabs" role="tablist">
       <button type="button" id="tabChat" class="on" role="tab">Ask BF</button>
       <button type="button" id="tabReq" role="tab" hidden>Requests</button><!-- Requests tab retired 2026-11-24 (SUPERSEDED): asks are filed in their real place, waiting questions are To-do cards, what BuildFlow did shows in the Home Activity Feed. Data kept. -->
-      <button type="button" id="tabDash" role="tab">Dashboard</button>
+      <button type="button" id="tabDash" role="tab">Dash</button>
       <button type="button" id="tabTodo" role="tab">To-do <span class="badge" id="todoCount" hidden></span></button>
       <a id="tabOwner" class="ownerTab" href="https://claude.ai/artifact/DP2UrvnCcBbyLDq4NuEPYz" target="_blank" rel="noopener" hidden>Desk</a>
     </div>
@@ -844,7 +846,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612042120";
+(function(){var BUILD="202612042140";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2066,7 +2068,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       .then(function () { var gj = new URLSearchParams(location.search).get('job'); if (gj && (gj === 'list' || job(gj))) S.view = gj; render(); loadCal(); loadSnap(); loadFin(); });
     if (dl) {
       var go = 0, tryGo = function () {
-        var tb = Array.prototype.slice.call(document.querySelectorAll('nav button, [role=tab], .tabs button, header button')).filter(function (b) { return /^\s*Dashboard\s*$/.test(b.textContent); })[0];
+        var tb = Array.prototype.slice.call(document.querySelectorAll('nav button, [role=tab], .tabs button, header button')).filter(function (b) { return /^\s*Dash(board)?\s*$/.test(b.textContent); })[0];
         if (tb && !root.offsetParent) tb.click();
         if (dl.m && root.offsetParent && !S.ro) { dl.m = false; try { openDlg('meet', job(dl.j) ? dl.j : ''); } catch (e) { } }
         var c = dl.c && document.getElementById('dk-c-' + dl.c);
@@ -2087,11 +2089,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612042120"></script>
+<script src="auth.js?v=202612042140"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612042120"></script>
-<script src="finance.js?v=202612042120"></script>
+<script src="entry-confirm.js?v=202612042140"></script>
+<script src="finance.js?v=202612042140"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
