@@ -150,7 +150,7 @@
   function saying(t, bad) { T.msg = t || ''; T.msgBad = !!bad; }
 
   function load() {
-    return Promise.all([api('users'), api('me')]).then(function (r) { var u = r[0]; T.me = r[1]; if (u._status !== 200) { T.data = null; T.err = u.error || 'Not allowed.'; return; } T.data = u; T.err = ''; });
+    return Promise.all([api('users'), api('me')]).then(function (r) { var u = r[0]; T.me = r[1]; var lim = ['coordinator', 'office', 'pm'].indexOf(T.me && T.me.role) >= 0; if (u._status !== 200 && lim) { T.data = { people: [], assignable: [], features: {}, limited: true }; T.err = ''; return; } if (u._status !== 200) { T.data = null; T.err = u.error || 'Not allowed.'; return; } T.data = u; T.err = ''; });
   }
   function roleLabel(role) { var a = (T.data && T.data.assignable || []).filter(function (x) { return x.role === role; })[0]; return a ? a.label : role; }
   function jobsText(p) { if (p.jobs === 'all') return 'All jobs'; var n = (p.jobs || []).length; return n ? n + (n === 1 ? ' job' : ' jobs') : 'No jobs yet'; }
@@ -204,7 +204,7 @@
     var h = '<hr><h2>What clients see</h2><p class="note">Per job: switch off anything a client should not see in their portal. The portal reads these settings.</p><label>Job<select id="tm-vj"><option value="">Pick a job…</option>' + js.map(function (j) { return '<option value="' + esc(j.id) + '"' + (T.visJob === j.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label>';
     if (T.visJob) { var vj = js.filter(function (j) { return j.id === T.visJob; })[0]; if (vj) h += '<div class="bar" style="margin-top:8px"><button type="button" data-bfview="' + esc(vj.name) + '">View as client</button></div><div class="msg" id="tm-pv" role="status"></div>'; }
     if (T.vis && T.visJob) {
-      h += '<div class="jb" style="margin-top:8px">' + Object.keys(T.vis.catalog || {}).map(function (k) { if ((T.vis.types || {})[k] === 'days') { var cur = parseInt(T.vis.client_features[k], 10) || 0, opts = [[0, 'Full schedule'], [30, 'Next 1 month']]; if (cur && cur !== 30) opts.push([cur, 'Next ' + cur + ' days (current)']); return '<label class="ck"><span>' + esc(T.vis.catalog[k]) + '</span><select data-vk="' + esc(k) + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; } return '<label class="ck"><input type="checkbox" data-vk="' + esc(k) + '"' + (T.vis.client_features[k] ? ' checked' : '') + '><span>' + esc(T.vis.catalog[k]) + '</span></label>'; }).join('') + '</div><div class="msg' + (T.visBad ? ' bad' : ' ok') + '">' + esc(T.visMsg || '') + '</div>';
+      h += '<div class="jb" style="margin-top:8px">' + Object.keys(T.vis.catalog || {}).map(function (k) { if ((T.vis.types || {})[k] === 'days') { var cur = parseInt(T.vis.client_features[k], 10) || 0, opts = [[0, 'Full schedule'], [30, 'Next 1 month']]; if (cur && cur !== 30) opts.push([cur, 'Next ' + cur + ' days (current)']); return '<label class="ck"><span>' + esc(T.vis.catalog[k]) + '</span><select data-vk="' + esc(k) + '"' + (T.data && T.data.limited ? ' disabled' : '') + '>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; } return '<label class="ck"><input type="checkbox" data-vk="' + esc(k) + '"' + (T.data && T.data.limited ? ' disabled' : '') + (T.vis.client_features[k] ? ' checked' : '') + '><span>' + esc(T.vis.catalog[k]) + '</span></label>'; }).join('') + '</div><div class="msg' + (T.visBad ? ' bad' : ' ok') + '">' + esc(T.visMsg || '') + '</div>';
       h += threadHtml();
     }
     return h;
@@ -268,8 +268,9 @@
     if (!T.data) return;   // keep the plain list the dashboard drew
     var me = T.me || {};
     el.innerHTML = '<div class="tm"><div class="row"><div class="me"><span class="who">Signed in as ' + esc(me.name || me.email || 'you') + (me.label ? ' · ' + esc(me.label) : '') + '</span>' + (/^bf_/.test(tok()) ? '<button type="button" data-x="out">Sign out</button>' : '') + '</div>' +
-      (T.editing ? '' : '<button type="button" class="go" data-x="add">Add person</button>') + '</div>' +
-      (T.editing ? formHtml(T.editing) : listHtml() + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : visHtml() + contactsHtml()) + '</div>';
+      (T.editing || T.data.limited ? '' : '<button type="button" class="go" data-x="add">Add person</button>') + '</div>' +
+      (T.data.limited ? '<p class="note">You can look at what clients see and the contacts. Only an owner changes the client switches or the team.</p>' : '') +
+      (T.editing ? formHtml(T.editing) : (T.data.limited ? '' : listHtml()) + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : visHtml() + contactsHtml()) + '</div>';
   }
 
   function submit(f) {
