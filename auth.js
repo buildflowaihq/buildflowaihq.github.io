@@ -183,6 +183,8 @@
     return '<form id="tm-f" data-new="' + (isNew ? 1 : 0) + '"><h2>' + (isNew ? 'Add a person' : esc(p.name || p.email)) + '</h2>' +
       '<label>Name<input type="text" name="name" value="' + esc(p.name || '') + '" autocomplete="off"></label>' +
       '<label>Email<input type="email" name="email" value="' + esc(p.email || '') + '"' + (isNew ? '' : ' readonly') + ' autocomplete="off" inputmode="email"></label>' +
+      '<label>Title (shown in the app and in email signatures)<input type="text" name="title" value="' + esc(p.title || '') + '" placeholder="Business Development Manager" autocomplete="off"></label>' +
+      '<label>Phone (for the signature)<input type="tel" name="phone" value="' + esc(p.phone || '') + '" placeholder="310.721.4437" autocomplete="off"></label>' +
       '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + (selfEdit ? ' You cannot change your own role, so nobody gets locked out. Another owner or Michael can change it.' : '') + '</div>' +
       '<label id="tm-tr"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Trade<input type="text" name="trade" value="' + esc(p.trade || '') + '" placeholder="Framing, roofing…"></label>' +
       '<label id="tm-vi"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Schedule ID (links them to their schedule items)<input type="text" name="vendor_id" value="' + esc(p.vendor_id || '') + '" placeholder="e.g. ace-framing" autocomplete="off"></label>' +
@@ -274,7 +276,7 @@
     var fd = new FormData(f), get = function (n) { return String(fd.get(n) || '').trim(); };
     var email = get('email').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { saying('Type a valid email.', true); return draw(); }
     var p = T.editing || {}, roleEl = f.elements.role, role = roleEl.disabled ? p.role : roleEl.value;
-    var body = { email: email, name: get('name'), role: role, trade: get('trade'), vendor_id: get('vendor_id'), vendor_names: get('vendor_names').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
+    var body = { email: email, name: get('name'), title: get('title'), phone: get('phone'), role: role, trade: get('trade'), vendor_id: get('vendor_id'), vendor_names: get('vendor_names').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
     body.jobs = f.elements.alljobs.checked ? 'all' : Array.prototype.filter.call(f.querySelectorAll('input[name=job]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
     var perms = {}, feats = {};
     Array.prototype.forEach.call(f.elements, function (e) { if (/^perm_/.test(e.name)) perms[e.name.slice(5)] = e.checked; if (/^feat_/.test(e.name)) feats[e.name.slice(5)] = e.checked; });
