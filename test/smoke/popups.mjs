@@ -24,10 +24,11 @@ const cards = {
   pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
   budgetnojob: { type: 'budget', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], code: 'HVAC', amount: 6000 },
   todonojob: { type: 'todo', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], title: 'Touch up paint', due: '', assignee: 'Tony' },
+  billpo: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000, vendor: '', costcode: '', note: '' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const chatReply = (last) => { const k = /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
@@ -40,6 +41,8 @@ await ctx.route('**/*', async (route) => {
   if (u.hostname === 'kdb-finance.mekovacs22.workers.dev') {
     const b = JSON.parse(req.postData() || '{}'); rec.fin.push({ path: u.pathname, body: b, auth: req.headers().authorization });
     if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows } });
+    if (u.pathname === '/api/list') return json(route, { ok: true, pos: [{ id: 'p9', number: 'Al-0001', title: 'Framing', status: 'approved', amount: 20000, paid: 5000, vendor: 'Gabriel Framing' }], bills: [] });
+    if (u.pathname === '/api/file/upload') return json(route, { ok: true, attachments: [] });
     if (u.pathname === '/api/po/save') return json(route, { ok: true, po: { id: 'p1', number: 'PO-7' } });
     if (u.pathname === '/api/po/act') return json(route, owner ? { ok: true, po: { id: 'p1', status: 'approved' } } : { ok: false, error: 'Only an approver can approve a PO' });
     if (u.pathname === '/api/budget/save') return json(route, owner ? { ok: true, changes: ['x'] } : { ok: false, error: 'Only the owner can edit the budget' });
@@ -145,6 +148,39 @@ try {
   await sel.first().selectOption({ index: 1 }); owner = false;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.filter(x => x.path === '/api/budget/save').length === n0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
   check(/Only the owner can change a budget/.test(await page.locator('#msgs').innerText()), 'a non-owner is told only the owner can change a budget');
+  // 7. bill against a PO (Ask path): card names the PO and job, has paid-by + proof photo; confirm records ONE bill marked Zelle and attaches the proof
+  owner = true;
+  c = await ask('billpo record an $8,000 bill against Al-0001', 11);
+  check(/Al-0001/.test(await c.innerHTML()) && /ZZ test job/.test(await c.innerText()), 'bill card shows the PO number and the job');
+  const nb7 = rec.fin.length, todo0 = rec.todo.length; check(!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill'), 'bill on a PO recorded nothing before confirm');
+  await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('select').filter({ has: page.locator('option[value="Zelle"]') }).first().selectOption('Zelle');
+  await c.locator('[data-photos]').click().catch(() => {});
+  await c.locator('[data-pf]').setInputFiles({ name: 'zelle.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  await page.waitForTimeout(800);
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill')) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  await page.waitForFunction(() => /Recorded a \$8,000 bill on PO Al-0001/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
+  const pb = rec.fin.find(x => x.path === '/api/po/act' && x.body.action === 'bill');
+  check(pb && pb.body.id === 'p9' && pb.body.amount === 8000 && pb.body.method === 'Zelle', 'bill confirm records 8000 on PO Al-0001 paid by Zelle');
+  check(rec.fin.filter(x => x.path === '/api/file/upload' && x.body.kind === 'po' && x.body.id === 'p9').length === 1, 'proof of payment is attached to the PO');
+  check(rec.todo.length === todo0, 'a bill never becomes a to-do');
+  // 7b. the Kyle case: "paid bill for the PO" with a bank printout (PDF) attached must give a bill card with the printout already attached, not "Got it, on it"
+  const nfile = rec.filed.length, ncards = await page.locator('#msgs .bfc').count();
+  await page.locator('#files').setInputFiles({ name: 'bank-printout.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await page.locator('#what').fill('billproof paid bill for the grading PO'); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last();
+  await c.locator('[data-edit]').click().catch(() => {});
+  check(/Al-0001/.test(await c.innerHTML()) && /1 file attached/.test(await c.innerText()), 'bill card appears with the printout already attached');
+  check(rec.filed.length === nfile, 'a paid-bill message with a PDF is not filed as a blind request');
+  const up0 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up0 + 1, 'confirming saves the printout as proof on the PO');
+  // 8. a form inside the dashboard that is not the To-Do box must not be turned into a to-do (the Record bill bug: amount 8000 -> "Add to my to-do: 8000")
+  await page.evaluate(() => { const f = document.createElement('form'); f.id = 'zzform'; f.innerHTML = '<input value="8000"><button type="submit">x</button>'; document.getElementById('dash').appendChild(f); });
+  await page.evaluate(() => { document.getElementById('zzform').requestSubmit(); }); await page.waitForTimeout(300);
+  check(!/to-do: 8000/i.test(await page.locator('#what').inputValue()), 'a non-To-Do form in the dashboard does not send anything to Ask');
   const txt2 = await page.locator('#msgs').innerText(); check(!/ACTION_CARD|"call"\s*:|SOURCES:/.test(txt2), 'no raw JSON or control lines visible');
   check(rec.fin.every(x => /^Bearer /.test(x.auth || '')), 'every finance call carried the signed-in key');
 } catch (e) { fails.push('FAIL test crashed: ' + e.message); }

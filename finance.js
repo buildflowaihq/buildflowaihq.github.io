@@ -377,7 +377,7 @@
     if (r.imported) h = h.slice(0, hForm) + importedSummary(k, r);
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
-    if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method (check, ACH, card)"><input name="ref" placeholder="Bill / ref #"><button class="bf-btn" type="submit">Record bill</button></form>' : '');
+    if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
     if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref"><button class="bf-btn" type="submit">Record payment</button></form>' : '');
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
@@ -646,7 +646,8 @@
     }
     if (f.hasAttribute('data-bf-pay')) {
       e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value };
-      actCall(S.ed.kind, kind, body).then(function (res) { if (res) afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
+      var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
+      actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
     if (f.hasAttribute('data-bf-comment')) { e.preventDefault(); var ed2 = S.ed; call('POST', 'comment/add', { job: S.job.id, kind: ed2.kind, id: ed2.rec.id, text: f.text.value }).then(function (r) { if (!r.ok) return flash(r.error, true); ed2.rec.comments = r.comments; drawEditor(); }); return; }
     if (f.hasAttribute('data-bf-form')) e.preventDefault();
