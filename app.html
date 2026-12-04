@@ -18,7 +18,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040320', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040429', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040320";
+(function(){var BUILD="202612040429";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1104,7 +1104,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     c.push(['logs', 'Daily logs']);
     if (H.files && H.files.length) c.push(['files', 'Files']);
     if (H.messages && H.messages.length) c.push(['messages', 'Messages']);
-    if (H.photos && H.photos.length) c.push(['photos', 'Photos']);
+    if ((H.photos && H.photos.length) || !sub) c.push(['photos', 'Photos']);
     if (H.comments && H.comments.length) c.push(['comments', 'Comments']);
     if (H.selections && H.selections.length && !sub) c.push(['selections', 'Selections']);
     if (!sub && !isField() && (S.fin || j.fin || (j.money && j.money.length))) c.push(['money', 'Money']);
@@ -1200,10 +1200,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (H.selections && H.selections.length) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span></div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
       return '<tr><td>' + esc(x.title || '') + (x.description ? '<div class="dk-src">' + esc(x.description) + '</div>' : '') + '</td><td>' + esc(x.type || '') + '</td><td>' + esc(x.allowance || '') + '</td><td>' + esc(x.spent || '') + '</td><td>' + esc(x.remaining || '') + '</td><td>' + esc(x.status || '') + '</td></tr>';
     }).join('') + '</tbody></table></div></section>';
-    if (H.photos && H.photos.length) {
+    if ((H.photos && H.photos.length) || !isSub()) {
+      H.photos = H.photos || [];
       var pa = {}, pord = [];
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
-      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span></div><div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
+      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:auto">Add photos</button>') + '</div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
         return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
           return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph">' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
         }).join('') + '</div></details>';
@@ -1438,6 +1439,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
+    if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
     if ((b = e.target.closest('[data-jump]'))) { var tg = document.getElementById('dk-c-' + b.getAttribute('data-jump')); if (tg) { tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.classList.add('dk-hl'); setTimeout(function () { tg.classList.remove('dk-hl'); }, 2500); } return; }
     if ((b = e.target.closest('[data-sdone]'))) { S.sdone = !S.sdone; render(); return; }
     if ((b = e.target.closest('[data-notedone]'))) { toggleNote(b.getAttribute('data-notedone')); return; }
@@ -2227,7 +2229,7 @@ window.dashJobMounted = function (el, job) {
   $('camBtn').onclick = function () { $('cam').click(); };
   $('addBtn').onclick = function () { $('files').click(); };
   $('cam').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; };
-  $('files').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; };
+  $('files').onchange = function () { addFiles(this.files); this.value = ''; $('plusMenu').hidden = true; this.removeAttribute('accept'); if (window.__pjh && picked.length) { box.value = ''; $('f').requestSubmit(); } else window.__pjh = ''; };
   ['dragenter', 'dragover'].forEach(function (t) { window.addEventListener(t, function (e) {
     if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') > -1) { e.preventDefault(); $('dropover').hidden = false; } }); });
   ['dragleave', 'dragend'].forEach(function (t) { window.addEventListener(t, function (e) { if (!e.relatedTarget) $('dropover').hidden = true; }); });
@@ -2295,6 +2297,7 @@ window.dashJobMounted = function (el, job) {
     }
     return out;
   }
+  window.__pjh = '';   // set by the Photos page "Add photos" button: file to this job without guessing
   function photoFlow(imgs, what, view, ai, fallback) {
     var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
     return Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
@@ -2303,9 +2306,9 @@ window.dashJobMounted = function (el, job) {
       return fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).then(function (g) {
         if (!g.ok) throw new Error('guess');
         return new Promise(function (resolve) {
-          var job = g.job, jobs = g.jobs || [], left = 8, timer = null, canShow = g.client_toggle !== false, noteClient = false, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
+          var job = (window.__pjh && (g.jobs || []).some(function (x) { return x.id === window.__pjh; })) ? window.__pjh : g.job, jobs = g.jobs || [], left = 8, timer = null, canShow = g.client_toggle !== false, noteClient = false, box = view.text, n = data.length, word = n + ' photo' + (n === 1 ? '' : 's');
           var nameOf = function (id) { var j = jobs.filter(function (x) { return x.id === id; })[0]; return j ? j.name.replace(/^\d+\s+(?:[NSEW]\s+)?/i, '') : id; };
-          function done(t) { clearInterval(timer); ai.text = t; resolve(); }
+          function done(t) { clearInterval(timer); window.__pjh = ''; ai.text = t; resolve(); }
           function fileNow() {
             clearInterval(timer); box.textContent = 'Filing ' + word + '…';
             fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, caption_client: noteClient, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
