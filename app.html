@@ -1372,7 +1372,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<section class="card" id="dk-jdedit"><div class="ch"><h2>Edit job details</h2></div><div class="jd-g">' +
       fld('name', 'Job name', j.name) + fld('client', 'Clients', j.client) + fld('addr', 'Street address', j.addr) + fld('city', 'City', j.city) + fld('zip', 'Zip code', j.zip) +
       fld('stage', 'Stage (shown on the job)', j.stage) +
-      '<label class="jd-f"><span>Status</span><select id="jd-status">' + st.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+      '<label class="jd-f"><span>Status</span><select id="jd-status" data-o="' + esc(cur) + '">' + st.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
       fld('prefix', 'Prefix', d.prefix) + fld('price', 'Contract price', d.price, '$0.00') + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
       fld('pstart', 'Projected start', d.pstart) + fld('astart', 'Actual start', d.astart) + fld('pend', 'Projected completion', d.pend) + fld('aend', 'Actual completion', d.aend) + fld('color', 'Schedule color', d.color || j.color) +
       '</div><h3>Project manager</h3><div class="jd-g"><label class="jd-f"><span>Name</span><input id="jd-pmname" list="jd-pmlist" value="' + esc(pm.name) + '" placeholder="Pick or type a name" autocomplete="off"></label><datalist id="jd-pmlist">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
@@ -1482,11 +1482,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-jdedit]'))) { S.jdEdit = b.getAttribute('data-jdedit'); render(); return; }
     if (e.target.closest('[data-jdcancel]')) { S.jdEdit = ''; render(); return; }
     if ((b = e.target.closest('[data-jdsave]'))) {
-      var jid = b.getAttribute('data-jdsave'), jb = job(jid), g = function (k) { return ((document.getElementById('jd-' + k) || {}).value || '').trim(); };
+      var jid = b.getAttribute('data-jdsave'), jb = job(jid), g = function (k) { return ((document.getElementById('jd-' + k) || {}).value || '').trim(); }, ch = function (k) { var el = document.getElementById('jd-' + k); return !!el && el.value !== (el.tagName === 'SELECT' ? el.getAttribute('data-o') : el.defaultValue); };
       if (!jb) return; if (!g('name')) { toast('A job needs a name.'); return; }
-      var cur = jb.jd || {}, fields = { name: g('name'), client: g('client'), addr: g('addr'), city: g('city'), zip: g('zip'), stage: g('stage'), jd: { status: g('status'), prefix: g('prefix'), price: g('price'), type: g('type'), contract: g('contract'), pstart: g('pstart'), astart: g('astart'), pend: g('pend'), aend: g('aend'), color: g('color') } };
+      var fields = { jd: {} };   // only what was changed in the form is sent, so saving never rewrites a field you did not touch
+      ['name', 'client', 'addr', 'city', 'zip', 'stage'].forEach(function (k) { if (ch(k)) fields[k] = g(k); });
+      ['status', 'prefix', 'price', 'type', 'contract', 'pstart', 'astart', 'pend', 'aend', 'color'].forEach(function (k) { if (ch(k)) fields.jd[k] = g(k); });
+      if (!Object.keys(fields.jd).length) delete fields.jd;
       var op = pmOf(jb), npm = { name: g('pmname'), phone: g('pmphone'), email: g('pmemail') };
       if (npm.name !== op.name || npm.phone !== op.phone || npm.email !== op.email) fields.pm = npm.name ? npm : null;
+      if (!Object.keys(fields).length) { S.jdEdit = ''; render(); toast('Nothing changed.'); return; }
       b.disabled = true;
       fetch(S.base + '/api/dash/jobdetails', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: jid, fields: fields }) })
         .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.status); return d; }); })
