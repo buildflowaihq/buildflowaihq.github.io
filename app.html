@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050220', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050221', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -849,7 +849,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050220";
+(function(){var BUILD="202612050221";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2093,11 +2093,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612050220"></script>
-<script src="bell.js?v=202612050220"></script>
+<script src="auth.js?v=202612050221"></script>
+<script src="bell.js?v=202612050221"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612050220"></script>
-<script src="finance.js?v=202612050220"></script>
+<script src="entry-confirm.js?v=202612050221"></script>
+<script src="finance.js?v=202612050221"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2705,11 +2705,12 @@ window.dashJobMounted = function (el, job) {
   ACT.po = {   // purchase order pop-up: saves a draft PO in the job's finance, and approves it only when asked (owner). Never emailed to the vendor from here.
     send: function (v, c) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the cost.'));
-      return finPost('po/save', { job: c.job, title: v.title, vendor: { name: v.vendor, email: String(v.vendorEmail || '').trim() }, lines: [{ desc: v.title, cost_code: v.costcode || '', qty: 1, unit_cost: amt }] }).then(function (r) {
+      return (String(v.vendorEmail || '').trim() ? Promise.resolve(String(v.vendorEmail).trim()) : vendorEmailFor(v.vendor)).then(function (vemail) { return finPost('po/save', { job: c.job, title: v.title, vendor: { name: v.vendor, email: vemail }, lines: [{ desc: v.title, cost_code: v.costcode || '', qty: 1, unit_cost: amt }] }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
-        var po = r.po || {}, who = po.number || 'the PO';
-        if (v.approve !== 'yes') return 'Saved ' + who + ' as a draft (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor.';
-        return finPost('po/act', { job: c.job, id: po.id, action: 'approve' }).then(function (a) { return a.ok ? 'Saved and approved ' + who + ' (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor yet.' : 'Saved ' + who + ' as a draft, but it was not approved: ' + (a.error || 'not allowed') + '.'; });
+        var po = r.po || {}, who = po.number || 'the PO', noMail = vemail ? '' : ' No email on file for ' + v.vendor + '; add it in Vendors before sending the PO.';
+        if (v.approve !== 'yes') return 'Saved ' + who + ' as a draft (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor.' + noMail;
+        return finPost('po/act', { job: c.job, id: po.id, action: 'approve' }).then(function (a) { return a.ok ? 'Saved and approved ' + who + ' (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor yet.' + noMail : 'Saved ' + who + ' as a draft, but it was not approved: ' + (a.error || 'not allowed') + '.'; });
+      });
       });
     }
   };
@@ -2901,8 +2902,19 @@ window.dashJobMounted = function (el, job) {
     }
   };
   var PROOFS = {};   // proof-of-payment files attached with a message, held in memory only (not saved with the chat) until the bill card is confirmed
+  var VENDORS = null;   // the finance vendor list, loaded once: a PO never asks for the vendor's email, it is looked up here (and is only needed to send the PO later)
+  function vendorEmailFor(name) {
+    var load = VENDORS ? Promise.resolve(VENDORS) : fetch(FINW + '/api/vendors', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { VENDORS = (r && r.ok && r.vendors) || []; return VENDORS; }).catch(function () { return []; });
+    return load.then(function (vs) {
+      var q = String(name || '').toLowerCase().trim(); if (!q) return '';
+      var v = vs.filter(function (x) { return String(x.name || '').toLowerCase() === q; })[0] || vs.filter(function (x) { var n = String(x.name || '').toLowerCase(); return n && (n.indexOf(q) >= 0 || q.indexOf(n) >= 0); })[0];
+      var em = v && (String(v.email || '').trim() || ((v.contacts || []).filter(function (c) { return c.email; })[0] || {}).email || '');
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em || '') ? em : '';
+    });
+  }
   function drawConfirm(host, msg) {
     var c = msg.card;
+    if (c.type === 'po' && c.vendor && !c.vendorEmail && !c._vl && !(msg.edits && msg.edits.vendorEmail)) { c._vl = 1; vendorEmailFor(c.vendor).then(function (em) { if (em) { c.vendorEmail = em; if (msg.edits && !msg.edits.vendorEmail) msg.edits.vendorEmail = em; save(); redraw(); } }); }
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
