@@ -228,13 +228,13 @@
       var c = C.editing, opts = CROLES.map(function (r) { return '<option value="' + r[0] + '"' + ((c.role || 'client') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('');
       return '<hr><h2>' + (c.id || c.email ? 'Edit contact' : 'Add contact') + '</h2><form data-cform><input type="hidden" name="id" value="' + esc(c.id || '') + '">' +
         '<label>Name<input name="name" required value="' + esc(c.name || '') + '"></label><label>Email<input name="email" type="email" value="' + esc(c.email || '') + '"></label>' +
-        '<label>Phone<input name="phone" value="' + esc(c.phone || '') + '"></label><label>Mailing address<input name="address" value="' + esc(c.address || '') + '" placeholder="Street, city, state, zip"></label>' +
+        '<label>Phone<input name="phone" value="' + esc(c.phone || '') + '"></label><label>Mailing address<input name="address" value="' + esc(c.address || '') + '" placeholder="Where mail goes (not the job site)"></label>' +
         '<label>Role<select name="role">' + opts + '</select></label><label>Company<input name="company" value="' + esc(c.company || '') + '"></label>' +
         '<p class="note">Saving never sends anything to this person.</p><div class="bar"><button type="submit" class="go">Save</button><button type="button" data-cx="cancel">Cancel</button></div></form>' + msg;
     }
     var rows = C.list.map(function (c, i) {
       return '<div class="jb"><b>' + esc(c.name || c.email) + '</b> <span class="note">' + esc((CROLES.filter(function (r) { return r[0] === c.role; })[0] || ['', 'Contact'])[1]) + (c.company ? ' · ' + esc(c.company) : '') + '</span><br>' +
-        '<span class="note">' + [c.email, c.phone, c.address].filter(Boolean).map(esc).join(' · ') + (!c.email ? ' · no email' : '') + '</span>' +
+        '<span class="note">' + [c.email, c.phone, c.address ? 'Mailing: ' + c.address : ''].filter(Boolean).map(esc).join(' · ') + (!c.email ? ' · no email' : '') + '</span>' +
         '<div class="bar" style="margin-top:6px"><button type="button" data-cx="edit" data-i="' + i + '">Edit</button><button type="button" data-cx="remove" data-i="' + i + '">Remove</button></div></div>';
     }).join('') || '<p class="note">No matches.</p>';
     return '<hr><h2>Contacts</h2><p class="note">Clients, subs, vendors and staff. Remove keeps the person on record but hides them.</p>' +
