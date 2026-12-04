@@ -18,7 +18,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040130', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040130";
+(function(){var BUILD="202612040200";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1791,7 +1791,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     // Pre-sale data lives in tabs named "Pre-sale <tab>" (same columns), so builds that don't know about pre-sale jobs never see it. Merged only where pre-sale is turned on.
     if (S.presale) ['Jobs', 'Job financials', 'Budget by cost code', 'Invoices', 'Bills', 'Purchase orders', 'Change orders', 'Schedule', 'Activity', 'New since yesterday', 'Contacts', 'Files', 'Messages'].forEach(function (n) { if (T['Pre-sale ' + n]) T[n] = (T[n] || []).concat(T['Pre-sale ' + n]); });
     DATA.btWhen = snap.when;
-    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: r.who || '', kind: r.kind || 'Update', text: String(r.text).replace(/(^|\s)NOT_READ:\s*/g, '$1').replace(/\s{2,}/g, ' ').trim() }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
+    var nr = function (x) { return String(x == null ? '' : x).replace(/NOT_READ:?/g, ' ').replace(/\s{2,}/g, ' ').trim(); };   // the old sheet marks unread rows with NOT_READ; never show it
+    DATA.newItems = T['New since yesterday'] ? T['New since yesterday'].filter(function (r) { return r.text; }).map(function (r) { var j = jobFor(r.job); return { job: j ? j.id : '', when: r.when, who: nr(r.who), kind: nr(r.kind) || 'Update', text: nr(r.text) }; }).sort(function (a, b) { return String(b.when) > String(a.when) ? 1 : -1; }) : null;
     (T.Jobs || []).forEach(function (r) {   // a Jobs row marked pre-sale becomes a full job with the same screens
       var nm = String(r.job || r.Job || '').trim(); if (!nm || !(/pre[- ]?(sale|con)/i.test(String(r.status || '')) || (snap.tabs['Pre-sale Jobs'] || []).indexOf(r) >= 0) || jobFor(nm)) return;
       var pal = ['#B8B8C2', '#D9A7C7', '#A7C7D9', '#C7D9A7', '#D9C7A7', '#A7D9C7'], c = r.client || '';
@@ -1937,9 +1938,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     // The job list must never silently come back empty: try up to 3 times (now, +1.5 s, +4 s), and if it still fails say so with a Retry button.
     var dashTry = function (n) {
       return fetch(dashUrl, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
-        .then(function (r) { if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
+        .then(function (r) { if (r.status === 401) { var ex = new Error('dash 401'); ex.auth = true; throw ex; } if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
         .then(function (d) { if (!d || !Array.isArray(d.jobs)) throw new Error('dash empty'); return d; })
-        .catch(function (e) { if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
+        .catch(function (e) { if (e && e.auth) { try { var t0 = +sessionStorage.getItem('abf_401') || 0; if (Date.now() - t0 > 60000) { sessionStorage.setItem('abf_401', String(Date.now())); sessionStorage.setItem('abf_note', 'Your saved sign-in on this device is no longer active. Sign in again to continue.'); localStorage.removeItem('abf_k'); var u0 = new URL(location.href); u0.searchParams.delete('k'); location.replace(u0.pathname + (u0.search || '') + u0.hash); } } catch (x) { } throw e; } if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
     };
     var dashBanner = function (show) {
       var b = document.getElementById('dk-dasherr');
@@ -1983,7 +1984,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612030530">
-<script src="auth.js?v=202612040130"></script>
+<script src="auth.js?v=202612040200"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=20261203e"></script>
