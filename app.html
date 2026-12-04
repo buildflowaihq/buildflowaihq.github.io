@@ -285,6 +285,7 @@
   .recA { display:flex; align-items:center; gap:14px; padding:12px 14px; margin:0 0 14px; background:var(--card); border:1.5px solid var(--line); border-radius:16px; color:inherit; text-decoration:none; }
   .recA .dot { flex:none; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid rgba(180,238,58,.45); }
   .recA .dot i { width:16px; height:16px; border-radius:50%; background:var(--coral); }
+  .ideaCard { width:100%; text-align:left; font:inherit; cursor:pointer; }
   .recA:hover .dot { border-color:var(--accent); }
   .recA b { display:block; font-weight:600; font-size:17px; }
   .recA small { display:block; color:var(--muted); font-size:14px; }
@@ -721,6 +722,8 @@
       <h1>Ask BuildFlowAI</h1>
       <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
     </div>
+    <button type="button" class="recA ideaCard" id="ideaCard" hidden><span class="dot"><i style="background:var(--accent)"></i></span><span><b>Suggest an idea</b><small>How could BuildFlowAI work better for you?</small></span></button>
+    <button type="button" class="recA ideaCard" id="ideaRevCard" hidden><span class="dot"><i style="background:var(--accent)"></i></span><span><b id="ideaRevT">Ideas to review</b><small>Only you see this list</small></span></button>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
       <form id="f" novalidate>
@@ -3313,8 +3316,8 @@ window.dashJobMounted = function (el, job) {
     }
     fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d) return;
-      if (d.can_suggest) { $('ideaBtn').hidden = false; $('ideaBtn').onclick = openSuggest; }
-      if (d.can_review) { var n = (d.ideas || []).filter(function (i) { return i.status === 'new'; }).length; $('ideaRev').hidden = false; $('ideaRev').textContent = 'Ideas to review' + (n ? ' (' + n + ')' : ''); $('ideaRev').onclick = function () { fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) { openReview(x.ideas || []); }); }; }
+      if (d.can_suggest) { $('ideaBtn').hidden = false; $('ideaBtn').onclick = openSuggest; $('ideaCard').hidden = false; $('ideaCard').onclick = openSuggest; }
+      if (d.can_review) { var n = (d.ideas || []).filter(function (i) { return i.status === 'new'; }).length; $('ideaRev').hidden = false; $('ideaRev').textContent = 'Ideas to review' + (n ? ' (' + n + ')' : ''); $('ideaRevCard').hidden = false; $('ideaRevT').textContent = 'Ideas to review' + (n ? ' (' + n + ' new)' : ''); $('ideaRevCard').onclick = function () { $('ideaRev').click(); }; $('ideaRev').onclick = function () { fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) { openReview(x.ideas || []); }); }; }
     }).catch(function () { });
   })();
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
