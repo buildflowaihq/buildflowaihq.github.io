@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050030', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050110', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -339,12 +339,13 @@
   .item .auto { font-size:13px; color:var(--muted); margin-top:8px; display:flex; gap:6px; align-items:flex-start; }
   .item .auto svg { flex:none; color:var(--accent); margin-top:2px; }
   .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
-  .acts button { padding:9px 14px; border-radius:12px; border:1.5px solid var(--line); background:transparent; font-size:15px; cursor:pointer; }
+  .acts button { min-height:44px; padding:9px 14px; border-radius:12px; border:1.5px solid var(--line); background:transparent; font-size:15px; cursor:pointer; }
   .acts button.more { margin-left:auto; padding:9px 12px; font-size:18px; line-height:1; }
   .acts button.pri { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
   .acts button:disabled { opacity:.5; }
-  .snz { display:flex; gap:6px; margin-top:8px; }
-  .snz button { flex:1; padding:8px; border-radius:10px; border:1.5px solid var(--line); background:var(--bg); font-size:14px; cursor:pointer; }
+  .snz { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .snz input { flex:1 1 100%; min-width:0; box-sizing:border-box; }
+  .snz button { flex:1 1 72px; min-height:44px; padding:8px; border-radius:10px; border:1.5px solid var(--line); background:var(--bg); font-size:14px; cursor:pointer; }
   .item.ask { border-color:rgba(180,238,58,.5); }
   .item.ask .q { color:var(--accent); font-weight:600; margin-top:8px; }
   .item.finished { opacity:.75; padding:10px 14px; display:flex; align-items:center; gap:10px; }
@@ -846,7 +847,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050030";
+(function(){var BUILD="202612050110";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2090,11 +2091,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612050030"></script>
+<script src="auth.js?v=202612050110"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612050030"></script>
-<script src="finance.js?v=202612050030"></script>
+<script src="entry-confirm.js?v=202612050110"></script>
+<script src="finance.js?v=202612050110"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3224,6 +3225,11 @@ window.dashJobMounted = function (el, job) {
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       var a = document.createElement('div'); a.className = 'acts';
       function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
+      // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
+      function handOff() {
+        if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
+        if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
+      }
       var dcs = parseDecision(t.detail);
       if (dcs && t.status !== 'ask' && t.status !== 'working') {
         var ol = document.createElement('div'); ol.className = 'opts';
@@ -3233,13 +3239,14 @@ window.dashJobMounted = function (el, job) {
           b.onclick = function (ev) { ev.currentTarget.disabled = true; decide(t, o); }; ol.appendChild(b);
         });
         c.appendChild(ol);
+        handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
       } else
       if (t.status === 'ask') {
         // A task that BuildFlowAI can do (an email, a message) and that hasn't been confirmed sent still gets Do it, which opens the draft.
         if (!humanOnly(t)) btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
-        btn('Yes, done', function () { act(t.id, 'yes'); }, humanOnly(t)); btn('Not yet', function () { act(t.id, 'notyet'); });
+        btn('Yes, done', function () { act(t.id, 'yes'); }, humanOnly(t)); btn('Not yet', function () { act(t.id, 'notyet'); }); handOff();
       }
       else if (t.status === 'working') {
         c.insertAdjacentHTML('beforeend', '<div class="q">' + esc(t.note || 'BuildFlowAI is on it.') + '</div>');
@@ -3250,8 +3257,7 @@ window.dashJobMounted = function (el, job) {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
-        if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
-        if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
+        handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
       }
@@ -3263,7 +3269,7 @@ window.dashJobMounted = function (el, job) {
       }
       if (asg.ret === t.id) {
         var rp = document.createElement('div'); rp.className = 'snz';
-        var ri = document.createElement('input'); ri.type = 'text'; ri.placeholder = 'Why? (optional note for ' + assignedBy(t) + ')'; ri.maxLength = 300; ri.setAttribute('aria-label', 'Note for ' + assignedBy(t)); ri.style.cssText = 'flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit';
+        var ri = document.createElement('input'); ri.type = 'text'; ri.placeholder = 'Why? (optional note for ' + assignedBy(t) + ')'; ri.maxLength = 300; ri.setAttribute('aria-label', 'Note for ' + assignedBy(t)); ri.style.cssText = 'padding:9px 12px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit';
         var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Send back'; rb.disabled = asg.busy === t.id; rb.onclick = function () { sendBack(t, ri.value); };
         rp.appendChild(ri); rp.appendChild(rb); c.appendChild(rp);
       }
