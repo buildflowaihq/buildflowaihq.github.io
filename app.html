@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612042346', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612042347', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -846,7 +846,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612042346";
+(function(){var BUILD="202612042347";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2090,11 +2090,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612042346"></script>
+<script src="auth.js?v=202612042347"></script>
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612042346"></script>
-<script src="finance.js?v=202612042346"></script>
+<script src="entry-confirm.js?v=202612042347"></script>
+<script src="finance.js?v=202612042347"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2673,6 +2673,35 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  function finJobPos(job) { return fetch(FINW + '/api/job?job=' + encodeURIComponent(job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || 'Could not read the job. Nothing was changed.'); return r; }); }
+  function proofUpload(job, kind, id, photos) {   // each proof is its own save, so a failed one is reported instead of silently dropped
+    var list = (photos || []).slice(0, 4), bad = 0;
+    return list.reduce(function (p, f, i) { return p.then(function () { return finPost('file/upload', { job: job, kind: kind, id: id, name: f.name || ('proof-of-payment-' + (i + 1)), mime: f.type, data: f.data, stage: 'post' }).then(function (r) { if (!r.ok) bad++; }).catch(function () { bad++; }); }); }, Promise.resolve())
+      .then(function () { return { n: list.length, bad: bad }; });
+  }
+  ACT.proof = {   // proof of payment for a bill that is ALREADY recorded: finds it (PO number, or a word like grading) and attaches the file. Never creates a bill.
+    send: function (v, c, photos) {
+      if (!photos || !photos.length) return Promise.reject(new Error('Attach the proof file first (the Add proof of payment button). Nothing was changed.'));
+      var q = String(v.po || c.po || '').toLowerCase().trim(), vq = String(v.vendor || c.vendor || '').toLowerCase().trim();
+      var words = (q + ' ' + vq).split(/[^a-z0-9-]+/).filter(function (w) { return w.length > 2 && !/^(the|for|bill|proof|payment|and|po)$/.test(w); });
+      if (!words.length) return Promise.reject(new Error('Which PO or bill is this for? Type its number or a word like grading. Nothing was changed.'));
+      return finJobPos(c.job).then(function (r) {
+        var hay = function (o) { return [o.number, o.title, o.vendor && (o.vendor.name || o.vendor)].join(' ').toLowerCase(); };
+        var pos = (r.pos || []).filter(function (p) { return p.status !== 'void'; });
+        var hits = pos.filter(function (p) { var h = hay(p); return words.every(function (w) { return h.indexOf(w) >= 0; }); });
+        if (!hits.length) hits = pos.filter(function (p) { var h = hay(p); return words.some(function (w) { return h.indexOf(w) >= 0; }); });
+        var exactNum = pos.filter(function (p) { return String(p.number || '').toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, ''); });
+        if (exactNum.length === 1) hits = exactNum;
+        if (!hits.length) throw new Error('I could not find a purchase order matching "' + (v.po || v.vendor) + '" on ' + (c.jobName || c.job) + '. Type the PO number in the box. Nothing was changed.');
+        if (hits.length > 1) throw new Error('More than one PO matches: ' + hits.slice(0, 5).map(function (p) { return p.number + ' ' + p.title; }).join('; ') + '. Type the PO number in the box. Nothing was changed.');
+        var po = hits[0];
+        return proofUpload(c.job, 'po', po.id, photos).then(function (u) {
+          if (u.bad === u.n) throw new Error('The file did not attach. Nothing was changed. Try again, or add it in the PO’s Attachments.');
+          return 'Attached ' + (u.n - u.bad) + ' proof file' + (u.n - u.bad > 1 ? 's' : '') + ' to PO ' + po.number + ' (' + po.title + (po.vendor ? ', ' + (po.vendor.name || po.vendor) : '') + ')' + (u.bad ? '; ' + u.bad + ' did not attach' : '') + '. No new bill was created.';
+        });
+      });
+    }
+  };
   ACT.bill = {   // bill pop-up: with a PO named, records the bill on that PO (same as the PO's Record bill button), marked paid by the method given; otherwise saves a bill in the job's Bills inbox. Proof-of-payment photos are saved with the record. Records only; no money moves.
     send: function (v, c, photos) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the bill amount.'));
@@ -2696,11 +2725,19 @@ window.dashJobMounted = function (el, job) {
         if (!po) throw new Error('No purchase order ' + (v.po || c.po) + ' on ' + (c.jobName || c.job) + '. Nothing was recorded.');
         if (po.status !== 'approved') throw new Error('PO ' + po.number + ' is not approved yet, so a bill cannot be recorded on it. Nothing was recorded.');
         var left = Number(po.amount) - Number(po.paid || 0);
+        return finJobPos(c.job).then(function (jb) {   // the same amount is already recorded on this PO: attach the proof to that bill instead of recording it twice
+          var full = (jb.pos || []).filter(function (x) { return x.id === po.id; })[0] || {};
+          var dup = (full.bills || []).filter(function (b) { return Math.abs(Number(b.amount) - amt) < 0.005; })[0];
+          if (!dup) return go();
+          return proofUpload(c.job, 'po', po.id, photos).then(function (u) { return 'PO ' + po.number + ' already has this ' + moneyTxt(amt) + ' bill (' + dup.date + (dup.method ? ', ' + dup.method : '') + '), so I did not record it again.' + (u.n ? ' Proof attached (' + (u.n - u.bad) + ').' : ' Nothing was changed; for a second bill, change the amount.'); });
+        });
+        function go() {
         if (amt > left + 0.004) throw new Error('That is ' + moneyTxt(amt - left) + ' more than what is left on PO ' + po.number + ' (' + moneyTxt(left) + '). Raise the PO first. Nothing was recorded.');
         return finPost('po/act', { job: c.job, id: po.id, action: 'bill', amount: amt, date: ymd, method: v.method || '', ref: String(v.note || '').slice(0, 80) }).then(function (a) {
           if (!a.ok) throw new Error(a.error || 'That did not record. Nothing changed.');
           return proof('po', po.id).then(function (pm) { return 'Recorded a ' + moneyTxt(amt) + ' bill on PO ' + po.number + (po.vendor ? ' (' + po.vendor + ')' : '') + (v.method ? ', paid by ' + v.method + ' on ' + ymd : '') + '. ' + moneyTxt(left - amt) + ' left on the PO.' + pm + ' No money moved from here.'; });
         });
+        }
       });
     }
   };
