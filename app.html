@@ -802,7 +802,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040630";
+(function(){var BUILD="202612040655";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -832,6 +832,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   var $ = function (id) { return document.getElementById(id); };
   var shown = function (j) { return !j.presale || (S.presale && !isSub()); };   // pre-sale jobs show only where the host turns them on
   var openJobs = function () { return DATA.jobs.filter(function (j) { return !j.presale && !j.closed; }); };
+  var allShownJobs = function () { return DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }); };   // "All jobs" views: open jobs plus pre-sale (not for subs)
   var job = function (id) { return DATA.jobs.filter(function (j) { return j.id === id; })[0]; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(c) { return c <= 1 ? '☀️' : c <= 3 ? '☁️' : c <= 48 ? '🌫️' : (c <= 67 || c >= 80) ? '🌧️' : '❄️'; }
@@ -1046,7 +1047,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var all = siteList(ids), multi = ids.length > 1, todo = all.filter(function (x) { return !x.n.done; }), done = all.filter(function (x) { return x.n.done; });
     var jn = ids.length === 1 ? job(ids[0]) : null, od = '', cnt = todo.length;
     return '<section class="card" id="dk-c-site"><div class="ch"><h2>Site notes</h2><span class="dk-src" style="margin:0">' + cnt + ' open</span>' + (jn ? '<button class="link" data-say="Add a site note to ' + esc(jn.name) + ': ">+ Add</button>' : '') + '</div>' +
-      (cnt ? '<ul class="dk-sns">' + od + todo.map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' : '<p class="dk-src">' + (all.length ? 'Nothing open. Nice.' : 'No site notes yet. Record a short voice note on site, say the job and what needs to happen, and it lands here.') + '</p>') +
+      (cnt ? '<ul class="dk-sns">' + od + (multi && !S.snAll ? todo.slice(0, 8) : todo).map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' + (multi && todo.length > 8 ? '<button type="button" class="link" data-snall="1">' + (S.snAll ? 'Show fewer' : 'Show all ' + todo.length) + '</button>' : '') : '<p class="dk-src">' + (all.length ? 'Nothing open. Nice.' : 'No site notes yet. Record a short voice note on site, say the job and what needs to happen, and it lands here.') + '</p>') +
       (done.length ? (S.sdone ? '<ul class="dk-sns">' + done.map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' : '') + '<button type="button" class="link dk-sdl" data-sdone="1">' + (S.sdone ? 'Hide done' : 'Show done (' + done.length + ')') + '</button>' : '') + '</section>';
   }
   var AUD = { internal: 'Internal', client: 'Clients', sub: 'Subs' };
@@ -1310,12 +1311,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var h;
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
-        '<div class="cols"><div>' + rcptCard() + siteNotesHtml(openJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
+        '<div class="cols"><div>' + rcptCard() + siteNotesHtml(allShownJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
         updatesHtml() + (isSub() ? '' : weekHtml(allSched())) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
       return h;
     }
-    var ids = openJobs().map(function (j) { return j.id; });
-    if (p === 'notes') return allHead('Site notes', 'All open jobs') + siteNotesHtml(ids.concat('company'));
+    var ids = allShownJobs().map(function (j) { return j.id; });
+    if (p === 'notes') return allHead('Site notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
     if (p === 'fin') return allHead('Financial', 'Company') + moneyHtml(DATA.money, 'Company money');
@@ -1441,6 +1442,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
+    if ((b = e.target.closest('[data-snall]'))) { S.snAll = !S.snAll; render(); return; }
     if ((b = e.target.closest('[data-addsel]'))) { S.selForm = b.getAttribute('data-addsel'); render(); var st = document.getElementById('sel-title'); if (st) st.focus(); return; }
     if ((b = e.target.closest('[data-selcancel]'))) { S.selForm = ''; render(); return; }
     if ((b = e.target.closest('[data-selsave]'))) {
@@ -2006,7 +2008,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="bell.js?v=202612040130"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612040230"></script>
-<script src="finance.js?v=202612040630"></script>
+<script src="finance.js?v=202612040655"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
