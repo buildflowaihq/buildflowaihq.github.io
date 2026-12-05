@@ -129,5 +129,5 @@
     }).then(loadPending);
   }
   var tries = 0, iv = setInterval(function () { if (mount() || ++tries > 40) { clearInterval(iv); refresh(); setInterval(function () { if (!document.hidden) refresh(); }, 60000); } }, 500);
-  window.__bfBell = { refresh: refresh };
+  window.__bfBell = { refresh: refresh, open: function () { S.open = true; draw(); refresh(); } };
 })();
