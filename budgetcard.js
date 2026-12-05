@@ -23,12 +23,12 @@
   function call(o, method, path, body) {
     return fetch(o.api.replace(/\/$/, '') + '/api/' + path, { method: method, headers: { Authorization: 'Bearer ' + o.key, 'Content-Type': 'text/plain;charset=utf-8' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); });
   }
-  var TAG = { overrun: ['Over', ''], unbudgeted: ['No budget', ''], price_increase: ['Price up', 'price'], change_order: ['Change order', 'co'], savings: ['Under', 'sav'], bills_waiting: ['Bills', ''] };
+  var TAG = { overrun: ['Over', ''], unbudgeted: ['No budget', ''], needs_code: ['Needs a code', 'co'], price_increase: ['Price up', 'price'], change_order: ['Change order', 'co'], savings: ['Under', 'sav'], bills_waiting: ['Bills', ''] };
   var GO = { jcb: ['fbud', 'See budget'], co: ['co', 'See change orders'], bills: ['fbills', 'See bills'] };
   function reasonHtml(r) {
     var t = TAG[r.kind] || ['', ''], goPg = r.open ? 'fpo' : (GO[r.tab] || [])[0], goLab = r.open ? 'See purchase order' : (GO[r.tab] || [])[1];
-    var neg = r.kind === 'savings' ? 'ok' : (r.kind === 'change_order' || r.kind === 'bills_waiting' ? '' : 'neg');
-    return '<li class="r"><div class="rt" data-bbc-t><div><span class="tag ' + t[1] + '">' + esc(t[0]) + '</span>' + esc(r.title) + (r.category ? '<div class="sub">' + esc(r.category) + '</div>' : '') + '</div>' + (r.amount ? '<div class="amt ' + neg + '">' + (r.kind === 'savings' ? '−' : '+') + money(r.amount) + '</div>' : '') + '</div><div class="dt">' + esc(r.detail) + (goPg ? '<br><button type="button" class="go" data-pg="' + goPg + '">' + esc(goLab) + ' →</button>' : '') + '</div></li>';
+    var neg = r.kind === 'savings' ? 'ok' : (r.kind === 'change_order' || r.kind === 'bills_waiting' || r.kind === 'needs_code' ? '' : 'neg');
+    return '<li class="r"><div class="rt" data-bbc-t><div><span class="tag ' + t[1] + '">' + esc(t[0]) + '</span>' + esc(r.title) + (r.suggest ? '<div class="sub">Looks like ' + esc(r.suggest) + '</div>' : (r.category ? '<div class="sub">' + esc(r.category) + '</div>' : '')) + '</div>' + (r.amount ? '<div class="amt ' + neg + '">' + (r.kind === 'savings' ? '−' : (r.kind === 'needs_code' ? '' : '+')) + money(r.amount) + '</div>' : '') + '</div><div class="dt">' + esc(r.detail) + (goPg ? '<br><button type="button" class="go" data-pg="' + goPg + '">' + esc(goLab) + ' →</button>' : '') + '</div></li>';
   }
   function subHtml(s, canFlip) {
     var lp = s.last_paid ? 'Last paid ' + money(s.last_paid.amount) + (s.last_paid.method ? ' by ' + esc(s.last_paid.method) : '') + ' on ' + fdate(s.last_paid.date) : 'No payment recorded here yet';
