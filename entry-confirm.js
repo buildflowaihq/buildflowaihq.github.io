@@ -38,7 +38,7 @@
     },
     schedadd: {
       review: 'quick', area: 'Schedule', noun: 'Schedule item', verb: 'New', confirm: 'Add to schedule',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
       effects: function (c, v) { return ['Adds “' + esc(v.title) + '” to the job’s schedule starting ' + fmtDate(v.start) + ' for ' + esc(v.days) + ' work day(s) (weekends skipped).', 'Shows on the calendar and the agenda. Activity feed records it.']; },
       valid: function (v) { return !v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start) ? 'Add a title and a start date.' : ''; }
     },
@@ -49,11 +49,35 @@
       valid: function (v) { return !v.title.trim() ? 'Give the change order a title.' : !parseCo(v.lines).length ? 'Add at least one item with its cost or its price.' : ''; },
       client: function (c, v, cfg) { var ls = parseCo(v.lines), t = coTotal(ls, cfg); return '<h4>Change Order</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.description) + '</p><table><tr><th>Item</th><th class="r">Price</th></tr>' + ls.map(function (l) { return '<tr><td>' + esc(l.desc) + '</td><td class="r">' + money(coPrice(l, cfg)) + '</td></tr>'; }).join('') + '<tr class="t"><td>Total</td><td class="r">' + money(t) + '</td></tr></table>' + (Number(v.days) ? '<p class="m">Adds ' + esc(v.days) + ' working day(s) to the schedule.</p>' : '') + '<p class="m">Approved for ' + esc((cfg.brand || {}).name || 'the company') + ' by ' + esc((cfg.brand || {}).approver || 'the owner') + '. The client signs to approve.</p>'; }
     },
+    portalinvite: {
+      review: 'full', area: 'Client portal', noun: 'Portal invite', verb: 'Invite', confirm: 'Approve and send invites', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.owners || []).map(function (o) { return o.name + ' <' + o.email + '>'; }).join('\n'), area: 1, ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'note', l: 'Add a note to the email (optional)', v: c.note || '', area: 1 }]; },
+      effects: function (c, v) { var n = (c.owners || []).length; return ['Emails ' + n + ' client' + (n === 1 ? '' : 's') + ' the link to sign in to their portal (see the tab “What the client sees” for the full email).', c.live ? 'The job is already live for its clients.' : 'Marks ' + esc(c.jobName || c.job) + ' live for its clients. Portal emails only reach live jobs.', 'They sign in with a one-time code sent to their email. No password.']; },
+      client: function (c, v) { var body = String(c.body || ''), note = String((v && v.note) || '').trim(); if (note) body = body.replace(/Open it here:/, note + '\n\nOpen it here:'); var link = String(c.link || ''); var h = esc(body); if (link) h = h.split(esc(link)).join('<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link) + '</a>'); return '<p class="m">To: ' + esc((c.owners || []).map(function (o) { return o.email; }).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + h + '</p>'; }
+    },
+    staffinvite: {
+      review: 'full', area: 'Team', noun: 'Login invite', verb: 'Invite', confirm: 'Approve and send invite', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
+      fields: function (c) { return [{ k: 'to', l: 'Sent to', v: (c.name ? c.name + ' <' + c.email + '>' : c.email), ro: 1 }, { k: 'role', l: 'Title', v: c.role_label || c.title || '', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }]; },
+      effects: function (c) { return ['Emails ' + esc(c.name || c.email) + ' a one-use sign-in link, good for 7 days (see “What they see” for the email).', 'Their access does not change. Nothing else is sent.']; },
+      client: function (c) { return '<p class="m">To: ' + esc(c.email) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+    },
     email: {
       review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
       effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from BuildFlowAI in your name to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'An address that is not on the approved list is saved as a draft in Gmail instead of sending.']; },
       client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+    },
+    invite: {
+      review: 'quick', area: 'Calendar', noun: 'Meeting invite', verb: 'Send', confirm: 'Yes, send the invite',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.job, ro: 1, half: 1 }, { k: 'title', l: 'Meeting', v: c.title, ro: 1, half: 1 }, { k: 'when', l: 'When', v: c.when, ro: 1 }].concat((c.people || []).map(function (p, i) { return { k: 'p' + i, l: p.match && !p.match.confirmed ? (p.match.question || 'Is this the right person?') : 'Invited', v: p.name + ' <' + p.email + '>' + (p.match && p.match.source ? '\nFound in: ' + p.match.source : ''), area: 1, ro: 1 }; })).concat([{ k: 'fix', l: 'Not them? Type the right email instead (optional)', v: '' }]); },
+      effects: function (c) { return ['Sends a standard calendar invite from the company address. They can accept, decline or ask for a new time.', 'The person is saved as a contact on this job.']; },
+      valid: function () { return ''; }
+    },
+    invitesent: {
+      review: 'quick', area: 'Calendar', noun: 'Meeting invite', verb: 'Sent', confirm: 'Cancel the invite',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.job, ro: 1, half: 1 }, { k: 'title', l: 'Meeting', v: c.title, ro: 1, half: 1 }, { k: 'when', l: 'When', v: c.when, ro: 1 }, { k: 'who', l: 'Sent to', v: (c.people || []).map(function (p) { return p.name + ' <' + p.email + '> (' + p.response + ')'; }).join('\n'), area: 1, ro: 1 }]; },
+      effects: function () { return ['Already sent. Pressing the button sends a cancel notice and removes it from their calendars.']; },
+      valid: function () { return ''; }
     },
     meeting: {
       review: 'quick', area: 'Calendar', noun: 'Meeting', verb: 'New', confirm: 'Send invite',
@@ -105,9 +129,14 @@
       effects: function (c, v) { return ['Files “' + esc(v.name) + '” in ' + esc(c.jobName || c.job) + (v.folder ? ' / ' + esc(v.folder) : '') + '.', v.portal === 'yes' ? 'Published to the client portal.' : 'Not visible to the client.']; }
     },
     bill: {
-      review: 'quick', area: 'Bills', noun: 'Bill', verb: 'New', confirm: 'Save to Bills inbox',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'note', l: 'Notes', v: c.note, area: 1 }]; },
-      effects: function (c, v) { return ['Saves a draft bill from ' + esc(v.vendor) + ' for ' + money(v.amount) + ' in the Bills inbox.', 'Counts against the job budget only after you approve it there. No payment is made.']; }
+      review: 'quick', area: 'Bills', noun: 'Bill', verb: 'New', confirm: 'Record bill', photos: 1,
+      fields: function (c) { var t = new Date(), td = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'po', l: 'Purchase order (optional)', v: c.po || '', half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'date', l: 'Paid on', v: c.date || td, type: 'date', half: 1 }, { k: 'method', l: 'How it was paid', v: c.method || '', half: 1, select: [['', 'Not paid yet'], ['Zelle', 'Zelle'], ['Check', 'Check'], ['ACH', 'ACH / bank transfer'], ['Card', 'Card'], ['Cash', 'Cash']] }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'note', l: 'Notes / reference', v: c.note, area: 1 }]; },
+      effects: function (c, v) { var where = ' on ' + esc(c.jobName || c.job || 'the job'); var paid = v.method ? ' Marked paid by ' + esc(v.method) + ' on ' + fmtDate(v.date) + '.' : ''; return v.po ? ['Records a ' + money(v.amount) + ' bill against purchase order ' + esc(v.po) + where + (v.vendor ? ' (' + esc(v.vendor) + ')' : '') + '.' + paid, 'It counts against what is left on that PO. Proof of payment you add here is saved with the PO. No money moves from here.'] : ['Saves a bill from ' + esc(v.vendor) + ' for ' + money(v.amount) + where + ' in the Bills inbox.' + paid, 'Proof of payment you add here is saved with the bill. No money moves from here.']; }
+    },
+    proof: {
+      review: 'quick', area: 'Bills', noun: 'Proof of payment', verb: 'Attach', confirm: 'Attach proof', photos: 1,
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'po', l: 'Which PO or bill (number or a word like grading)', v: c.po || '', half: 1 }, { k: 'vendor', l: 'Vendor (if it helps find it)', v: c.vendor || '', half: 1 }, { k: 'note', l: 'Note', v: c.note, area: 1 }]; },
+      effects: function (c, v) { return ['Finds the bill that is already recorded' + (v.po ? ' for ' + esc(v.po) : '') + ' on ' + esc(c.jobName || c.job || 'the job') + ' and attaches your file to it.', 'No new bill is created and nothing is paid. If more than one matches, it asks you for the PO number.']; }
     },
     payment: {
       review: 'full', area: 'Bills', noun: 'Bill payment', verb: 'Record', confirm: 'Record payment', twoStep: true,
@@ -122,9 +151,9 @@
     },
     po: {
       review: 'full', area: 'Purchase Orders', noun: 'Purchase Order', verb: 'New', confirm: 'Save PO', touchesMoney: 1,
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'vendorEmail', l: 'Vendor email', v: c.vendorEmail || '', half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'approve', l: 'After saving', v: 'no', select: [['no', 'Keep as a draft'], ['yes', 'Approve it (owner only)']] }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'vendor', l: 'Vendor', v: c.vendor, half: 1 }, { k: 'vendorEmail', l: 'Vendor email (optional, filled in from your vendor list)', v: c.vendorEmail || '', half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, { k: 'costcode', l: 'Cost code', v: c.costcode || '', half: 1 }, { k: 'approve', l: 'After saving', v: 'no', select: [['no', 'Keep as a draft'], ['yes', 'Approve it (owner only)']] }]; },
       effects: function (c, v) { return v.approve === 'yes' ? ['Saves the purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + ' and approves it.', 'Approved means it counts as a committed cost on the budget. Only an owner can approve.', 'It is NOT emailed to the vendor. Sending it is a separate step on the Purchase Orders page.'] : ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(v.amount) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the vendor until you approve and send it.']; },
-      valid: function (v) { return !String(v.vendor || '').trim() || !String(v.title || '').trim() ? 'Add the vendor and a title.' : !(Number(v.amount) > 0) ? 'Add the cost.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v.vendorEmail || '').trim()) ? 'Add the vendor\u2019s email (a full address). It is only used when you send the PO later.' : ''; }
+      valid: function (v) { return !String(v.vendor || '').trim() || !String(v.title || '').trim() ? 'Add the vendor and a title.' : !(Number(v.amount) > 0) ? 'Add the cost.' : String(v.vendorEmail || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v.vendorEmail || '').trim()) ? 'That email does not look right. Fix it or clear the box (it is only needed to send the PO later).' : ''; }
     },
     budget: {
       review: 'full', area: 'Job Costing Budget', noun: 'Budget change', verb: 'Edit', confirm: 'Change budget', touchesMoney: 1, effectsHead: 'When you change it',
@@ -161,7 +190,7 @@
     if (!T || tc.enabled === false) { el.innerHTML = '<div class="bfc-gone">This kind of entry is not switched on for your company yet.</div>'; return el; }
     var rv = tc.review || T.review || 'full'; if (card.minor && !card.touchesMoney && !card.touchesClient || (rv === 'none' && !card.touchesMoney && !card.touchesClient)) { var mn = document.createElement('div'); mn.className = 'bfc'; mn.innerHTML = '<div class="bfc-body"><b>' + esc(card.summary || (T.effects ? String(T.effects(card, (function(){var q={};T.fields(card).forEach(function(f){q[f.k]=f.v==null?'':String(f.v)});return q})(), cfg)[0]).replace(/<[^>]+>/g, '') : 'Small change')) + '</b><div class="bfc-note" style="margin:6px 0 0">Simple and easy to undo, so no review: applied right away and shown in the activity feed.</div></div>'; el.replaceWith(mn); Promise.resolve(o.execute(card.type, {}, card, {minor: true})).then(function (m) { mn.querySelector('.bfc-note').textContent = '\u2713 ' + m; }, function (e) { mn.querySelector('.bfc-note').textContent = (e && e.message) || 'Not applied.'; }); return mn; }
     var baseLabel = tc.confirm || T.confirm, label = baseLabel, area = tc.area || T.area, noun = tc.noun || T.noun;
-    var compact = rv === 'quick' && !(o.values && Object.keys(o.values).length), vals = {}, fields = T.fields(card), tab = 'details', state = 'edit', armed = 0, photos = [], timer = null, rt = null;
+    var compact = rv === 'quick' && !(o.values && Object.keys(o.values).length), vals = {}, fields = T.fields(card), tab = 'details', state = 'edit', armed = 0, photos = (o.initPhotos && o.initPhotos(card)) || [], timer = null, rt = null;
     var needJob = !card.job && (card.jobs || []).length > 0 && card.type !== 'changeorder';
     if (needJob) { compact = false; fields = fields.map(function (f) { return f.k === 'job' ? { k: 'job', l: 'Job', v: '', half: f.half, select: [['', card.type === 'todo' ? 'No specific job' : 'Pick the job\u2026']].concat(card.jobs.map(function (j) { return [j.id, j.name || j.id]; })) } : f; }); }
     fields.forEach(function (f) { vals[f.k] = (o.values && o.values[f.k] != null) ? o.values[f.k] : (f.v == null ? '' : String(f.v)); });
@@ -204,7 +233,7 @@
         var rp = T.ripple && T.ripple(card, vals);
         if (rp && rp.rows.length) h += '<div class="bfc-rip"><h5>' + esc(rp.head) + '</h5><div class="sc"><table><tr>' + rp.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' + rp.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
         if ((card.attachments || []).length) h += '<div class="bfc-fx" style="background:none;border-style:solid"><h5>Attached (untick to leave one out)</h5>' + card.attachments.map(function (f, i) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--ink)"><input type="checkbox" data-att="' + i + '" style="width:auto"' + (f.off ? '' : ' checked') + '> ' + esc(f.title) + '</label>'; }).join('') + '</div>';
-        if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">Add photos</button><input type="file" accept="image/*" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
+        if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">' + (card.type === 'bill' ? 'Add proof of payment' : 'Add photos') + '</button><input type="file" accept="image/*,application/pdf" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
         var fx = T.effects ? T.effects(card, vals, cfg) : [];
         h += '<div class="bfc-fx' + (hi.hold ? ' hold' : '') + '"><h5>' + esc(T.effectsHead || 'When you press ' + label) + '</h5><ul>' + fx.map(function (x) { return '<li>' + x + '</li>'; }).join('') + (hi.hold ? '<li><b>' + esc(hi.hold) + '</b></li>' : '') + (hi.note ? '<li><b>' + esc(hi.note) + '</b></li>' : '') + '</ul></div>';
       }
@@ -231,6 +260,7 @@
       el.querySelectorAll('[data-cadd]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-cadd'); vals[k] = String(vals[k] || '').replace(/\s+$/, '') + (vals[k] ? '\n' : '') + ' | '; draw(); var ins = el.querySelectorAll('.bfc-clr'); var last = ins[ins.length - 1]; if (last) last.querySelector('input').focus(); }; });
       el.querySelectorAll('[data-att]').forEach(function (cb) { cb.onchange = function () { card.attachments[+cb.getAttribute('data-att')].off = !cb.checked; if (o.onEdit) o.onEdit(vals); }; });
       var pb = el.querySelector('[data-photos]'), pf = el.querySelector('[data-pf]'), pl = el.querySelector('[data-pl]');
+      if (pl && photos.length) pl.textContent = photos.length + ' file' + (photos.length > 1 ? 's' : '') + ' attached (up to 4)';
       if (pb) { pb.onclick = function () { pf.click(); }; pf.onchange = function () { pl.textContent = 'Preparing photos…'; var rd = o.readPhotos || function () { return Promise.resolve([]); }; rd(Array.prototype.slice.call(pf.files, 0, 4)).then(function (d) { photos = d; pl.textContent = d.length ? d.length + ' photo' + (d.length > 1 ? 's' : '') + ' attached (up to 4)' : ''; }); }; }
       el.querySelector('[data-discard]').onclick = function () { state = 'gone'; if (o.onDiscard) o.onDiscard(); draw(); };
       el.querySelector('[data-go]').onclick = confirmNow;

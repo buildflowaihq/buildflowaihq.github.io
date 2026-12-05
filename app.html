@@ -14,11 +14,32 @@
 (function () { try { var u = new URL(location.href), k = u.searchParams.get('k'), s = localStorage.getItem('abf_k'); if (k && s && /^bf_/.test(s) && !/^bf_/.test(k)) { u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { } })();
 </script>
 <script>
+/* Stay signed in on phones: keep a second copy of the saved sign-in (cookie + IndexedDB) and restore it if the phone clears the first copy; ask the phone not to clear this site's storage. Hide the Phone/Desktop switch on a real phone: it always gets the phone layout. */
+(function () {
+  try { if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500) document.documentElement.className += ' bfreal'; } catch (e) { }
+  var K = 'abf_k';
+  function ck(v) { try { if (v == null) document.cookie = K + '=; Max-Age=0; path=/; SameSite=Lax; Secure'; else document.cookie = K + '=' + encodeURIComponent(v) + '; Max-Age=31536000; path=/; SameSite=Lax; Secure'; } catch (e) { } }
+  function rck() { try { var m = document.cookie.match(new RegExp('(?:^|; )' + K + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+  function idb(mode, val, cb) { try { var r = indexedDB.open('bf-keep', 1); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { cb && cb(''); }; r.onsuccess = function () { try { var tx = r.result.transaction('k', mode === 'get' ? 'readonly' : 'readwrite'), os = tx.objectStore('k'); if (mode === 'get') { var g = os.get(K); g.onsuccess = function () { cb && cb(g.result || ''); }; } else { if (val == null) os.delete(K); else os.put(val, K); tx.oncomplete = function () { cb && cb(); }; } } catch (e) { cb && cb(''); } }; } catch (e) { cb && cb(''); } }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+  var cur = ''; try { cur = localStorage.getItem(K) || ''; } catch (e) { }
+  if (/^bf_/.test(cur)) { ck(cur); idb('put', cur); }
+  else if (!new URLSearchParams(location.search).get('k') && new URLSearchParams(location.search).get('signin') !== '1') {
+    var c = rck();
+    if (/^bf_/.test(c)) { try { localStorage.setItem(K, c); } catch (e) { } }
+    else { window.__bfNeedIdb = true; idb('get', null, function (v) { if (/^bf_/.test(v)) { try { localStorage.setItem(K, v); location.reload(); } catch (e) { } } }); }
+  }
+  /* explicit sign-out / "no longer active" removes the copies too */
+  var rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { if (k === K && this === window.localStorage) { ck(null); idb('del', null); } return rm.apply(this, arguments); };
+  var si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === K && this === window.localStorage && /^bf_/.test(v)) { ck(v); idb('put', v); } return si.apply(this, arguments); };
+})();
+</script>
+<script>
 /* ERROR + USAGE LOG (per client, Michael 12/3): lets support see what a person does and what breaks. Events go to the client's own log (chat worker /api/clientlog), batched.
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612040610', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050700', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -136,6 +157,7 @@
   @media (max-width:420px) { .call .lbl { display:none; } .call { padding:8px 10px; } .tabs button { padding:8px 12px; } }
   /* top bar: tabs + Call */
   .top { display:flex; align-items:center; gap:10px; padding:4px 0 10px; }
+  .top > * { flex:none; } .top > .tabs { flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; } .top > .tabs::-webkit-scrollbar { display:none; }
   .tabs { display:flex; background:var(--card); border:1.5px solid var(--line); border-radius:999px; padding:3px; }
   .tabs button { white-space:nowrap; border:0; background:transparent; padding:8px 16px; border-radius:999px; font-size:16px; font-weight:500; color:var(--muted); cursor:pointer; display:flex; align-items:center; gap:6px; }
   .tabs button.on { background:var(--ink); color:var(--bg); }
@@ -163,7 +185,7 @@
   .reqs .ritem .st.done { background:transparent; border-color:var(--line); color:var(--muted); }
   .reqs .ritem .meta { font-size:14px; color:var(--muted); margin-top:6px; }
   .chip a { color:inherit; text-decoration:underline; margin-left:4px; cursor:pointer; }
-  .bfph .call { display:none !important; }
+  .bfph .call, .bfreal .call { display:none !important; }
   .call { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; background:var(--card);
           border:1.5px solid var(--line); font-size:16px; font-weight:500; cursor:pointer; }
   .call svg { color:var(--accent); }
@@ -177,7 +199,9 @@
 
   /* ---------- Chat ---------- */
   .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
-  .hello { flex:1; display:flex; flex-direction:column; justify-content:center; padding:10px 0 8px; }
+  .hello { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px 0 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }   /* scrolls when the keyboard shrinks the screen, so the Ask box is always reachable */
+  .hello > :first-child { margin-top:auto; } .hello > :last-child { margin-bottom:auto; }
+  @media (max-height:640px) { .hello img { display:none; } .hello h1 { font-size:22px; margin-bottom:8px; } }
   .hello img { width:min(230px, 62vw); height:auto; display:block; margin:0 auto 18px; }
   .hello h1 { font-size:28px; font-weight:600; margin:0 0 14px; }
   .chat.talking .hello { display:none; }
@@ -204,6 +228,14 @@
   .mail .sub { font-weight:600; margin:4px 0 8px; }
   .mail .body { white-space:pre-wrap; font-size:15px; color:var(--ink); max-height:240px; overflow:auto; border-top:1px solid var(--line); padding-top:8px; }
   .mail .acts { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .bankc { margin-top:12px; border:1.5px solid #FFC21A; border-radius:14px; background:linear-gradient(180deg,rgba(255,194,26,.10),transparent 70px),var(--card); padding:12px 14px; }
+  .bankc .bh { font-weight:700; font-size:15px; color:#FFD35C; } .bankc .bh .mi { display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%; background:#FFC21A; color:#1A1300; font-size:12px; font-weight:700; margin-right:7px; }
+  .bankc .bs { font-size:12px; color:var(--muted); margin:2px 0 8px; } .bankc h4 { margin:12px 0 4px; font-size:13px; color:#FFD35C; }
+  .bankc .br { border-top:1px solid rgba(255,194,26,.35); padding:8px 0; } .bankc .br .t { display:flex; gap:8px; align-items:flex-start; } .bankc .br input[type=checkbox] { width:22px; height:22px; flex:none; margin-top:2px; accent-color:#FFC21A; }
+  .bankc .br .m { flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere; } .bankc .br .a { font-weight:700; white-space:nowrap; } .bankc .br .n { font-size:12px; color:var(--muted); margin-top:2px; }
+  .bankc select, .bankc input.am { width:100%; box-sizing:border-box; font:inherit; font-size:15px; color:var(--ink); background:var(--bg); border:1.5px solid var(--line); border-radius:10px; padding:7px 8px; margin-top:6px; }
+  .bankc .warn { color:#FF9F7A; font-size:13px; margin:4px 0; } .bankc .go { margin-top:12px; width:100%; padding:12px; border-radius:12px; border:0; background:#FFC21A; color:#1A1300; font-weight:700; font-size:16px; cursor:pointer; } .bankc .go:disabled { opacity:.5; }
+  .bankc .lnk { background:none; border:0; color:#FFD35C; text-decoration:underline; font-size:13px; padding:4px 0; cursor:pointer; } .bankc .okl { color:#FFD35C; font-size:13px; margin:3px 0; } .bankc .badl { color:#FF9F7A; font-size:13px; margin:3px 0; }
   .acard { margin-top:12px; border:1.5px solid var(--line); border-radius:14px; background:var(--card); padding:12px 14px; }
   .acard .h { font-size:13px; color:var(--muted); margin-bottom:8px; font-weight:600; }
   .acard label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
@@ -225,6 +257,21 @@
   .typing i { display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--muted); animation:blink 1.2s infinite; }
   .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
   @keyframes blink { 0%,80%,100% { opacity:.25; } 40% { opacity:1; } }
+  .ideabulb { position:relative; }
+  .ideabulb .ib { position:absolute; top:1px; right:0; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--accent); color:var(--bg); font-size:11px; font-weight:700; line-height:17px; text-align:center; }
+  .ideaseg { display:flex; gap:6px; margin:6px 0 10px; } .ideaseg button { flex:1; padding:9px 10px; border-radius:999px; border:1.5px solid var(--line); background:transparent; color:var(--muted); font-size:15px; cursor:pointer; } .ideaseg button.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .ideamod { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:flex-start; justify-content:center; padding-top:env(safe-area-inset-top,0); }
+  .ideamod .box { background:var(--card,#fff); color:inherit; width:min(560px,100%); max-height:100vh; max-height:100dvh; overflow:auto; border-radius:0 0 18px 18px; padding:18px 16px 22px; }   /* sits at the TOP so a phone keyboard never covers the text */
+  .ideamod h2 { margin:0 0 4px; font-size:19px; } .ideamod p { margin:4px 0 10px; font-size:14px; color:var(--muted); }
+  .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
+  .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
+  .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; }
+  .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+  .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
+  .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
+  .ideamod .err { color:#b00020; font-size:14px; }
+  @media (max-height:520px) { .ideamod textarea { min-height:90px; } .ideamod .box { padding:10px 14px 12px; } .ideamod p { display:none; } }
   .newchat { display:none; margin:2px auto 0; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
   .chat.talking .newchat { display:block; }
 
@@ -247,6 +294,7 @@
   @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(180,238,58,.5); } 50% { box-shadow:0 0 0 10px rgba(180,238,58,0); } }
   .tool.rec { display:none; }
   .chat.talking .tool.rec { display:flex; }
+  .tool.rec { width:auto; padding:0 12px 0 10px; gap:7px; border-radius:999px; font-size:14px; color:var(--muted); text-decoration:none; }
   .tool.rec i { width:12px; height:12px; border-radius:50%; background:var(--coral); box-shadow:0 0 0 3px rgba(180,238,58,.35); }
   .hint { font-size:14px; color:var(--muted); margin:4px 6px 0; }
   .plusmenu { display:flex; gap:8px; padding:6px 0 0; }
@@ -277,12 +325,13 @@
   .recA { display:flex; align-items:center; gap:14px; padding:12px 14px; margin:0 0 14px; background:var(--card); border:1.5px solid var(--line); border-radius:16px; color:inherit; text-decoration:none; }
   .recA .dot { flex:none; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid rgba(180,238,58,.45); }
   .recA .dot i { width:16px; height:16px; border-radius:50%; background:var(--coral); }
+  .ideaCard { width:100%; text-align:left; font:inherit; cursor:pointer; }
   .recA:hover .dot { border-color:var(--accent); }
   .recA b { display:block; font-weight:600; font-size:17px; }
   .recA small { display:block; color:var(--muted); font-size:14px; }
 
   /* ---------- To-do ---------- */
-  .todo { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:4px 0 max(30px, env(safe-area-inset-bottom)); }
+  .todo { flex:1; min-height:0; overflow-x:hidden; touch-action:pan-y; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:4px 0 max(30px, env(safe-area-inset-bottom)); }
   #dash { --dash-top:120px; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
   .todo h1 { font-size:26px; font-weight:600; margin:6px 0 4px; }
   .todo .sub { color:var(--muted); font-size:15px; margin:0 0 14px; }
@@ -290,20 +339,25 @@
   .filters button { padding:6px 14px; border-radius:999px; border:1.5px solid var(--line); background:transparent; font-size:15px; color:var(--muted); cursor:pointer; }
   .filters button.on { border-color:var(--ink); color:var(--ink); }
   .sec { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:18px 2px 8px; }
-  .item { background:var(--card); border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
+  .todo, .todo .item, .todo .item * { min-width:0; overflow-wrap:anywhere; }
+  .todo .item img, .todo .item iframe, .todo .item table { max-width:100%; }
+  .item { background:var(--card); max-width:100%; box-sizing:border-box; border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
   .item.urgent { border-left:4px solid var(--coral); }
+  .item.money { border-left:4px solid #FFC21A; background:linear-gradient(90deg,rgba(255,194,26,.12),transparent 60%),var(--card); }
+  .item .mi { display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%; background:#FFC21A; color:#1A1300; font-size:12px; font-weight:700; margin-right:7px; vertical-align:1px; }
   .item .t { font-weight:600; font-size:18px; line-height:1.3; }
   .item .meta { font-size:14px; color:var(--muted); margin-top:3px; }
   .item .d { font-size:15px; color:#CFCCC3; margin-top:8px; }
   .item .auto { font-size:13px; color:var(--muted); margin-top:8px; display:flex; gap:6px; align-items:flex-start; }
   .item .auto svg { flex:none; color:var(--accent); margin-top:2px; }
   .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
-  .acts button { padding:9px 14px; border-radius:12px; border:1.5px solid var(--line); background:transparent; font-size:15px; cursor:pointer; }
+  .acts button { min-height:44px; padding:9px 14px; border-radius:12px; border:1.5px solid var(--line); background:transparent; font-size:15px; cursor:pointer; }
   .acts button.more { margin-left:auto; padding:9px 12px; font-size:18px; line-height:1; }
   .acts button.pri { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
   .acts button:disabled { opacity:.5; }
-  .snz { display:flex; gap:6px; margin-top:8px; }
-  .snz button { flex:1; padding:8px; border-radius:10px; border:1.5px solid var(--line); background:var(--bg); font-size:14px; cursor:pointer; }
+  .snz { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .snz input { flex:1 1 100%; min-width:0; box-sizing:border-box; }
+  .snz button { flex:1 1 72px; min-height:44px; padding:8px; border-radius:10px; border:1.5px solid var(--line); background:var(--bg); font-size:14px; cursor:pointer; }
   .item.ask { border-color:rgba(180,238,58,.5); }
   .item.ask .q { color:var(--accent); font-weight:600; margin-top:8px; }
   .item.finished { opacity:.75; padding:10px 14px; display:flex; align-items:center; gap:10px; }
@@ -448,6 +502,7 @@
 .dash .rm li{padding:9px 0;border-top:1px solid var(--line2);font-size:14px}
 .dash .rm li:first-child{border-top:0}
 .dash .rm small{display:block;color:var(--muted);font-size:13px}
+.dash .jd-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px;margin:8px 0}.dash .jd-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--faint)}.dash .jd-f input,.dash .jd-f select{font:16px/1.3 inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit}.dash .ch .dk-chip{margin-left:auto}
 .dash .kv{display:grid;grid-template-columns:110px 1fr;gap:9px 12px;margin:0;font-size:14px}
 .dash .kv dt{color:var(--faint);font-size:13px;padding-top:1px}
 .dash .kv dd{margin:0}
@@ -693,7 +748,7 @@
     <div class="tabs" role="tablist">
       <button type="button" id="tabChat" class="on" role="tab">Ask BF</button>
       <button type="button" id="tabReq" role="tab" hidden>Requests</button><!-- Requests tab retired 2026-11-24 (SUPERSEDED): asks are filed in their real place, waiting questions are To-do cards, what BuildFlow did shows in the Home Activity Feed. Data kept. -->
-      <button type="button" id="tabDash" role="tab">Dashboard</button>
+      <button type="button" id="tabDash" role="tab">Dash</button>
       <button type="button" id="tabTodo" role="tab">To-do <span class="badge" id="todoCount" hidden></span></button>
       <a id="tabOwner" class="ownerTab" href="https://claude.ai/artifact/DP2UrvnCcBbyLDq4NuEPYz" target="_blank" rel="noopener" hidden>Desk</a>
     </div>
@@ -712,6 +767,7 @@
       <img src="icons/logo.png" alt="BuildFlowAI, AI Business Builder">
       <h1>Ask BuildFlowAI</h1>
       <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
+      <button type="button" class="recA ideaCard" id="ideaCard" hidden><span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span><b>Suggest an idea</b><small id="ideaCardSub">How could BuildFlowAI work better for you?</small></span></button>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
@@ -726,8 +782,9 @@
         <div class="tools">
           <button class="tool" id="plus" type="button" aria-label="Add photos or files"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M11 4v14M4 11h14"/></svg></button>
           <button class="tool" id="mic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-          <a class="tool rec" href="#record" data-rec aria-label="Record a meeting" title="Record a meeting"><i></i></a>
+          <a class="tool rec" href="#record" data-rec aria-label="Record a meeting" title="Record a meeting"><i></i><span>Record</span></a>
           <span class="spacer"></span>
+          <button class="tool ideabulb" id="ideaBtn" type="button" aria-label="Suggest an idea" title="Suggest an idea" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="ib" id="ideaBadge" hidden></span></button>
           <button class="newchat" id="newchat" type="button">New chat</button>
         </div>
         <div class="plusmenu" id="plusMenu" hidden>
@@ -802,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612040730";
+(function(){var BUILD="202612050700";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1236,7 +1293,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // Web meeting button: Michael (as before) and any staff login whose role allows it (setting schedule_meetings, per client and per person). Never subs.
   function canMeet() { var r = roleOf(); if (!r || r === 'sub') return false; if (DATA.me && DATA.me.trade) return false; var p = window.__bfPerms || {}; return p.schedule_meetings !== false; }
   function meetOn() { if (S.real && !S.ro && canMeet()) { S.real.lead = true; S.lead = true; } }
-  window.dashRole = function () { try { meetOn(); if (DATA && DATA.jobs) render(); } catch (e) { } };
+  window.dashRole = function () { try { meetOn(); if (!S.views && S.real && /^(owner|admin|operator)$/.test(roleOf())) { var pp = [['kyle', 'Kyle'], ['mary', 'Mary'], ['sam', 'Sam'], ['julio', 'Julio'], ['tony', 'Tony']]; S.views = pp.map(function (x) { return { id: x[0], name: x[1], presale: true }; }); if (!S.views.some(function (x) { return x.id === S.real.id; })) S.views.unshift({ id: S.real.id, name: S.real.name, lead: S.real.lead, contract: S.real.contract, presale: S.real.presale }); } if (DATA && DATA.jobs) render(); } catch (e) { } };   /* owners can look at the app as any teammate (read-only), like Michael */
   // Deep link read once at load (the shell may change or ignore the URL later): applies to the first render of that job.
   var BOOT = null; try { var bq = new URLSearchParams(location.search), bc = bq.get('dc'); if (bc && DCMAP[bc]) { BOOT = { page: DCMAP[bc], job: bq.get('job') || bq.get('dv') || '', t: Date.now() }; } } catch (e) { }
   function curPage() {
@@ -1247,7 +1304,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return pg;
   }
   // ---- Layout: phone or desktop, auto by screen width, person can override (remembered) ----
-  function isM() { var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) { } if (l === 'm') return true; if (l === 'd') return false; return window.innerWidth <= 720; }
+  function realPhone() { try { return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500; } catch (e) { return false; } }   /* a real phone is always the phone layout, even when its browser asks for the desktop site or an old Desktop choice was saved */
+  function isM() { if (realPhone()) return true; var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) { } if (l === 'm') return true; if (l === 'd') return false; return window.innerWidth <= 720; }
   function setLayoutLabel() { var b = document.getElementById('call'); if (!b) return; var l = b.querySelector('.lbl'); if (l) l.textContent = isM() ? 'Desktop' : 'Phone'; b.setAttribute('aria-label', isM() ? 'Switch to desktop view' : 'Switch to phone view'); }
   window.dashToggleLayout = function () { try { localStorage.setItem('dk-layout', isM() ? 'd' : 'm'); } catch (e) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; setLayoutLabel(); try { if (DATA && DATA.jobs) render(); } catch (e) { } };
   setLayoutLabel();
@@ -1303,7 +1361,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0];
     return '<div class="dk-top"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-mopen="1">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function allPage(p) {
@@ -1346,10 +1404,31 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return jobHead(j) + b;
   }
   // Old-system "Job details" form fields, read-only here.
+  // Owners and admins edit a job's details by hand (same fields as Ask BF can change). Saved through /api/dash/jobdetails; the server refuses anyone else.
+  function canEditJob() { return !S.ro && /^(owner|admin|operator)$/.test(roleOf()); }
+  function pmOf(j) { var c = (j.contacts || []).filter(function (x) { return /^project manager$/i.test(x[0]); })[0]; return c ? { name: c[1] || '', email: c[2] || '', phone: c[3] || '' } : { name: '', email: '', phone: '' }; }
+  function jobEditHtml(j) {
+    var d = j.jd || {}, pm = pmOf(j), fld = function (id, label, val, ph, type) { return '<label class="jd-f"><span>' + label + '</span><input id="jd-' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off"></label>'; };
+    var names = {}; Object.keys(PEOPLE || {}).forEach(function (k) { if (k !== 'contractorName') names[k.charAt(0).toUpperCase() + k.slice(1)] = 1; });
+    (((DATA.history || {}).company || {}).contacts || []).forEach(function (c) { if (c && c.name && /internal|staff|team|manager|owner|office|coordinator/i.test(c.role || '')) names[c.name] = 1; });
+    var st = ['Open', 'Presale', 'Closed', 'On hold'], cur = d.status || (j.presale ? 'Presale' : j.closed ? 'Closed' : 'Open');
+    return '<section class="card" id="dk-jdedit"><div class="ch"><h2>Edit job details</h2></div><div class="jd-g">' +
+      fld('name', 'Job name', j.name) + fld('client', 'Clients', j.client) + fld('addr', 'Street address', j.addr) + fld('city', 'City', j.city) + fld('zip', 'Zip code', j.zip) +
+      fld('stage', 'Stage (shown on the job)', j.stage) +
+      '<label class="jd-f"><span>Status</span><select id="jd-status" data-o="' + esc(cur) + '">' + st.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+      fld('prefix', 'Prefix', d.prefix) + fld('price', 'Contract price', d.price, '$0.00') + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
+      fld('pstart', 'Projected start', d.pstart) + fld('astart', 'Actual start', d.astart) + fld('pend', 'Projected completion', d.pend) + fld('aend', 'Actual completion', d.aend) + fld('color', 'Schedule color', d.color || j.color) +
+      '</div><h3>Project manager</h3><div class="jd-g"><label class="jd-f"><span>Name</span><input id="jd-pmname" list="jd-pmlist" value="' + esc(pm.name) + '" placeholder="Pick or type a name" autocomplete="off"></label><datalist id="jd-pmlist">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      fld('pmphone', 'Phone (shown to the client)', pm.phone, '', 'tel') + fld('pmemail', 'Email', pm.email, '', 'email') + '</div>' +
+      '<p class="dk-src">Leave the project manager name empty to clear it. The client portal shows the name and phone. Changes are saved to this job only.</p>' +
+      '<p><button type="button" class="dk-chip" data-jdsave="' + esc(j.id) + '">Save</button> <button type="button" class="dk-chip" data-jdcancel="1">Cancel</button></p></section>';
+  }
   function jobInfoHtml(j) {
     var d = j.jd || {}, row = function (k, v) { return '<dt>' + k + '</dt><dd>' + (v ? esc(v) : '<span class="dk-src">—</span>') + '</dd>'; };
     var st = j.presale ? 'Presale' : j.closed ? 'Closed' : 'Open';
-    return '<section class="card"><div class="ch"><h2>Job information</h2></div><dl class="kv">' + row('Prefix', d.prefix) + row('Status', d.status || st) + row('Contract price', d.price) + row('Type', d.type) + row('Contract type', d.contract) + '</dl></section>' +
+    if (S.jdEdit === j.id && canEditJob()) return jobEditHtml(j);
+    var pm = pmOf(j), edit = canEditJob() ? '<button type="button" class="dk-chip" data-jdedit="' + esc(j.id) + '">Edit</button>' : '';
+    return '<section class="card"><div class="ch"><h2>Job information</h2>' + edit + '</div><dl class="kv">' + row('Prefix', d.prefix) + row('Status', d.status || st) + row('Contract price', d.price) + row('Type', d.type) + row('Contract type', d.contract) + row('Project manager', pm.name ? pm.name + (pm.phone ? ' · ' + pm.phone : '') : '') + '</dl></section>' +
       '<section class="card"><div class="ch"><h2>Schedule</h2></div><dl class="kv">' + row('Projected start', d.pstart) + row('Actual start', d.astart) + row('Projected completion', d.pend) + row('Actual completion', d.aend) + row('Schedule color', d.color) + row('Work days', d.work || 'Monday, Tuesday, Wednesday, Thursday, Friday') + '</dl></section>';
   }
   function ctHead(t) { return '<div class="dk-top"><div><h1>' + t + '</h1></div></div>'; }
@@ -1443,6 +1522,25 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
     if ((b = e.target.closest('[data-snall]'))) { S.snAll = !S.snAll; render(); return; }
+    if ((b = e.target.closest('[data-jdedit]'))) { S.jdEdit = b.getAttribute('data-jdedit'); render(); return; }
+    if (e.target.closest('[data-jdcancel]')) { S.jdEdit = ''; render(); return; }
+    if ((b = e.target.closest('[data-jdsave]'))) {
+      var jid = b.getAttribute('data-jdsave'), jb = job(jid), g = function (k) { return ((document.getElementById('jd-' + k) || {}).value || '').trim(); }, ch = function (k) { var el = document.getElementById('jd-' + k); return !!el && el.value !== (el.tagName === 'SELECT' ? el.getAttribute('data-o') : el.defaultValue); };
+      if (!jb) return; if (!g('name')) { toast('A job needs a name.'); return; }
+      var fields = { jd: {} };   // only what was changed in the form is sent, so saving never rewrites a field you did not touch
+      ['name', 'client', 'addr', 'city', 'zip', 'stage'].forEach(function (k) { if (ch(k)) fields[k] = g(k); });
+      ['status', 'prefix', 'price', 'type', 'contract', 'pstart', 'astart', 'pend', 'aend', 'color'].forEach(function (k) { if (ch(k)) fields.jd[k] = g(k); });
+      if (!Object.keys(fields.jd).length) delete fields.jd;
+      var op = pmOf(jb), npm = { name: g('pmname'), phone: g('pmphone'), email: g('pmemail') };
+      if (npm.name !== op.name || npm.phone !== op.phone || npm.email !== op.email) fields.pm = npm.name ? npm : null;
+      if (!Object.keys(fields).length) { S.jdEdit = ''; render(); toast('Nothing changed.'); return; }
+      b.disabled = true;
+      fetch(S.base + '/api/dash/jobdetails', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: jid, fields: fields }) })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.status); return d; }); })
+        .then(function (d) { if (d.job) Object.keys(d.job).forEach(function (k) { jb[k] = d.job[k]; }); S.jdEdit = ''; render(); toast(d.changed && d.changed.length ? 'Job details saved.' : 'Nothing changed.'); })
+        .catch(function (e) { b.disabled = false; toast('Couldn’t save: ' + (e && e.message ? e.message : 'try again') + '.'); });
+      return;
+    }
     if ((b = e.target.closest('[data-addsel]'))) { S.selForm = b.getAttribute('data-addsel'); render(); var st = document.getElementById('sel-title'); if (st) st.focus(); return; }
     if ((b = e.target.closest('[data-selcancel]'))) { S.selForm = ''; render(); return; }
     if ((b = e.target.closest('[data-selsave]'))) {
@@ -1523,6 +1621,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     e.preventDefault();
     if (e.target.id === 'dash-addd') { saveDate(e.target); return; }
     var fm = e.target.getAttribute('data-form'); if (fm) { if (fm === 'lead') reviewLead(e.target); else if (fm === 'meet') reviewMeet(e.target); else reviewContract(e.target); return; }
+    if (!e.target.matches || !e.target.matches('form[data-qa]')) return;   // only the To-Do box files a to-do; Finance, comment and other forms handle their own submit (a Record bill amount used to land here as "Add to my to-do: 8000")
     var i = e.target.querySelector('input'), t = i.value.trim(); if (!t) return;
     i.value = '';
     if (window.chatDraft) window.chatDraft('Add to my to-do: ' + t); else toast('Couldn’t open Chat.');
@@ -1890,7 +1989,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var h = it.map(function (i) {
       var d = function (x) { return x ? dayName(x, { weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
       var jb = job(i.job); 
-      return '<li><div><b>' + esc(i.title) + '</b><small>' + esc(jb ? jb.name : '') + (jb ? ' · ' : '') + d(i.start) + (i.end && i.end !== i.start ? ' to ' + d(i.end) : '') + '</small></div>' +
+      return '<li><div><b>' + esc(i.titleClean || i.title) + '</b><small>' + esc(jb ? jb.name : '') + (jb ? ' · ' : '') + d(i.start) + (i.timeLabel ? ' · ' + esc(i.timeLabel) : '') + (i.end && i.end !== i.start ? ' to ' + d(i.end) : '') + '</small></div>' +
         (i.confirmed ? '<span class="tag">Confirmed</span>' : '<button type="button" class="dk-chip" data-mconf="' + esc(i.id) + '" data-mjob="' + esc(i.job) + '">Confirm</button>') + '</li>';
     }).join('');
     return '<section class="card"><div class="ch"><h2>My schedule</h2></div><ul class="ag">' + (h || '<div class="none">' + (S.mine ? esc(S.mineErr || 'Nothing scheduled for you yet') : 'Loading…') + '</div>') + '</ul></section>';
@@ -1942,7 +2041,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     DATA.me = { id: who, name: who ? who.charAt(0).toUpperCase() + who.slice(1) : '' };
     if (opts.trade) DATA.me.trade = String(opts.trade);
     S.views = (opts.viewAs && opts.viewAs.length) ? opts.viewAs : null;   // [{id,name,lead,contract}] people this person may view as
-    S.ro = false; S.real = { id: DATA.me.id, name: DATA.me.name, lead: S.lead, contract: S.contract, presale: S.presale };
+    S.ro = false; S.real = { id: DATA.me.id, name: DATA.me.name, lead: S.lead, contract: S.contract, presale: S.presale }; try { window.dashRole(); } catch (e) { }
     meetOn();
     if (opts.tz) S.tz = opts.tz;
     S.presale = !!opts.presale;   // show Pre-sale jobs (Michael only until reviewed)
@@ -1983,7 +2082,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       .then(function () { var gj = new URLSearchParams(location.search).get('job'); if (gj && (gj === 'list' || job(gj))) S.view = gj; render(); loadCal(); loadSnap(); loadFin(); });
     if (dl) {
       var go = 0, tryGo = function () {
-        var tb = Array.prototype.slice.call(document.querySelectorAll('nav button, [role=tab], .tabs button, header button')).filter(function (b) { return /^\s*Dashboard\s*$/.test(b.textContent); })[0];
+        var tb = Array.prototype.slice.call(document.querySelectorAll('nav button, [role=tab], .tabs button, header button')).filter(function (b) { return /^\s*Dash(board)?\s*$/.test(b.textContent); })[0];
         if (tb && !root.offsetParent) tb.click();
         if (dl.m && root.offsetParent && !S.ro) { dl.m = false; try { openDlg('meet', job(dl.j) ? dl.j : ''); } catch (e) { } }
         var c = dl.c && document.getElementById('dk-c-' + dl.c);
@@ -2003,12 +2102,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612040230">
-<script src="auth.js?v=202612040200"></script>
-<script src="bell.js?v=202612040130"></script>
+<link rel="stylesheet" href="finance.css?v=202612050231">
+<script src="auth.js?v=202612050231"></script>
+<script src="bell.js?v=202612050231"></script>
 <script src="workweek.js?v=1"></script>
-<script src="entry-confirm.js?v=202612040230"></script>
-<script src="finance.js?v=202612040655"></script>
+<script src="entry-confirm.js?v=202612050231"></script>
+<script src="finance.js?v=202612050231"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2045,7 +2144,7 @@ window.dashJobMounted = function (el, job) {
     document.querySelector('.app').classList.toggle('wide', tab === 'dash');
     if (tab === 'todo') loadTodos();
     if (tab === 'dash') { try { if (window.BFFinance && window.BFFinance.refresh) window.BFFinance.refresh(); } catch (e) { } }
-    if ((tab === 'dash' || tab === 'todo') && !dashReady && window.dashInit) { dashReady = true; var __go = function () { window.__bfMe = String(me || '').toLowerCase(); window.dashInit({ presale: true, key: key, api: CHAT, cal: CAL, who: String(me || '').toLowerCase(), lead: String(me || '').toLowerCase() === 'michael', wx: { lat: 34.19, lon: -118.13 }, fin: 'https://kdb-finance.mekovacs22.workers.dev', tz: 'America/Los_Angeles', viewAs: (String(me || '').toLowerCase() === 'michael' ? [{ id: 'michael', name: 'Michael', lead: true, contract: true, presale: true }, { id: 'kyle', name: 'Kyle', presale: true }, { id: 'mary', name: 'Mary', presale: true }, { id: 'sam', name: 'Sam', presale: true }] : undefined) }); }; if (!me) { try { var __o = JSON.parse(localStorage.getItem('abf_me') || '{}'); if (__o && __o.k === String(key).slice(-6) && __o.me) me = __o.me; } catch (e) { } } if (me) { __go(); if (tab === 'dash') loadTodos(); } else { var __p = loadTodos(); Promise.resolve(__p).then(__go, __go); } }
+    if ((tab === 'dash' || tab === 'todo') && !dashReady && window.dashInit) { dashReady = true; var __go = function () { window.__bfMe = String(me || '').toLowerCase(); window.dashInit({ presale: true, key: key, api: CHAT, cal: CAL, who: String(me || '').toLowerCase(), lead: String(me || '').toLowerCase() === 'michael', wx: { lat: 34.19, lon: -118.13 }, fin: 'https://kdb-finance.mekovacs22.workers.dev', tz: 'America/Los_Angeles', viewAs: (String(me || '').toLowerCase() === 'michael' ? [{ id: 'michael', name: 'Michael', lead: true, contract: true, presale: true }, { id: 'kyle', name: 'Kyle', presale: true }, { id: 'mary', name: 'Mary', presale: true }, { id: 'sam', name: 'Sam', presale: true }, { id: 'julio', name: 'Julio', presale: true }, { id: 'tony', name: 'Tony', presale: true }] : undefined) }); }; if (!me) { try { var __o = JSON.parse(localStorage.getItem('abf_me') || '{}'); if (__o && __o.k === String(key).slice(-6) && __o.me) me = __o.me; } catch (e) { } } if (me) { __go(); if (tab === 'dash') loadTodos(); } else { var __p = loadTodos(); Promise.resolve(__p).then(function () { if (me) return; return fetch(CHAT + '/api/me', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { var f = String((d && d.name) || '').trim().split(/\s+/)[0]; if (f) me = f; }).catch(function () { }); }).then(__go, __go); } /* if the to-do service does not answer, the sign-in service still knows who this is: never open the dashboard as nobody */ }
   }
   window.showTab = show;
   window.bfSendMail = function (to, subject, body) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: [] } }) }).then(function (r) { return r.json(); }); };
@@ -2199,6 +2298,7 @@ window.dashJobMounted = function (el, job) {
       cp.onclick = function () { try { navigator.clipboard.writeText((m.subject ? 'Subject: ' + m.subject + '\n\n' : '') + (m.body || '')); cp.textContent = 'Copied'; } catch (e) {} };
       ma.appendChild(go); ma.appendChild(cp); mc.appendChild(ma); b.appendChild(mc);
     }
+    if (msg.bank) drawBank(b, msg);
     if (msg.card) drawCard(b, msg);
     if (msg.retry && !msg.req) {
       var rq = document.createElement('div'); rq.className = 'maybe';
@@ -2339,37 +2439,51 @@ window.dashJobMounted = function (el, job) {
             var sel = document.createElement('select'); sel.style.cssText = 'margin:8px 8px 0 0;padding:8px;border-radius:10px;font:inherit;max-width:100%';
             var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a job'; sel.appendChild(o0);
             jobs.forEach(function (j) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; if (j.id === job) o.selected = true; sel.appendChild(o); });
-            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'Next'; go.onclick = function () { if (!sel.value) return; job = sel.value; chip(); clearInterval(timer); cnt.textContent = 'Check the switches, then tap File photos.'; };
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'chip'; go.textContent = 'Next'; go.onclick = function () { if (!sel.value) return; job = sel.value; chip(); if (!canShow) clearInterval(timer); };
             box.appendChild(sel); box.appendChild(go);
           }
           var cnt = document.createElement('span'); cnt.className = 'fine'; cnt.style.cssText = 'display:block;margin-top:8px';
           function pause() { clearInterval(timer); cnt.textContent = 'Tap File photos when you are ready.'; }
-          function toggles(host) {   // one "Show to client" switch per photo, off by default; the note has its own switch when there is one
-            if (!canShow) return;
-            var grid = document.createElement('div'); grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 2px';
-            data.forEach(function (d) {
-              var c = document.createElement('label'); c.style.cssText = 'display:block;width:96px;font-size:12px;color:#A9A79F;cursor:pointer';
-              var im = document.createElement('img'); im.src = 'data:' + d.type + ';base64,' + d.data; im.alt = ''; im.style.cssText = 'display:block;width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #33373D';
-              var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px';
-              var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.client; cb.onchange = function () { d.client = cb.checked; pause(); };
-              var t = document.createElement('span'); t.textContent = 'Show to client';
-              row.appendChild(cb); row.appendChild(t); c.appendChild(im); c.appendChild(row); grid.appendChild(c);
+          var noteSet = false, nowBtn = null;
+          function ready() { return !canShow || (data.every(function (d) { return d.client === true || d.client === false; }) && (!what || noteSet)); }
+          function sync() { if (nowBtn) { nowBtn.disabled = !ready(); nowBtn.style.opacity = ready() ? '1' : '.45'; } cnt.textContent = ready() ? 'Ready. Tap File photos.' : 'Choose who can see each one first. Nothing is filed until you tap File photos.'; }
+          function pair(get, set, onChange) {   // two buttons, nothing chosen until the person taps one
+            var w = document.createElement('div'); w.style.cssText = 'display:flex;gap:6px;margin-top:4px'; var bs = [];
+            [[true, 'Client can see'], [false, 'Team only']].forEach(function (o) {
+              var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = o[1]; b.style.cssText = 'padding:6px 10px;font-size:12px';
+              b.onclick = function () { set(o[0]); paint(); onChange(); }; w.appendChild(b); bs.push([b, o[0]]);
             });
-            host.appendChild(grid);
+            function paint() { var v = get(); bs.forEach(function (x) { var on = v === x[1]; x[0].style.outline = on ? '2px solid #D4AF37' : 'none'; x[0].style.fontWeight = on ? '700' : '400'; }); }
+            w.paint = paint; paint(); return w;
+          }
+          function toggles(host) {   // every photo needs an explicit choice (client can see / team only); nothing is preselected and nothing files by itself
+            if (!canShow) return;
+            var ps = [], grid = document.createElement('div'); grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 2px';
+            var all = document.createElement('div'); all.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#A9A79F';
+            all.appendChild(document.createTextNode('All of them: '));
+            [[true, 'Client can see'], [false, 'Team only']].forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.style.cssText = 'padding:6px 10px;font-size:12px'; b.textContent = o[1]; b.onclick = function () { data.forEach(function (d) { d.client = o[0]; }); ps.forEach(function (p) { p.paint(); }); sync(); }; all.appendChild(b); });
+            data.forEach(function (d) {
+              var c = document.createElement('div'); c.style.cssText = 'display:block;width:150px;font-size:12px;color:#A9A79F';
+              var im = document.createElement('img'); im.src = 'data:' + d.type + ';base64,' + d.data; im.alt = ''; im.style.cssText = 'display:block;width:150px;height:100px;object-fit:cover;border-radius:10px;border:1px solid #33373D';
+              var p = pair(function () { return d.client; }, function (v) { d.client = v; }, sync); ps.push(p);
+              c.appendChild(im); c.appendChild(p); grid.appendChild(c);
+            });
+            host.appendChild(grid); if (data.length > 1) host.appendChild(all);
             if (what) {
-              var nl = document.createElement('label'); nl.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px';
-              var nc = document.createElement('input'); nc.type = 'checkbox'; nc.checked = noteClient; nc.onchange = function () { noteClient = nc.checked; pause(); };
-              var nt = document.createElement('span'); nt.textContent = 'Show my note to the client too'; nl.appendChild(nc); nl.appendChild(nt); host.appendChild(nl);
+              var nl = document.createElement('div'); nl.style.cssText = 'margin-top:8px;font-size:13px'; nl.appendChild(document.createTextNode('Your note: '));
+              nl.appendChild(pair(function () { return noteSet ? noteClient : undefined; }, function (v) { noteClient = v; noteSet = true; }, sync)); host.appendChild(nl);
             }
           }
           function chip() {
             box.textContent = ''; var l = document.createElement('div'); l.innerHTML = 'Got ' + word + ' for <b></b> ✓'; l.querySelector('b').textContent = nameOf(job); box.appendChild(l);
             toggles(box);
             var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.textContent = 'Change job'; ch.onclick = picker;
-            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File photos'; now.onclick = fileNow;
+            var now = document.createElement('button'); now.type = 'button'; now.className = 'chip'; now.style.marginLeft = '8px'; now.textContent = 'File photos'; now.onclick = function () { if (ready()) fileNow(); }; nowBtn = now;
             box.appendChild(ch); box.appendChild(now); box.appendChild(cnt);
-            var tick = function () { cnt.textContent = 'Filing in ' + left + 's.' + (canShow ? ' Photos stay hidden from the client unless you switch them on.' : ''); };
-            tick(); clearInterval(timer); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
+            clearInterval(timer);
+            if (canShow) { sync(); return; }   // the choice is required, so no countdown
+            var tick = function () { cnt.textContent = 'Filing in ' + left + 's. The client can’t see these.'; };
+            tick(); timer = setInterval(function () { left--; if (left <= 0) fileNow(); else tick(); }, 1000);
           }
           if (job) chip(); else picker();
         });
@@ -2386,7 +2500,44 @@ window.dashJobMounted = function (el, job) {
   // One short utterance per recognizer (iPhone repeats earlier words in "continuous" mode), restarted
   // after each pause while the mic is on. Sending stops the mic, so old words never come back.
   var stopMic = function () {};
-  function dictate(mic, box, hint) {
+  function dictate(mic, box, hint, sendWord) {
+    // Preferred: record the clip and have BuildFlowAI's server turn it into words (works the same on every phone; the phone's own speech feature is unreliable on iPhone).
+    if (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !/[?&]nativevoice=1/.test(location.search)) {
+      var rc = null, chunks = [], stream = null, busy = false, tmr = 0, gen = 0;
+      var pickType = function () { var L = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']; for (var i = 0; i < L.length; i++) { try { if (MediaRecorder.isTypeSupported(L[i])) return L[i]; } catch (e) { } } return ''; };
+      var release = function () { clearTimeout(tmr); if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } stream = null; } };
+      var say = function (t) { hint.hidden = !t; hint.textContent = t || ''; };
+      var cancel = function () { gen++; if (rc && rc.state !== 'inactive') { try { rc.onstop = null; rc.stop(); } catch (e) { } } rc = null; chunks = []; release(); mic.classList.remove('on'); busy = false; };
+      var finish = function (my, type) {
+        var blob = new Blob(chunks, { type: type || 'audio/mp4' }); chunks = []; release(); mic.classList.remove('on');
+        if (my !== gen) return;
+        if (blob.size < 1500) { say('Didn\'t catch that. Tap the mic and try again.'); busy = false; return; }
+        busy = true; say('Typing out what you said…');
+        fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || type || 'audio/mp4').split(';')[0] }, body: blob })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
+          .then(function (d) {
+            if (my !== gen) return; busy = false;
+            if (d._s === 200 && d.text) { var v = box.value.trim(); box.value = (v ? v + ' ' : '') + d.text; box.dispatchEvent(new Event('input')); box.focus(); say('Tap the mic to add more, then ' + (sendWord || 'the arrow to send') + '.'); }
+            else if (d._s === 200) say('Didn\'t catch that. Tap the mic and try again.');
+            else say(d.error || 'Could not turn that into text. Try again or type it.');
+          }).catch(function () { if (my === gen) { busy = false; say('No connection. Try again or type it.'); } });
+      };
+      mic.onclick = function () {
+        if (busy) return;
+        if (rc && rc.state === 'recording') { try { rc.stop(); } catch (e) { cancel(); } return; }
+        var my = ++gen, type = pickType();
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+          if (my !== gen) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } return; }
+          stream = st; chunks = [];
+          try { rc = type ? new MediaRecorder(st, { mimeType: type }) : new MediaRecorder(st); } catch (e) { release(); say('Talking to type isn\'t available here.'); return; }
+          rc.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+          rc.onstop = function () { finish(my, rc && rc.mimeType || type); };
+          rc.start(); mic.classList.add('on'); say('Listening. Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.');
+          tmr = setTimeout(function () { if (rc && rc.state === 'recording') { try { rc.stop(); } catch (e) { } } }, 60000);   // one minute per clip
+        }).catch(function (e) { say(e && /NotAllowed|Permission/i.test(e.name + e.message) ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
+      };
+      return function () { cancel(); say(''); };
+    }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, on = false, base = '', run = 0;
     function listen(id) {
       if (!on || id !== run) return;
@@ -2420,7 +2571,7 @@ window.dashJobMounted = function (el, job) {
         if (r) { try { r.stop(); } catch (x) {} } rec = null; return;
       }
       base = box.value.trim() ? box.value.trim() + ' ' : '';
-      on = true; run++; mic.classList.add('on'); hint.hidden = false; hint.textContent = 'Listening. Tap the mic again when you\'re done, then the arrow to send.';
+      on = true; run++; mic.classList.add('on'); hint.hidden = false; hint.textContent = 'Listening. Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.';
       listen(run);
     };
     return stop;
@@ -2520,10 +2671,10 @@ window.dashJobMounted = function (el, job) {
     },
     schedadd: {
       title: 'New schedule item', btn: 'Add to schedule', foot: 'Adds the item to the job’s schedule when you press the button.', hint: '',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
       send: function (v, c) {
         if (!v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start)) return Promise.reject(new Error('Add a title and a start date.'));
-        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, workDays: Number(v.days) || 1, notes: v.notes }) })
+        return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, time: /^\d\d:\d\d$/.test(v.time || '') ? v.time : undefined, workDays: Number(v.days) || 1, notes: v.notes }) })
           .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Added ' + v.title + ' on ' + v.start + ' to ' + (c.jobName || c.job) + '.'; });
       }
     },
@@ -2544,14 +2695,112 @@ window.dashJobMounted = function (el, job) {
   };
   var FINW = 'https://kdb-finance.mekovacs22.workers.dev', finPost = function (path, body) { return fetch(FINW + '/api/' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer from finance.' }; }); }); };
   var moneyTxt = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  ACT.staffinvite = {   // staff login invite: emails the person's one-use sign-in link (7 days). Only after Approve.
+    send: function (v, c) {
+      return fetch(CHAT + '/api/auth/invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ email: c.email, return_to: location.origin + location.pathname }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || 'The invite did not go out. Nothing was sent.');
+          return 'Login invite sent to ' + (c.name || c.email) + '. The link is good for 7 days.';
+        });
+    }
+  };
+  var invPost = function (path, body) { return fetch(CHAT + '/api/dash/invite' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { error: 'No answer.' }; }); }); };
+  ACT.invite = {   // rule v3: an unsure match gets one question; Yes confirms the person (or the typed email replaces them) and sends the standard calendar invite
+    send: function (v, c) {
+      var fix = String((v && v.fix) || '').trim(), people = (c.people || []).filter(function (p) { return p.match && !p.match.confirmed; });
+      if (fix && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fix)) return Promise.reject(new Error('That is not a full email address.'));
+      var chain = Promise.resolve();
+      people.forEach(function (p, i) { chain = chain.then(function () { return invPost('/confirm-person', Object.assign({ id: c.id, email: p.email }, i === 0 && fix ? { correct_email: fix } : {})); }).then(function (r) { if (r.error) throw new Error(r.error); }); });
+      return chain.then(function () { return invPost('/approve', { id: c.id }); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Invite sent. They can accept, decline or ask for a new time.'; });
+    }
+  };
+  ACT.invitesent = { send: function (v, c) { return invPost('/cancel', { id: c.id }).then(function (r) { if (r.error) throw new Error(r.error); return 'Canceled. A cancel notice went to everyone.'; }); } };
+  ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
+    send: function (v, c) {
+      return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '' }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || 'The invite did not go out. Nothing was sent.');
+          return 'Portal invites sent for ' + (c.jobName || c.job) + ': ' + r.sent + ' of ' + r.total + ' delivered' + (r.held ? ', ' + r.held + ' held (not on the approved list)' : '') + '. The job is now live for its clients.';
+        });
+    }
+  };
   ACT.po = {   // purchase order pop-up: saves a draft PO in the job's finance, and approves it only when asked (owner). Never emailed to the vendor from here.
     send: function (v, c) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the cost.'));
-      return finPost('po/save', { job: c.job, title: v.title, vendor: { name: v.vendor, email: String(v.vendorEmail || '').trim() }, lines: [{ desc: v.title, cost_code: v.costcode || '', qty: 1, unit_cost: amt }] }).then(function (r) {
+      return (String(v.vendorEmail || '').trim() ? Promise.resolve(String(v.vendorEmail).trim()) : vendorEmailFor(v.vendor)).then(function (vemail) { return finPost('po/save', { job: c.job, title: v.title, vendor: { name: v.vendor, email: vemail }, lines: [{ desc: v.title, cost_code: v.costcode || '', qty: 1, unit_cost: amt }] }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
-        var po = r.po || {}, who = po.number || 'the PO';
-        if (v.approve !== 'yes') return 'Saved ' + who + ' as a draft (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor.';
-        return finPost('po/act', { job: c.job, id: po.id, action: 'approve' }).then(function (a) { return a.ok ? 'Saved and approved ' + who + ' (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor yet.' : 'Saved ' + who + ' as a draft, but it was not approved: ' + (a.error || 'not allowed') + '.'; });
+        var po = r.po || {}, who = po.number || 'the PO', noMail = vemail ? '' : ' No email on file for ' + v.vendor + '; add it in Vendors before sending the PO.';
+        if (v.approve !== 'yes') return 'Saved ' + who + ' as a draft (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor.' + noMail;
+        return finPost('po/act', { job: c.job, id: po.id, action: 'approve' }).then(function (a) { return a.ok ? 'Saved and approved ' + who + ' (' + moneyTxt(amt) + ' to ' + v.vendor + '). Not sent to the vendor yet.' + noMail : 'Saved ' + who + ' as a draft, but it was not approved: ' + (a.error || 'not allowed') + '.'; });
+      });
+      });
+    }
+  };
+  function finJobPos(job) { return fetch(FINW + '/api/job?job=' + encodeURIComponent(job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || 'Could not read the job. Nothing was changed.'); return r; }); }
+  function proofUpload(job, kind, id, photos) {   // each proof is its own save, so a failed one is reported instead of silently dropped
+    var list = (photos || []).slice(0, 4), bad = 0;
+    return list.reduce(function (p, f, i) { return p.then(function () { return finPost('file/upload', { job: job, kind: kind, id: id, name: f.name || ('proof-of-payment-' + (i + 1)), mime: f.type, data: f.data, stage: 'post' }).then(function (r) { if (!r.ok) bad++; }).catch(function () { bad++; }); }); }, Promise.resolve())
+      .then(function () { return { n: list.length, bad: bad }; });
+  }
+  ACT.proof = {   // proof of payment for a bill that is ALREADY recorded: finds it (PO number, or a word like grading) and attaches the file. Never creates a bill.
+    send: function (v, c, photos) {
+      if (!photos || !photos.length) return Promise.reject(new Error('Attach the proof file first (the Add proof of payment button). Nothing was changed.'));
+      var q = String(v.po || c.po || '').toLowerCase().trim(), vq = String(v.vendor || c.vendor || '').toLowerCase().trim();
+      var words = (q + ' ' + vq).split(/[^a-z0-9-]+/).filter(function (w) { return w.length > 2 && !/^(the|for|bill|proof|payment|and|po)$/.test(w); });
+      if (!words.length) return Promise.reject(new Error('Which PO or bill is this for? Type its number or a word like grading. Nothing was changed.'));
+      return finJobPos(c.job).then(function (r) {
+        var hay = function (o) { return [o.number, o.title, o.vendor && (o.vendor.name || o.vendor)].join(' ').toLowerCase(); };
+        var pos = (r.pos || []).filter(function (p) { return p.status !== 'void'; });
+        var hits = pos.filter(function (p) { var h = hay(p); return words.every(function (w) { return h.indexOf(w) >= 0; }); });
+        if (!hits.length) hits = pos.filter(function (p) { var h = hay(p); return words.some(function (w) { return h.indexOf(w) >= 0; }); });
+        var exactNum = pos.filter(function (p) { return String(p.number || '').toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, ''); });
+        if (exactNum.length === 1) hits = exactNum;
+        if (!hits.length) throw new Error('I could not find a purchase order matching "' + (v.po || v.vendor) + '" on ' + (c.jobName || c.job) + '. Type the PO number in the box. Nothing was changed.');
+        if (hits.length > 1) throw new Error('More than one PO matches: ' + hits.slice(0, 5).map(function (p) { return p.number + ' ' + p.title; }).join('; ') + '. Type the PO number in the box. Nothing was changed.');
+        var po = hits[0];
+        return proofUpload(c.job, 'po', po.id, photos).then(function (u) {
+          if (u.bad === u.n) throw new Error('The file did not attach. Nothing was changed. Try again, or add it in the PO’s Attachments.');
+          return 'Attached ' + (u.n - u.bad) + ' proof file' + (u.n - u.bad > 1 ? 's' : '') + ' to PO ' + po.number + ' (' + po.title + (po.vendor ? ', ' + (po.vendor.name || po.vendor) : '') + ')' + (u.bad ? '; ' + u.bad + ' did not attach' : '') + '. No new bill was created.';
+        });
+      });
+    }
+  };
+  ACT.bill = {   // bill pop-up: with a PO named, records the bill on that PO (same as the PO's Record bill button), marked paid by the method given; otherwise saves a bill in the job's Bills inbox. Proof-of-payment photos are saved with the record. Records only; no money moves.
+    send: function (v, c, photos) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the bill amount.'));
+      var poq = String(v.po || c.po || '').toLowerCase().replace(/\s+/g, '');
+      var d0 = new Date(), ymd = v.date || (d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2));
+      var proof = function (kind, id) {   // each proof is its own save, so a failed one is reported instead of silently dropped
+        var list = (photos || []).slice(0, 4), bad = 0;
+        return list.reduce(function (p, f, i) { return p.then(function () { return finPost('file/upload', { job: c.job, kind: kind, id: id, name: f.name || ('proof-of-payment-' + (i + 1)), mime: f.type, data: f.data, stage: 'post' }).then(function (r) { if (!r.ok) bad++; }).catch(function () { bad++; }); }); }, Promise.resolve())
+          .then(function () { return list.length ? (bad ? ' ' + bad + ' of ' + list.length + ' proof file' + (list.length > 1 ? 's' : '') + ' did not attach; add it on the record.' : ' Proof of payment attached (' + list.length + ').') : ''; });
+      };
+      if (!poq) {
+        var title = String(v.note || '').trim() || ('Bill from ' + (v.vendor || 'vendor'));
+        return finPost('bill/save', { job: c.job, title: title, vendor: { name: v.vendor || '' }, cost_code: v.costcode || '', amount: amt, bill_date: ymd, notes: [v.note || '', v.method ? 'Paid by ' + v.method + ' on ' + ymd : ''].filter(Boolean).join(' | ') }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was created.');
+          return proof('bill', r.bill && r.bill.id).then(function (pm) { return 'Saved bill ' + ((r.bill && r.bill.number) || '') + ' (' + moneyTxt(amt) + (v.vendor ? ' from ' + v.vendor : '') + ') in Bills for ' + (c.jobName || c.job) + (v.method ? '. Noted as paid by ' + v.method + ' (approve it in Bills to count it)' : '') + '.' + pm; });
+        });
+      }
+      return fetch(FINW + '/api/list?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'Could not read the purchase orders. Nothing was recorded.');
+        var po = (r.pos || []).filter(function (x) { return String(x.number || '').toLowerCase().replace(/\s+/g, '') === poq; })[0];
+        if (!po) throw new Error('No purchase order ' + (v.po || c.po) + ' on ' + (c.jobName || c.job) + '. Nothing was recorded.');
+        if (po.status !== 'approved') throw new Error('PO ' + po.number + ' is not approved yet, so a bill cannot be recorded on it. Nothing was recorded.');
+        var left = Number(po.amount) - Number(po.paid || 0);
+        return finJobPos(c.job).then(function (jb) {   // the same amount is already recorded on this PO: attach the proof to that bill instead of recording it twice
+          var full = (jb.pos || []).filter(function (x) { return x.id === po.id; })[0] || {};
+          var dup = (full.bills || []).filter(function (b) { return Math.abs(Number(b.amount) - amt) < 0.005; })[0];
+          if (!dup) return go();
+          return proofUpload(c.job, 'po', po.id, photos).then(function (u) { return 'PO ' + po.number + ' already has this ' + moneyTxt(amt) + ' bill (' + dup.date + (dup.method ? ', ' + dup.method : '') + '), so I did not record it again.' + (u.n ? ' Proof attached (' + (u.n - u.bad) + ').' : ' Nothing was changed; for a second bill, change the amount.'); });
+        });
+        function go() {
+        if (amt > left + 0.004) throw new Error('That is ' + moneyTxt(amt - left) + ' more than what is left on PO ' + po.number + ' (' + moneyTxt(left) + '). Raise the PO first. Nothing was recorded.');
+        return finPost('po/act', { job: c.job, id: po.id, action: 'bill', amount: amt, date: ymd, method: v.method || '', ref: String(v.note || '').slice(0, 80) }).then(function (a) {
+          if (!a.ok) throw new Error(a.error || 'That did not record. Nothing changed.');
+          return proof('po', po.id).then(function (pm) { return 'Recorded a ' + moneyTxt(amt) + ' bill on PO ' + po.number + (po.vendor ? ' (' + po.vendor + ')' : '') + (v.method ? ', paid by ' + v.method + ' on ' + ymd : '') + '. ' + moneyTxt(left - amt) + ' left on the PO.' + pm + ' No money moved from here.'; });
+        });
+        }
       });
     }
   };
@@ -2674,8 +2923,144 @@ window.dashJobMounted = function (el, job) {
         }, function () { return viaRequest(); });
     }
   };
+  // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
+  function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }
+  function bankFlow(f, what, ai) {
+    var isPdf = /pdf/i.test(f.type || ''), isX = /\.xlsx$/i.test(f.name || '') || /spreadsheetml/i.test(f.type || ''), mode = /\b(credit card|card statement|amex|visa|mastercard)\b/i.test(what) ? 'card' : '';
+    var read = isX ? readFile(f).then(function (d) { return { xlsx: { data: d } }; }) : isPdf ? readFile(f).then(function (d) { return { pdf: { mime: 'application/pdf', data: d } }; }) : readText(f).then(function (t) { return { csv: t }; });
+    return read.then(function (body) { body.name = f.name || ''; body.mode = mode; return finPost('bank/preview', body); }).then(function (r) {
+      if (!r.ok) { ai.text = 'I could not use that file. ' + (r.error || '') + ' Nothing was changed.'; return; }
+      var b = { r: r, sel: {}, pick: {}, split: {}, done: null, report: null };
+      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'expense') { b.pick[x.key] = x.pick || ''; b.sel[x.key] = !!x.pick && (x.flags || []).indexOf('big_amount') < 0 && (x.flags || []).indexOf('job_guess') < 0; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
+      ai.bank = b; var s = r.summary;
+      ai.text = (r.mode === 'card' ? 'Credit card statement: ' : 'Bank file: ') + s.payments + ' payment' + (s.payments === 1 ? '' : 's') + ' from ' + s.from + ' to ' + s.to + '. Review the list below. Nothing is recorded until you tap Record.';
+    }, function () { ai.text = 'I could not read that file. Nothing was changed. Try again, or export it as a CSV.'; });
+  }
+  function bankLabel(t) { return t.number + ' · ' + (t.vendor || 'no vendor') + (t.title ? ' · ' + t.title : '') + ' · ' + moneyTxt(t.remaining) + ' left · ' + t.job_name; }
+  function drawBank(host, msg) {
+    var b = msg.bank, r = b.r, box = document.createElement('div'); box.className = 'bankc'; host.appendChild(box);
+    var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    var hd = el('div', 'bh'); hd.appendChild(el('span', 'mi', '$')); hd.appendChild(document.createTextNode(r ? (r.mode === 'card' ? 'Credit card catch-up' : 'Bank catch-up') : 'Bank catch-up')); box.appendChild(hd);
+    if (b.done) {
+      box.appendChild(el('div', 'bs', b.done)); (b.report || []).forEach(function (x) { box.appendChild(el('div', x.ok ? 'okl' : 'badl', (x.ok ? '\u2713 ' : '\u2717 ') + x.line)); });
+      if (b.batch && !b.undone) {   // owner only (the server checks): takes every record of this catch-up back off. Expenses are voided, not erased.
+        var ub = el('button', 'lnk', 'Undo this whole catch-up'); ub.type = 'button'; var armed = false, um = el('div', 'bs'); box.appendChild(ub); box.appendChild(um);
+        ub.onclick = function () {
+          if (!armed) { armed = true; ub.textContent = 'Tap again to undo all of it'; um.textContent = 'This takes these payments off the POs and bills and voids the expenses it made. PO balances come back.'; return; }
+          ub.disabled = true; ub.textContent = 'Undoing\u2026';
+          finPost('bank/undo', { batch: b.batch }).then(function (r) { if (!r.ok) { ub.disabled = false; armed = false; ub.textContent = 'Undo this whole catch-up'; um.textContent = r.error || 'That did not undo. Nothing changed.'; return; } b.undone = true; b.done = 'Undone. ' + (r.summary || ''); b.report = (r.results || []).map(function (q) { return { ok: !!q.ok, line: q.msg || '' }; }); save(); redraw(); }, function () { ub.disabled = false; armed = false; ub.textContent = 'Undo this whole catch-up'; um.textContent = 'No answer from finance. Nothing changed.'; });
+        };
+      }
+      return;
+    }
+    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.personal ? ' · ' + s.personal + ' personal skipped' : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
+    (r.warnings || []).forEach(function (w) { box.appendChild(el('div', 'warn', w)); });
+    var tmap = {}; r.targets.forEach(function (t) { tmap[t.t] = t; });
+    var total = el('div', 'bs'), go = el('button', 'go'); go.type = 'button';
+    function items() {
+      var out = [];
+      r.rows.forEach(function (x) {
+        if (!b.sel[x.key]) return;
+        var base = { key: x.key, date: x.date, amount: x.amount, method: x.method, ref: x.ref, memo: x.memo, raw: x.raw, header: r.header };
+        var tgt = function (v) { if (!v) return null; if (v.indexOf('x:') === 0) return { type: 'expense', job: v.slice(2), vendor: String(x.vendor || x.memo || '').split('|')[0].replace(/\s+/g, ' ').trim().slice(0, 60) }; var t = tmap[v]; return t ? { type: t.type, job: t.job, id: t.id } : null; };
+        var sp = b.split[x.key];
+        if (sp) { var parts = sp.map(function (q) { return { amount: Number(q.a), target: tgt(q.t) }; }).filter(function (q) { return q.target && q.amount > 0; }); if (parts.length) out.push(Object.assign(base, { splits: parts })); }
+        else { var t = tgt(b.pick[x.key]); if (t) out.push(Object.assign(base, { target: t })); }
+      });
+      return out;
+    }
+    function refresh() { var it = items(), sum = it.reduce(function (a, i) { return a + Number(i.amount); }, 0); go.textContent = it.length ? 'Record ' + it.length + ' payment' + (it.length === 1 ? '' : 's') + ' (' + moneyTxt(sum) + ')' : 'Pick the rows to record'; go.disabled = !it.length; }
+    function section(title, rows, kind, grouped) {
+      if (!rows.length) return; box.appendChild(el('h4', '', title));
+      if (!grouped) return renderRows(rows, kind);
+      var gs = {}, order = []; rows.forEach(function (x) { var k = String(x.vendor || 'No name').toLowerCase(); if (!gs[k]) { gs[k] = []; order.push(k); } gs[k].push(x); });
+      order.forEach(function (k) {   // one block per vendor: a year of the same store is approved or given a job in one tap
+        var list = gs[k], tot = list.reduce(function (a, x) { return a + x.amount; }, 0), g = el('div', 'br'), t = el('div', 't'); g.appendChild(t);
+        var gcb = el('input'); gcb.type = 'checkbox'; gcb.checked = list.every(function (x) { return b.sel[x.key]; }); t.appendChild(gcb);
+        t.appendChild(el('div', 'm', (list[0].vendor || 'No name') + ' \u00b7 ' + list.length + ' charge' + (list.length === 1 ? '' : 's'))); t.appendChild(el('div', 'a', moneyTxt(tot)));
+        var gsel = document.createElement('select'), o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Set the job for all ' + list.length + '\u2026'; gsel.appendChild(o0);
+        (r.jobs || []).forEach(function (j) { var o = document.createElement('option'); o.value = 'x:' + j.id; o.textContent = 'Expense on ' + j.name; gsel.appendChild(o); });
+        var sub = el('div'); g.appendChild(gsel); box.appendChild(g); box.appendChild(sub);
+        gcb.onchange = function () { list.forEach(function (x) { b.sel[x.key] = gcb.checked && !!b.pick[x.key]; }); save(); redraw(); };
+        gsel.onchange = function () { if (!gsel.value) return; list.forEach(function (x) { if (!b.split[x.key]) { b.pick[x.key] = gsel.value; b.sel[x.key] = true; } }); save(); redraw(); };
+        var many = rows.length > 25, key2 = title + '|' + k; b.open = b.open || {};
+        if (many && !b.open[key2]) { var tg = el('button', 'lnk', 'Show the ' + list.length + ' charge' + (list.length === 1 ? '' : 's')); tg.type = 'button'; tg.onclick = function () { b.open[key2] = true; save(); redraw(); }; box.appendChild(tg); }
+        else renderRows(list, kind);
+      });
+    }
+    function renderRows(rows, kind) {
+      rows.forEach(function (x) {
+        var row = el('div', 'br'), t = el('div', 't'); row.appendChild(t);
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!b.sel[x.key]; cb.disabled = kind === 'info'; if (kind === 'info') cb.style.visibility = 'hidden';
+        cb.onchange = function () { b.sel[x.key] = cb.checked; save(); refresh(); }; t.appendChild(cb);
+        var m = el('div', 'm', x.date + ' · ' + x.memo + (x.method ? ' · ' + x.method : '')); t.appendChild(m); t.appendChild(el('div', 'a', moneyTxt(x.amount)));
+        if (x.flags && x.flags.indexOf('big_amount') >= 0) row.appendChild(el('div', 'warn', 'Big amount: check it before you record.'));
+        if (x.flags && x.flags.indexOf('job_guess') >= 0) row.appendChild(el('div', 'warn', 'Job guessed from the words on the line. Check it.'));
+        if (x.category) row.appendChild(el('div', 'n', 'QuickBooks category: ' + String(x.category).split(':').pop()));
+        if (kind === 'info') { row.appendChild(el('div', 'n', x.note || '')); box.appendChild(row); return; }
+        var holder = el('div'); row.appendChild(holder);
+        function pickers() {
+          holder.textContent = ''; var sp = b.split[x.key];
+          var mkSel = function (cur, onch) {
+            var sel = document.createElement('select'), add = function (v, l, parent) { var o = document.createElement('option'); o.value = v; o.textContent = l; if (v === cur) o.selected = true; (parent || sel).appendChild(o); };
+            add('', 'Skip this one'); var sg = x.suggestions || [], used = {};
+            if (sg.length) { var g = document.createElement('optgroup'); g.label = 'Suggested'; sg.forEach(function (q) { var t = tmap[q.t]; if (t) { used[q.t] = 1; add(q.t, bankLabel(t) + ' (' + q.note + ')', g); } }); sel.appendChild(g); }
+            if (cur && !used[cur]) { var ct = tmap[cur]; add(cur, ct ? bankLabel(ct) : (String(cur).indexOf('x:') === 0 ? 'Expense on ' + ((r.jobs || []).filter(function (j) { return 'x:' + j.id === cur; })[0] || { name: 'the job' }).name : cur)); }
+            var filled = false, fill = function () {   // the long lists are only built when the person opens the pick (a year of rows stays fast)
+              if (filled) return; filled = true; var keep = sel.value;
+              var g2 = document.createElement('optgroup'); g2.label = 'Other open POs and bills'; r.targets.forEach(function (t) { if (!used[t.t] && t.t !== cur) add(t.t, bankLabel(t), g2); }); sel.appendChild(g2);
+              var g3 = document.createElement('optgroup'); g3.label = 'Job expense (no PO), pick the job'; (r.jobs || []).forEach(function (j) { if ('x:' + j.id !== cur) add('x:' + j.id, 'Expense on ' + j.name, g3); }); sel.appendChild(g3); sel.value = keep;
+            };
+            ['mousedown', 'touchstart', 'focus'].forEach(function (ev) { sel.addEventListener(ev, fill, { once: true }); });
+            sel.onchange = function () { onch(sel.value); }; return sel;
+          };
+          if (!sp) {
+            holder.appendChild(mkSel(b.pick[x.key] || '', function (v) { b.pick[x.key] = v; b.sel[x.key] = !!v; cb.checked = !!v; save(); refresh(); }));
+            var sb = el('button', 'lnk', 'Split across POs or jobs'); sb.type = 'button'; sb.onclick = function () { b.split[x.key] = [{ t: b.pick[x.key] || '', a: String(x.amount) }, { t: '', a: '' }]; save(); pickers(); refresh(); }; holder.appendChild(sb);
+          } else {
+            sp.forEach(function (q, i) { holder.appendChild(mkSel(q.t, function (v) { q.t = v; if (v) { b.sel[x.key] = true; cb.checked = true; } save(); refresh(); })); var am = el('input', 'am'); am.inputMode = 'decimal'; am.placeholder = 'Amount'; am.value = q.a; am.oninput = function () { q.a = am.value; save(); left(); refresh(); }; holder.appendChild(am); });
+            var lf = el('div', 'n'); holder.appendChild(lf);
+            var left = function () { var rest = x.amount - sp.reduce(function (a, q) { return a + (Number(q.a) || 0); }, 0); lf.textContent = Math.abs(rest) < 0.005 ? 'Split adds up to ' + moneyTxt(x.amount) + '.' : (rest > 0 ? moneyTxt(rest) + ' still to place.' : moneyTxt(-rest) + ' too much.'); }; left();
+            var ad = el('button', 'lnk', 'Add a line'); ad.type = 'button'; ad.onclick = function () { if (sp.length < 8) { sp.push({ t: '', a: '' }); save(); pickers(); } }; holder.appendChild(ad);
+            var un = el('button', 'lnk', ' Cancel split'); un.type = 'button'; un.onclick = function () { delete b.split[x.key]; save(); pickers(); refresh(); }; holder.appendChild(un);
+          }
+        }
+        pickers(); box.appendChild(row);
+      });
+    }
+    var conf = r.rows.filter(function (x) { return x.status === 'confident'; });
+    section('Ready to record (checked)', conf, 'act');
+    section('Needs a look: suggested matches', r.rows.filter(function (x) { return x.status === 'unclear'; }), 'act');
+    section('Job expenses with no PO (job taken from your report). Grouped by vendor', r.rows.filter(function (x) { return x.status === 'expense'; }), 'act', true);
+    section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act', true);
+    section('Credit card payoffs (not matched, no double counting)', r.rows.filter(function (x) { return x.status === 'payoff'; }), 'info');
+    section('Personal, skipped (excluded in settings, never recorded)', r.rows.filter(function (x) { return x.status === 'personal'; }), 'info');
+    section('Already recorded (skipped)', r.rows.filter(function (x) { return x.status === 'already'; }), 'info');
+    box.appendChild(go); box.appendChild(el('div', 'bs', 'Records only. No money moves from here. The bank row is saved with each record as proof.'));
+    go.onclick = function () {
+      var it = items(); if (!it.length || go.disabled) return; go.disabled = true; go.textContent = 'Recording…';
+      finPost('bank/apply', { items: it }).then(function (res) {
+        if (!res.ok) { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', res.error || 'That did not record. Nothing changed.')); return; }
+        b.report = (res.results || []).map(function (q) { var x = r.rows.filter(function (y) { return y.key === (q.parent || q.key) || (q.parent || '').indexOf(y.key) === 0 || String(q.key).indexOf(y.key) === 0; })[0] || {}; return { ok: !!q.ok || !!q.already, line: (x.date ? x.date + ' ' + moneyTxt(x.amount) + ': ' : '') + (q.msg || '') }; });
+        b.done = res.summary || 'Done.'; b.batch = res.batch || ''; delete b.r; b.r = null; save(); redraw();
+      }, function () { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', 'No answer from finance. Nothing was recorded. Try again.')); });
+    };
+    refresh();
+  }
+  var PROOFS = {};   // proof-of-payment files attached with a message, held in memory only (not saved with the chat) until the bill card is confirmed
+  var VENDORS = null;   // the finance vendor list, loaded once: a PO never asks for the vendor's email, it is looked up here (and is only needed to send the PO later)
+  function vendorEmailFor(name) {
+    var load = VENDORS ? Promise.resolve(VENDORS) : fetch(FINW + '/api/vendors', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { VENDORS = (r && r.ok && r.vendors) || []; return VENDORS; }).catch(function () { return []; });
+    return load.then(function (vs) {
+      var q = String(name || '').toLowerCase().trim(); if (!q) return '';
+      var v = vs.filter(function (x) { return String(x.name || '').toLowerCase() === q; })[0] || vs.filter(function (x) { var n = String(x.name || '').toLowerCase(); return n && (n.indexOf(q) >= 0 || q.indexOf(n) >= 0); })[0];
+      var em = v && (String(v.email || '').trim() || ((v.contacts || []).filter(function (c) { return c.email; })[0] || {}).email || '');
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em || '') ? em : '';
+    });
+  }
   function drawConfirm(host, msg) {
     var c = msg.card;
+    if (c.type === 'po' && c.vendor && !c.vendorEmail && !c._vl && !(msg.edits && msg.edits.vendorEmail)) { c._vl = 1; vendorEmailFor(c.vendor).then(function (em) { if (em) { c.vendorEmail = em; if (msg.edits && !msg.edits.vendorEmail) msg.edits.vendorEmail = em; save(); redraw(); } }); }
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
@@ -2685,6 +3070,7 @@ window.dashJobMounted = function (el, job) {
       onJob: function (card, pj) { if (card.type !== 'budget') return null; if (msg.edits) delete msg.edits.code; card.checking = true; return budgetLookup(card).then(function () { card.checking = false; save(); }, function (e) { card.checking = false; card.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); }); },
       onRedraw: function () { redraw(); },
       readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
+      initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
       onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); },
@@ -2780,6 +3166,7 @@ window.dashJobMounted = function (el, job) {
     stopMic();
     busy = true; $('send').disabled = true; $('plusMenu').hidden = true;
     var files = picked.slice(); picked = []; drawFiles();
+    var proofIntent = files.length && !files.every(function (f) { return /^image\//i.test(f.type || ''); }) && /\b(paid|payment|bill|zelle|receipt|proof)\b/i.test(what);   // "paid bill for the grading PO" + a bank printout: a bill card with the printout as proof, not a blind request
     var me = { role: 'user', text: what || 'Photos and files', files: files.map(function (f) { return f.name || 'photo'; }).join(', ') };
     hist.push(me); save(); box.value = ''; box.style.height = ''; redraw();
     var ai = { role: 'assistant', text: '' }, view = bubble(ai); if (pendingTodo) { ai.todo = pendingTodo; pendingTodo = ''; } if (pendingOn) { ai.onTodo = pendingOn; ai.onTodoTitle = pendingTitle; ai.at = Date.now(); pendingOn = ''; pendingTitle = ''; }
@@ -2791,19 +3178,21 @@ window.dashJobMounted = function (el, job) {
         ai.req = d.num; ai.text = d.reply || reply || 'Got it. BuildFlowAI is on it. You\'ll hear back here or by email.';
       });
     }
-    var p;
+    var p, proofData = [];
     var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
-    if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
-    else if (files.length) p = asRequest(what || 'Photos and files from the app'); // other files always go in as work
-    else p = askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; })
+    var bankFile = files.filter(function (f) { return /\.(csv|tsv|xlsx)$/i.test(f.name || '') || /csv|spreadsheetml/i.test(f.type || ''); })[0] || (files.length === 1 && /pdf/i.test(files[0].type || '') && /\b(bank|statement|catch.?up|credit card)\b/i.test(what) ? files[0] : null);
+    if (bankFile) p = bankFlow(bankFile, what, ai);   // a bank or credit card file: one review list, nothing recorded until Record is tapped
+    else if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
+    else if (files.length && !proofIntent) p = asRequest(what || 'Photos and files from the app'); // other files go in as work
+    else p = (proofIntent ? Promise.all(files.map(shrink)).then(function (d) { proofData = d; me.text = what + ' (proof of payment file attached: ' + files.map(function (f) { return f.name || 'file'; }).join(', ') + ')'; }) : Promise.resolve()).then(function () { return askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; }); })
       .then(function (raw) {
         var r = split(raw); ai.text = r.text; ai.sources = r.sources; ai.links = r.links;
         if (r.ask && r.ask.q && r.ask.opts && r.ask.opts.length && !ai.onTodo) { ai.dcard = { id: 'D-' + Date.now(), q: String(r.ask.q).slice(0, 140), opts: r.ask.opts.slice(0, 3), what: what, at: new Date().toISOString() }; return; } // unclear: ask on the spot; waits in To-do if unanswered
-        if (r.card) { ai.card = r.card; ai.more = (r.more || []).slice(0, 5); if (!r.task) return; }
+        if (r.card) { if (proofData.length) { var pk = 'pf' + Date.now(); PROOFS[pk] = proofData; r.card.proofKey = pk; } ai.card = r.card; ai.more = (r.more || []).slice(0, 5); if (!r.task) return; }
         if (r.mail) { ai.mail = r.mail; return; } // a draft for them to send from their own email
         if (r.maybe && !r.task && !ai.onTodo) { ai.maybe = r.maybe; ai.ask = what; return; }
         if (r.task && ai.onTodo) return;   // work on an existing To-do: the answer above is the result; no new request or To-do
-        if (r.task) return fileRequest(what + (r.task && r.task !== what ? '\n\n(BuildFlowAI summary: ' + r.task + ')' : ''), []).then(function (d) { ai.req = d.num; if (ai.todo) act(ai.todo, 'doit'); });
+        if (r.task) return fileRequest(what + (r.task && r.task !== what ? '\n\n(BuildFlowAI summary: ' + r.task + ')' : ''), proofData.slice(0, 4).map(function (x) { return { name: x.name, type: x.type, data: x.data }; })).then(function (d) { ai.req = d.num; if (ai.todo) act(ai.todo, 'doit'); });
       }, function () { // answers service down: say so, and let them choose to send it as a task (never file one by itself)
         ai.text = 'I couldn\'t get an answer just now. Try again in a minute, or send this to BuildFlowAI as a task.'; ai.retry = what;
       });
@@ -2864,7 +3253,26 @@ window.dashJobMounted = function (el, job) {
   };
 
   // ---------- To-do ----------
-  var todosState = 'loading', todos = [], me = '', admin = false, who = 'mine', openSnooze = '', openMore = '';
+  var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
+  // Assigning a to-do to a teammate: who may (owners, coordinator) and the teammates come from the company's own settings (/api/dash/todo-team), never names in this file.
+  var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false };
+  function assignedBy(t) { var m = /^Assigned by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
+  function sentBackBy(t) { var m = /^Sent back by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
+  function asgToast(m) { var e = $('dash-toast'); if (!e) return; e.textContent = m; e.hidden = false; clearTimeout(asgToast.t); asgToast.t = setTimeout(function () { e.hidden = true; }, 2800); }
+  function asgErr(m) { $('todoErr').hidden = false; $('todoErr').textContent = m; }
+  function loadAsg() {
+    if (asg.loaded || !key) return; asg.loaded = true;
+    fetch(CHAT + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { asg.may = !!d.may_assign; asg.team = d.team || []; drawTodos(); } else asg.loaded = false; }).catch(function () { asg.loaded = false; });
+  }
+  function asgPost(path, body) { return fetch(CHAT + '/api/dash/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }); }
+  function assignTo(t, name) {
+    asg.busy = t.id; drawTodos();
+    asgPost('todo-assign', { id: t.id, assignee: name }).then(function (j) { asg.busy = ''; if (j.ok) { asg.open = ''; asgToast('Gave it to ' + j.assigned_to); } else if (j.ambiguous) asgErr('More than one match: ' + j.ambiguous.join(', ') + '.'); else asgErr(j.error || 'That didn’t save. Try again.'); return loadTodos(); }).catch(function () { asg.busy = ''; asgErr('That didn’t save. Try again.'); drawTodos(); });
+  }
+  function sendBack(t, note) {
+    asg.busy = t.id; drawTodos();
+    asgPost('todo-return', { id: t.id, note: note }).then(function (j) { asg.busy = ''; if (j.ok) { asg.ret = ''; asgToast('Sent back to ' + j.sent_back_to); } else asgErr(j.error || 'That didn’t save. Try again.'); return loadTodos(); }).catch(function () { asg.busy = ''; drawTodos(); });
+  }
   // Things only a person can do (be on site, an inspection, a meeting): offer help getting ready instead of "Do it".
   function humanOnly(t) { return t.kind === 'human' || /\b(site ready|on site|site walk|inspection|walkthrough|walk-through|meet (him|her|them) at|in person|meeting|prepare for)\b/i.test(t.title + ' ' + t.detail); }
   // Decision cards: a To-do whose Detail starts with DECISION {"opts":[{"l":"label","r":"what happens","rec":true,"why":"reason"}]} shows as one question, 2 to 3 tap-to-answer options, one marked Recommended.
@@ -2872,7 +3280,7 @@ window.dashJobMounted = function (el, job) {
   function decide(t, o) {
     if (t.synthetic) { var hm = hist.filter(function (m) { return m.dcard && m.dcard.id === t.id; })[0]; if (hm) { show('chat'); answerAsk(hm.dcard, o); } return; }
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
-    box.value = 'Decision for ' + (t.person || me) + ': "' + t.title + '". Chosen: ' + o.l + (o.r ? ' (' + o.r + ')' : '') + '. Do it now. This answers an existing To-do: carry it out and answer here in the chat. Anything to a client or vendor comes back to me as a draft first. Do not create a new To-do or request.';
+    box.value = 'Decision for ' + (t.person || me) + ' (To-do id ' + t.id + '): "' + t.title + '". Chosen: ' + o.l + (o.r ? ' (' + o.r + ')' : '') + '. Do it now. This answers an existing To-do: carry it out and answer here in the chat. Anything to a client or vendor comes back to me as a draft first. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
   }
   // Ask on the spot: an unclear chat message becomes one question card; the answer files the ORIGINAL request with the choice.
@@ -2892,7 +3300,7 @@ window.dashJobMounted = function (el, job) {
   var pendingTodo = '', pendingOn = '', pendingTitle = '';   // pendingOn: the chat message is work ON an existing To-do (Do it / Help me): it never files a new request or To-do
   function doIt(t) { // the assistant does the work now: the draft (email, invite...) opens in chat ready to edit and Send; the item checks off when it is sent
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
-    box.value = 'Do this to-do for ' + (t.person || me) + ': ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
+    box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
       ' Prepare it ready to send. Anything to a client or vendor comes back to me as a draft to review first. This is an existing To-do: do the work now and answer here in the chat. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
   }
@@ -2960,7 +3368,7 @@ window.dashJobMounted = function (el, job) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; admin = d.admin; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos();
+      todos = d.items; me = d.me; admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg();
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   function act(id, op, until) {
@@ -2970,7 +3378,7 @@ window.dashJobMounted = function (el, job) {
     t.status = { done: 'done', yes: 'done', doit: 'working', cancel: 'cancelled', snooze: 'snoozed', notyet: 'open', undo: 'open' }[op] || t.status;
     t.updated = new Date().toISOString(); openSnooze = ''; drawTodos();
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'todo', id: id, op: op, until: until }) })
-      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); return loadTodos(); })
+      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && assignedBy(t) && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
@@ -2979,8 +3387,8 @@ window.dashJobMounted = function (el, job) {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
     if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); }); // Kyle, Mary and Sam never see Michael's name
     var people = []; TEAM.forEach(function (m) { var n = String(m.name).split(' ')[0]; if (/^BuildFlowAI/.test(m.role || '') && n !== me) return; if (people.indexOf(n) < 0) people.push(n); }); todos.forEach(function (t) { if (people.indexOf(t.person) < 0) people.push(t.person); }); // everyone on the team is in the toggle, including people with nothing assigned yet
-    var fl = $('filters'); fl.hidden = !admin; fl.innerHTML = '';
-    if (admin) ['all'].concat(people).forEach(function (p) {
+    var fl = $('filters'); fl.hidden = !(admin || team); fl.innerHTML = '';
+    if (admin || team) ['all'].concat(people).forEach(function (p) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = p === 'all' ? 'Everyone' : p; b.className = (who === p || (who === 'mine' && p === me)) ? 'on' : '';
       b.onclick = function () { who = p; drawTodos(); }; fl.appendChild(b);
     });
@@ -2996,7 +3404,7 @@ window.dashJobMounted = function (el, job) {
       var found = ''; keys.forEach(function (x) { x.k.split(' ').filter(function (w) { return w.length > 3 && !/^\d+$/.test(w); }).forEach(function (w) { var uniq = keys.filter(function (y) { return (' ' + y.k + ' ').indexOf(' ' + w + ' ') >= 0; }).length === 1; if (uniq && txt.indexOf(' ' + w + ' ') >= 0) found = x.id; }); });
       return found;
     }
-    var list = todos.filter(function (t) { return !admin || who === 'all' || (who === 'mine' ? t.person === me : t.person === who); }); // admins start on their OWN list; Everyone shows the team
+    var list = todos.filter(function (t) { return !(admin || team) || who === 'all' || (who === 'mine' ? t.person === me : t.person === who); }); // admins start on their OWN list; Everyone shows the team
     if (jb !== 'all') list = list.filter(function (t) { var id = jobIdOf(t); return !id || id === jb; });
     var ask = list.filter(function (t) { return t.status === 'ask'; });
     var working = list.filter(function (t) { return t.status === 'working'; });
@@ -3007,15 +3415,21 @@ window.dashJobMounted = function (el, job) {
     $('todoCount').hidden = !openCount; $('todoCount').textContent = openCount;
     var out = $('todoList'); out.innerHTML = '';
     function sec(label) { var h = document.createElement('p'); h.className = 'sec'; h.textContent = label; out.appendChild(h); }
+    function isMoneyTodo(t) { return /\b(bills?|invoices?|change orders?|co-\d+|purchase orders?|po-\d+|payments?|draws?|lien waivers?|zelle|receipts?|estimate)\b|\$\s?\d/i.test(String(t.title || '') + ' ' + String(t.detail || '')); }   // money to-dos wear the same gold as money alerts
     function card(t) {
-      var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '');
-      var meta = [t.job, admin ? t.person : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
-      c.innerHTML = '<div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
+      var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
+      var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
+      c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       var a = document.createElement('div'); a.className = 'acts';
       function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
+      // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
+      function handOff() {
+        if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
+        if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
+      }
       var dcs = parseDecision(t.detail);
       if (dcs && t.status !== 'ask' && t.status !== 'working') {
         var ol = document.createElement('div'); ol.className = 'opts';
@@ -3025,13 +3439,14 @@ window.dashJobMounted = function (el, job) {
           b.onclick = function (ev) { ev.currentTarget.disabled = true; decide(t, o); }; ol.appendChild(b);
         });
         c.appendChild(ol);
+        handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
       } else
       if (t.status === 'ask') {
         // A task that BuildFlowAI can do (an email, a message) and that hasn't been confirmed sent still gets Do it, which opens the draft.
         if (!humanOnly(t)) btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
-        btn('Yes, done', function () { act(t.id, 'yes'); }, humanOnly(t)); btn('Not yet', function () { act(t.id, 'notyet'); });
+        btn('Yes, done', function () { act(t.id, 'yes'); }, humanOnly(t)); btn('Not yet', function () { act(t.id, 'notyet'); }); handOff();
       }
       else if (t.status === 'working') {
         c.insertAdjacentHTML('beforeend', '<div class="q">' + esc(t.note || 'BuildFlowAI is on it.') + '</div>');
@@ -3042,10 +3457,22 @@ window.dashJobMounted = function (el, job) {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
+        handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
       }
       c.appendChild(a);
+      if (asg.open === t.id) {
+        var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
+        asg.team.forEach(function (m) { var b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.disabled = asg.busy === t.id; b.onclick = function () { assignTo(t, m.full || m.name); }; ap.appendChild(b); });
+        c.appendChild(ap);
+      }
+      if (asg.ret === t.id) {
+        var rp = document.createElement('div'); rp.className = 'snz';
+        var ri = document.createElement('input'); ri.type = 'text'; ri.placeholder = 'Why? (optional note for ' + assignedBy(t) + ')'; ri.maxLength = 300; ri.setAttribute('aria-label', 'Note for ' + assignedBy(t)); ri.style.cssText = 'padding:9px 12px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit';
+        var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Send back'; rb.disabled = asg.busy === t.id; rb.onclick = function () { sendBack(t, ri.value); };
+        rp.appendChild(ri); rp.appendChild(rb); c.appendChild(rp);
+      }
       if (openMore === t.id) {
         var mm = document.createElement('div'); mm.className = 'snz';
         var ad = document.createElement('button'); ad.type = 'button'; ad.textContent = 'Already done (I did it myself)';
@@ -3063,7 +3490,7 @@ window.dashJobMounted = function (el, job) {
     function small(t) {
       var c = document.createElement('div'); c.className = 'item finished';
       var label = t.status === 'cancelled' ? 'Cancelled' : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
-        t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
+        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
       c.innerHTML = '<div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
       var u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = t.status === 'snoozed' ? 'Bring back' : 'Undo';
       u.onclick = function () { act(t.id, 'undo'); }; c.appendChild(u);
@@ -3074,6 +3501,17 @@ window.dashJobMounted = function (el, job) {
     if (working.length) { sec('BuildFlowAI is working on'); working.forEach(card); }
     if (open.length) { if (jb === 'all') { sec('Open'); open.forEach(card); } else { var ot = open.filter(function (t) { return jobIdOf(t); }), ou = open.filter(function (t) { return !jobIdOf(t); }); if (ot.length) { sec('Open'); ot.forEach(card); } if (ou.length) { sec('Not tied to a job'); ou.forEach(card); } } }
     if (!ask.length && !open.length) out.innerHTML += todosState === 'loading' ? '<p class="empty">Loading your list…</p>' : todosState === 'fail' ? '<p class="empty">Couldn’t load your list yet, so this is not empty. Tap To-do to try again.</p>' : '<p class="empty">Nothing open. Nice.</p>';
+    // Assigned out: what this person handed to teammates, until it is done. Open ones wait on the teammate; finished ones say who did it or sent it back.
+    var gaveOut = (who === 'mine' || who === me) ? todos.filter(function (t) { return !t.synthetic && assignedBy(t) === me && t.person !== me && t.status !== 'cancelled'; }).sort(function (a, b) { return new Date(b.created) - new Date(a.created); }) : [];
+    if (gaveOut.length) {
+      sec('Assigned out');
+      gaveOut.forEach(function (t) {
+        var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
+        var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : 'Done by ' + (t.by && t.by !== me ? t.by : t.person)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
+        c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
+        out.appendChild(c);
+      });
+    }
     if (snoozed.length) { sec('Snoozed'); snoozed.forEach(small); }
     if (fin.length) { sec('Done recently'); fin.forEach(small); }
   }
@@ -3284,6 +3722,61 @@ window.dashJobMounted = function (el, job) {
     var vv = window.visualViewport, app = document.querySelector('.app');
     function fit() { var h = vv ? vv.height : window.innerHeight; app.style.setProperty('--app-h', Math.round(h) + 'px'); if (window.scrollY) window.scrollTo(0, 0); }
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } window.addEventListener('resize', fit); fit();
+  })();
+
+
+  // ---------- Ideas: ONE entry (the lightbulb under the message box, plus a card on the empty home screen). One sheet: "Suggest" for everyone switched on, "Review" for you and view-only owners. Ideas are never applied by themselves. ----------
+  (function () {
+    if (!key) return;
+    var H = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, ST = { can_suggest: false, can_view: false, can_review: false, ideas: [] };
+    function esc2(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function load() { return fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) { ST = d; ST.ideas = d.ideas || []; paint(); } return ST; }).catch(function () { return ST; }); }
+    function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new'; }).length; }
+    function paint() {
+      var any = ST.can_suggest || ST.can_view || ST.can_review, n = (ST.can_view || ST.can_review) ? newCount() : 0;
+      $('ideaBtn').hidden = !any; $('ideaCard').hidden = !any;
+      $('ideaBadge').hidden = !n; $('ideaBadge').textContent = n;
+      $('ideaCardSub').textContent = n ? n + ' new to review' : 'How could BuildFlowAI work better for you?';
+    }
+    function openSheet(start) {
+      var m = document.createElement('div'); m.className = 'ideamod';
+      var both = (ST.can_suggest) && (ST.can_view || ST.can_review), tab = start || (ST.can_suggest ? 'suggest' : 'review'), stopTalk = function () { };
+      m.innerHTML = '<div class="box" role="dialog" aria-modal="true"><div id="ideaBody"></div></div>';
+      document.body.appendChild(m);
+      function close() { try { stopTalk(); } catch (e) { } m.remove(); }
+      m.addEventListener('click', function (e) { if (e.target === m) close(); });
+      function seg() { return both ? '<div class="ideaseg"><button type="button" data-t="suggest" class="' + (tab === 'suggest' ? 'on' : '') + '">Suggest</button><button type="button" data-t="review" class="' + (tab === 'review' ? 'on' : '') + '">Review' + (newCount() ? ' (' + newCount() + ')' : '') + '</button></div>' : ''; }
+      function wireSeg() { Array.prototype.forEach.call(m.querySelectorAll('.ideaseg button'), function (b) { b.onclick = function () { try { stopTalk(); } catch (e) { } tab = b.getAttribute('data-t'); draw(); }; }); }
+      function drawSuggest() {
+        $('ideaBody').innerHTML = '<h2>Suggest an idea</h2>' + seg() + '<p>Type it, or tap the mic and say it. You can edit the words before you send. Nothing changes by itself: your idea goes to Michael to review.</p><textarea id="ideaTxt" placeholder="Type or talk your idea…" aria-label="Your idea"></textarea><p class="hint" id="ideaHint" hidden></p><p class="err" id="ideaErr" hidden></p><div class="acts"><button class="tool" id="ideaMic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span style="flex:1"></span><button type="button" id="ideaNo">Cancel</button><button type="button" class="pri" id="ideaGo">Send idea</button></div>';
+        wireSeg();
+        stopTalk = window.bfDictate ? window.bfDictate($('ideaMic'), $('ideaTxt'), $('ideaHint'), 'Send idea') : function () { };
+        if (!window.bfDictate) $('ideaMic').hidden = true;
+        $('ideaNo').onclick = close;
+        try { $('ideaTxt').focus({ preventScroll: true }); } catch (e) { }
+        $('ideaGo').onclick = function () {
+          try { stopTalk(); } catch (e) { }
+          var go = this, txt = $('ideaTxt').value.trim(), er = $('ideaErr'); er.hidden = true;
+          if (txt.length < 5) { er.textContent = 'Tell us a little more about the idea.'; er.hidden = false; return; }
+          go.disabled = true;
+          fetch(CHAT + '/api/ideas', { method: 'POST', headers: H, body: JSON.stringify({ text: txt }) }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d && d.ok) { close(); hist.push({ role: 'user', text: 'Idea: ' + txt }); hist.push({ role: 'assistant', text: d.reply || 'Thanks, your idea was sent for review.' }); save(); redraw(); $('chat').classList.add('talking'); load(); }
+            else { er.textContent = (d && d.error) || 'That did not go through. Try again.'; er.hidden = false; go.disabled = false; }
+          }).catch(function () { er.textContent = 'That did not go through. Check your connection and try again.'; er.hidden = false; go.disabled = false; });
+        };
+      }
+      function drawReview() {
+        var act = !!ST.can_review, list = ST.ideas;
+        var rows = list.length ? list.map(function (i) { return '<div class="it" data-id="' + esc2(i.id) + '"><small>' + esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + (act ? '' : ' · ' + esc2(i.status)) + '</small>' + esc2(i.text) + (act ? '<br><select aria-label="Status">' + ['new', 'planned', 'built', 'declined'].map(function (s) { return '<option' + (s === i.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' : '') + '</div>'; }).join('') : '<p>No ideas yet.</p>';
+        $('ideaBody').innerHTML = '<h2>Ideas to review</h2>' + seg() + '<p>' + (act ? 'Only you decide what gets built. Nothing is built until you say so.' : 'View only. Michael decides which ideas get built.') + '</p>' + rows + '<div class="acts"><button type="button" id="ideaX">Close</button></div>';
+        wireSeg(); $('ideaX').onclick = close;
+        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it select'), function (sel) { sel.onchange = function () { fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: sel.parentNode.getAttribute('data-id'), status: sel.value }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? 'Saved.' : 'Could not save.'); if (d && d.ok) { sel.parentNode && (ST.ideas.forEach(function (i) { if (i.id === d.idea.id) i.status = d.idea.status; })); paint(); } }); }; });
+      }
+      function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
+      draw();
+    }
+    $('ideaBtn').onclick = function () { openSheet(); }; $('ideaCard').onclick = function () { openSheet(); };
+    load();
   })();
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
