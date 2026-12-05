@@ -15,7 +15,8 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 await ctx.route(/workers\.dev/, (r) => {
   const u = new URL(r.request().url()); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const j = (o) => r.fulfill({ json: o, headers: cors });
-  if (u.pathname === '/api/config') return j({ ok: true, user: { perms: {} }, can_approve: false, can_whatif: true, settings: { company: 'KDB', cost_types: [], payment_terms: [], default_markup_pct: 21.95 } });
+  if (u.pathname === '/api/config') return j({ ok: true, user: { perms: {} }, can_approve: false, can_whatif: true, switches: { whatif: true, money_gate: true, budget_report: 'admin', can_edit: true }, settings: { company: 'KDB', cost_types: [], payment_terms: [], default_markup_pct: 21.95 } });
+  if (u.pathname === '/api/cfg/switches') { posted.push({ sw: JSON.parse(r.request().postData() || '{}') }); return j({ ok: true, changes: ['what-if cost off'], switches: {} }); }
   if (u.pathname === '/api/whatif/save') { const b = JSON.parse(r.request().postData() || '{}'); posted.push(b); wi = b.amount == null ? null : b.amount; return j({ ok: true }); }
   if (u.pathname === '/api/job') return j({ ok: true, job: { id: 'zz', name: 'ZZ', client: { name: 'Test' }, base: { imported: true }, draws: [], estimate: { lines: [{ group: 'Framing', title: 'Wall framing', code: '200 - Framing', desc: 'Studs', qty: 2, unit: 'ea', cost_type: 'Allowance', unit_cost: 10000, cost: 20000 }, { group: 'Framing', title: 'Headers', code: '200 - Framing', desc: '', qty: 1, unit: 'ls', cost_type: '', unit_cost: 10000, cost: 10000 }] } }, cos: [], pos: [], invoices: [], rfis: [], rollup: roll() });
   return j({ ok: true, vendors: [], payments: [] });
@@ -35,5 +36,10 @@ const real = await pg.locator('.bf-istrip').first().innerText(); check(/Projecte
 await pg.locator('input[data-bf-wi="200 - Framing"]').first().fill(''); await pg.locator('input[data-bf-wi="200 - Framing"]').first().blur(); await pg.waitForTimeout(1200);
 check(posted.length === 2 && posted[1].amount === null && (await pg.locator('.bf-wistrip').count()) === 0, 'clearing the box removes the what-if');
 check(errs.length === 0, 'no page errors ' + errs.join('|'));
+await pg.evaluate(() => window.BFFinance.mount(document.getElementById('host'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: 'k', job: { id: 'zz', name: 'ZZ', client: 'Test' }, tab: 'inv' })); await pg.waitForTimeout(800);
+await pg.getByText('Feature switches').first().click().catch(() => {}); await pg.waitForTimeout(300);
+check((await pg.locator('input[data-bf-sw="whatif"]').count()) === 1 && (await pg.locator('input[data-bf-sw="money_gate"]').count()) === 1, 'owner sees the feature switches');
+posted.length = 0; await pg.locator('input[data-bf-sw="whatif"]').click(); await pg.waitForTimeout(600);
+check(posted.some((x) => x.sw && x.sw.whatif === false), 'flipping the what-if switch posts cfg/switches');
 await b.close(); srv.close();
 if (fails.length) { console.error('FAIL\n' + fails.join('\n')); process.exit(1); } console.log('WHATIF UI TEST PASSED');

@@ -300,6 +300,12 @@
       done();
     });
   }
+  function swPanel() { // owner on/off switches (Kyle or Mary): flip a feature for the team without asking BuildFlowAI
+    var w = S.cfg.switches; if (!w || !w.can_edit) return '';
+    return '<details class="fold sub bf-iset bf-sw"><summary><h3>Feature switches</h3></summary><p class="dk-m">You can turn these on or off yourself. They apply to the whole team right away.</p>' +
+      '<label class="bf-chk"><input type="checkbox" data-bf-sw="whatif"' + (w.whatif ? ' checked' : '') + '> What-if costs on Job Costing (a made-up cost per line and a second profit number; never changes real numbers or QuickBooks)</label>' +
+      '<label class="bf-chk"><input type="checkbox" data-bf-sw="money_gate"' + (w.money_gate ? ' checked' : '') + '> Owner OK required before staff money changes apply</label></details>';
+  }
   function invSettings() {
     if (!S.cfg.user || S.cfg.user.role !== 'owner') return '';
     var st = S.cfg.settings;
@@ -311,7 +317,7 @@
     return '<div class="bf-istrip"><div><small>Total revised price</small><b>' + money(rev) + '</b></div><i>−</i><div><small>Payments</small><b>' + money(paid) + '</b></div><i>=</i><div><small>Remaining balance</small><b>' + money(rev - paid) + '</b></div></div>';
   }
   function invList(d) {
-    return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
+    return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + swPanel() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
       table([['Invoice', function (r) { return esc(r.number) + (r.imported ? ' <small class="bf-imp">Imported</small>' : ''); }], ['Title', function (r) { return esc(r.title); }], ['Status', function (r) { return badge(r.display); }], ['Total', function (r) { return money(r.totals.total); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Balance due', function (r) { return money(r.totals.balance); }, 1], ['Viewed', function (r) { return r.viewed_at ? 'Yes' : ''; }], ['Due', function (r) { return fdate(r.due_date); }], ['QuickBooks', function (r) { return r.qb && r.qb.status === 'synced' ? 'Synced' : r.qb && (r.qb.status === 'ready' || r.qb.status === 'queued') ? (r.qb.status === 'queued' ? 'Queued' : 'Ready') : '—'; }]], (d.invoices || []).slice().sort(function (a, b) { return String(a.number).localeCompare(String(b.number), undefined, { numeric: true }); }), 'inv', 'No invoices yet.', invFoot(d));
   }
 
@@ -608,6 +614,7 @@
     if (t.closest('[data-bf-bnew]')) { openBill(); return; }
     if ((b = t.closest('[data-bf-drw]'))) { var dq = b.dataset.bfDrw.split(':'); call('POST', 'inv/act', { job: S.job.id, id: dq[1], action: dq[0] === 'approve' ? 'draw_approve' : 'draw_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(dq[0] === 'approve' ? 'Draw approved.' : 'Dismissed.'); load(); }); return; }
     if ((b = t.closest('[data-bf-bill]'))) { var q = b.dataset.bfBill.split(':'); call('POST', 'co/act', { job: S.job.id, id: q[1], action: q[0] === 'approve' ? 'billing_approve' : 'billing_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(q[0] === 'approve' ? 'Billing approved.' : 'Dismissed.'); load(); }); return; }
+    if ((b = t.closest('[data-bf-sw]')) && b.tagName === 'INPUT') { var sk = b.getAttribute('data-bf-sw'), sb = {}; sb[sk] = b.checked; call('POST', 'cfg/switches', sb).then(function (r) { if (!r.ok) { flash(r.error, true); b.checked = !b.checked; return; } flash((r.changes || ['Saved'])[0] + '.'); load(); }); return; }
     if (t.closest('[data-bf-isave]')) { var ap = S.el.querySelector('[data-bf-iapp]').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), qb = S.el.querySelector('[data-bf-iqb]').checked, gg = S.el.querySelector('[data-bf-igoogle]'), body = { approvers: ap, qb_enabled: qb }; if (gg) body.require_google = gg.checked; call('POST', 'cfg/invoicing', body).then(function (r) { if (!r.ok) return flash(r.error, true); S.cfg.settings.invoice_approvers = r.approvers; S.cfg.settings.qbo.enabled = r.qb_enabled; S.cfg.settings.require_google = r.require_google; flash('Saved.'); }); return; }
     if (t.closest('[data-bf-draws]')) { openDraws(); return; }
     if ((b = t.closest('[data-bf-qb]')) && b.dataset.bfQb) { if (b.tagName === 'A') e.preventDefault(); qbAct(b.dataset.bfQb); return; }
