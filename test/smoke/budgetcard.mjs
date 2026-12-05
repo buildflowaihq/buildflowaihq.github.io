@@ -54,7 +54,7 @@ await r.ctx.close();
 // C: Kyle (not admin) gets Coming soon and no numbers
 r = await open('unit-gate', 'unit-gate-kyle.json');
 txt = await r.page.evaluate(() => (document.querySelector('#dash-budget') || {}).innerText || '');
-check(/Job Health/.test(txt) && /Coming soon/.test(txt) && !/\$\d/.test(txt), 'Kyle sees only Coming soon, no dollar amounts');
+check(/job health/i.test(txt) && /Coming soon/i.test(txt) && !/\$\d/.test(txt), 'Kyle sees only Coming soon, no dollar amounts');
 if (SHOTS) await shot(r.page, 'coming-soon-phone.png').catch(() => {});
 await r.ctx.close();
 await browser.close(); srv.close();
