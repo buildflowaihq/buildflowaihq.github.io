@@ -15,9 +15,10 @@ check(ratio('#FFC21A', '#FFFFFF') < 3 && ratio('#1A1300', '#FFC21A') >= 4.5, 'on
 const now = new Date().toISOString();
 const items = [{ id: 'T1-aaaa', person: 'Kyle', title: 'Pay the Herrera bill $1,900', detail: '', job: '3501 Glenrose', source: 'Ask', status: 'open', created: now },
   { id: 'T2-bbbb', person: 'Kyle', title: 'Approve change order Glen-0007', detail: '', job: '', source: 'Ask', status: 'open', created: now },
+  { id: 'T4-dddd', person: 'Kyle', title: "Approve Herrera's Plumbing $2,700.00 bill, 320 W Loma Alta", detail: 'Drafted from an email from f.herrerasplumbing@gmail.com. Open the bell, then Approve, Edit or Not ours. Nothing is paid or sent.', job: '320 W Loma Alta', source: 'Schedule', status: 'open', created: now },
   { id: 'T3-cccc', person: 'Kyle', title: 'Grade the Alameda lot', detail: 'Before the pour.', job: '700 Alameda St', source: 'Ask', status: 'open', created: now }];
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
-const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+const ctx = await browser.newContext({ viewport: { width: 375, height: Number(process.env.VH) || 800 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
@@ -31,11 +32,13 @@ await ctx.route('**/*', async (route) => {
 });
 const page = await ctx.newPage(); await page.goto(`${base}/app.html?k=${KEY}#todo`, { waitUntil: 'load' });
 await page.waitForSelector('#todoList .item', { timeout: 8000 }); await page.waitForTimeout(800);
-check((await page.locator('#todoList .item.money').count()) === 2, 'the two money to-dos are gold');
-check((await page.locator('#todoList .item.money .mi').count()) === 2 && (await page.locator('#todoList .item:not(.money) .mi').count()) === 0, 'only money to-dos carry the $ icon');
+check((await page.locator('#todoList .item.money').count()) === 3, 'the three money to-dos are gold');
+check((await page.locator('#todoList .item.money .mi').count()) === 3 && (await page.locator('#todoList .item:not(.money) .mi').count()) === 0, 'only money to-dos carry the $ icon');
 check(await page.evaluate(() => getComputedStyle(document.querySelector('#todoList .item.money')).borderLeftColor) === 'rgb(255, 194, 26)', 'money to-do bar is gold');
 check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'no sideways scroll at 375px (to-do)');
+check((await page.locator('#todoList .item', { hasText: 'Approve Herrera' }).locator('button', { hasText: 'Review and approve' }).count()) === 1 && (await page.locator('#todoList button', { hasText: 'Review and approve' }).count()) === 1, 'only the emailed-draft to-do has Review and approve');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-todo.png' });
+await page.locator('#todoList button', { hasText: 'Review and approve' }).click(); await page.waitForSelector('#bellPanel .pw', { timeout: 5000 }); check(true, 'Review and approve opens the approve card'); await page.evaluate(() => window.__bfBell && document.querySelector('#bellPanel') && document.querySelector('#bellPanel [data-x=close]').click());
 await page.waitForSelector('#bellBtn', { timeout: 8000 }); await page.waitForTimeout(1500);
 check(await page.evaluate(() => document.getElementById('bellBtn').classList.contains('money')), 'bell is highlighted when money is waiting');
 check(await page.evaluate(() => getComputedStyle(document.getElementById('bellBtn')).borderColor) === 'rgb(255, 194, 26)', 'bell highlight is gold');
