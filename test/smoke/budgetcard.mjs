@@ -27,7 +27,7 @@ async function open(jobId, mockFile, shot) {
   const page = await ctx.newPage(); await page.goto(`${base}/app.html?k=${KEY}&go=dash&job=${jobId}`, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
   for (let i = 0; i < 3; i++) { try { await page.evaluate(() => { const b = document.getElementById('tabDash'); if (b) b.click(); }); break; } catch (e) { await page.waitForTimeout(1000); } }
-  await page.waitForSelector('#dash-budget .bbchip', { timeout: 15000 }).catch(() => {}); await page.click('#dash-budget .bbchip').catch(() => {}); await page.waitForSelector('#bbc-modal .bbc', { timeout: 5000 }).catch(() => {});
+  await page.waitForSelector('#dash-budget .bbbtn', { timeout: 15000 }).catch(() => {}); if (!(await page.$('#dash-budget [data-bbc-soon]'))) { await page.click('#dash-budget .bbbtn').catch(() => {}); await page.waitForSelector('#bbc-modal .bbc', { timeout: 5000 }).catch(() => {}); }
   return { page, ctx, saved };
 }
 async function shot(page, name) { await page.addStyleTag({ content: '.dash-top,.dk-top,nav,header,.fab,#dk-fab{position:static!important}' }).catch(() => {}); await (await page.$('#bbc-modal .bbm')).screenshot({ path: path.join(SHOTS, name) }); }
@@ -51,11 +51,13 @@ await r.page.click('[data-bbc-flip]').catch(() => {}); await r.page.waitForTimeo
 check(r.saved.length === 1 && (r.saved[0].kind === 'sub' || r.saved[0].kind === 'supplier'), 'Move to Suppliers/Subs saves the vendor kind');
 if (SHOTS) { await r.page.evaluate(() => { document.querySelectorAll('#bbc-modal li.r').forEach((l, i) => i < 3 && l.classList.add('open')); }); await shot(r.page, 'subs-phone.png'); }
 await r.ctx.close();
-// C: Kyle (not admin) gets Coming soon and no numbers
+// C: Kyle (not admin): a button that only says Coming soon (tooltip + tap bubble), no pop-up, no numbers
 r = await open('unit-gate', 'unit-gate-kyle.json');
-txt = await r.page.evaluate(() => (document.querySelector('#bbc-modal') || {}).innerText || '');
-check(/job health/i.test(txt) && /Coming soon/i.test(txt) && !/\$\d/.test(txt), 'Kyle sees only Coming soon, no dollar amounts');
-if (SHOTS) await shot(r.page, 'coming-soon-phone.png').catch(() => {});
+check((await r.page.locator('#dash-budget [data-bbc-soon]').count()) === 1 && (await r.page.locator('#dash-budget [data-bbc-soon]').getAttribute('title')) === 'Coming soon', 'Kyle sees the Job Health button with a Coming soon tooltip');
+await r.page.click('#dash-budget [data-bbc-soon]'); await r.page.waitForTimeout(300);
+check((await r.page.locator('#bbc-soon').innerText()) === 'Coming soon' && (await r.page.locator('#bbc-modal').count()) === 0, 'tap shows a small Coming soon bubble and no pop-up');
+check(!/\$\d/.test(await r.page.evaluate(() => document.querySelector('#dash-budget').innerText + (document.getElementById('bbc-soon') || {}).innerText)), 'no dollar amounts for Kyle');
+if (SHOTS) await r.page.screenshot({ path: path.join(SHOTS, 'kyle-coming-soon.png'), clip: { x: 0, y: 0, width: 375, height: 700 } }).catch(() => {});
 await r.ctx.close();
 await browser.close(); srv.close();
 console.log(log.concat(fails).join('\n')); if (fails.length) { console.log('BUDGET CARD TEST FAILED'); process.exit(1); } console.log('BUDGET CARD TEST PASSED');

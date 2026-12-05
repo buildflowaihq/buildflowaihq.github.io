@@ -19,7 +19,7 @@
     '.bbc .tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;margin-right:6px;background:rgba(255,255,255,.1);vertical-align:1px}.bbc .tag.price{background:#b3372b;color:#fff}.bbc .tag.co{background:#3a4a7a;color:#fff}.bbc .tag.sav{background:#1f6b3b;color:#d9f7e4}' +
     '.bbc button.go{width:auto;min-width:max-content;white-space:nowrap;display:inline-block;background:none;border:0;color:#FFD35C;padding:8px 0;font-size:14px;min-height:40px;cursor:pointer}.bbc button.flip{width:auto;white-space:nowrap;background:rgba(255,255,255,.08);border:0;color:inherit;border-radius:8px;padding:8px 12px;min-height:40px;margin-top:6px;cursor:pointer}' +
     '.bbc .sub{font-size:12px;color:var(--muted,#A9A79F);margin-top:2px}.bbc .note{font-size:12px;color:#FF9F7A;margin-top:4px}.bbc details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center}.bbc .prev{font-size:12px;color:#FFD35C;margin-top:8px}' +
-    '.bbchip{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 14px;padding:10px 12px;min-height:48px;border:1.5px solid #FFC21A;border-radius:14px;background:rgba(255,194,26,.08);color:inherit;font:inherit;text-align:left;cursor:pointer}.bbchip .t{flex:1;min-width:0;font-size:14px;line-height:1.3}.bbchip .ch{font-size:20px;opacity:.7}.bbchip .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px;white-space:nowrap}.bbchip .pill.on,.bbchip .pill.under{background:#1f6b3b;color:#d9f7e4}.bbchip .pill.watch{background:#FFC21A;color:#1A1300}.bbchip .pill.over{background:#b3372b;color:#fff}.bbchip .pill.none{background:rgba(255,255,255,.12)}' +
+    '.bbbtn{border-color:#FFC21A!important;gap:6px}.bbbtn .bbmi{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:#FFC21A;color:#1A1300;font-size:12px;font-weight:700}.bbbtn .bbdot{width:8px;height:8px;border-radius:50%;display:inline-block}.bbbtn .bbst{font-size:12px;opacity:.85}' +
     '#bbc-modal .bbc .bh{padding-right:46px}#bbc-modal{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:12px}#bbc-modal .bbm{width:100%;max-width:560px;position:relative}#bbc-modal .bbx{position:sticky;top:0;float:right;z-index:2;margin:6px 6px 0 0;min-height:40px;min-width:40px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:#2a2a28;color:inherit;font-size:16px;cursor:pointer}' +
     '.bbc.soon{border-style:dashed;text-align:left}.bbc.soon p{margin:6px 0 0;font-size:14px;color:var(--muted,#A9A79F)}';
   function css() { if (document.getElementById('bbc-css')) return; var s = document.createElement('style'); s.id = 'bbc-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -40,8 +40,17 @@
       '<div class="dt">' + (s.committed ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + esc(lp) + '<br>' + (s.pos || []).map(function (p) { return esc(p.number + ' ' + p.title) + ' · ' + money2(p.cost) + ', paid ' + money2(p.paid) + (p.status === 'draft' ? ' (still a draft PO)' : ''); }).join('<br>') + (s.no_po_billed && s.committed ? '<br>Bills with no PO: ' + money2(s.no_po_billed) + ' (' + money2(s.no_po_owed) + ' unpaid)' : '') +
       (s.notes || []).map(function (n) { return '<div class="note">' + esc(n) + '</div>'; }).join('') + (canFlip ? '<br><button type="button" class="flip" data-bbc-flip="' + esc(s.vendor) + '" data-to="' + (s.kind === 'sub' ? 'supplier' : 'sub') + '">Move to ' + (s.kind === 'sub' ? 'Suppliers' : 'Subs') + '</button>' : '') + '</div></li>';
   }
-  function chip(el, status, label, text) {   // one compact line on the job page; the full card opens in a pop-up
-    el.innerHTML = '<button type="button" class="bbchip" data-bbc-open><span class="mi bbmi" style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#FFC21A;color:#1A1300;font-size:13px;font-weight:700">$</span><span class="pill ' + esc(status) + '">' + esc(label) + '</span><span class="t">' + esc(text) + '</span><span class="ch">›</span></button>';
+  function chip(el, status, label) {   // a pill button in the job's quick-action row; the full card opens in a pop-up
+    var dot = { on: '#3fb56b', under: '#3fb56b', watch: '#FFC21A', over: '#e5533f', none: '#8a8a85' }[status] || '#8a8a85';
+    el.innerHTML = '<button type="button" class="dk-chip bbbtn" data-bbc-open aria-label="Job Health: ' + esc(label) + '"><span class="bbmi">$</span>Job Health<span class="bbdot" style="background:' + dot + '"></span><span class="bbst">' + esc(label) + '</span></button>';
+  }
+  // Not for you yet (Kyle, Mary): a button that only says "Coming soon" (hover tooltip on a computer, a small bubble on tap for phones). No pop-up, no numbers.
+  function soonChip(el) { el.innerHTML = '<button type="button" class="dk-chip bbbtn" data-bbc-soon title="Coming soon" aria-label="Job Health: coming soon"><span class="bbmi">$</span>Job Health</button>'; }
+  function soonBubble(btn) {
+    var old = document.getElementById('bbc-soon'); if (old) old.remove();
+    var r = btn.getBoundingClientRect(), b = document.createElement('div'); b.id = 'bbc-soon'; b.setAttribute('role', 'status'); b.textContent = 'Coming soon';
+    b.style.cssText = 'position:fixed;z-index:99991;top:' + Math.round(r.bottom + 8) + 'px;left:' + Math.max(8, Math.min(Math.round(r.left), window.innerWidth - 120)) + 'px;background:#FFC21A;color:#1A1300;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+    document.body.appendChild(b); setTimeout(function () { if (b.parentNode) b.remove(); }, 2500);
   }
   function closeFull() { var m = document.getElementById('bbc-modal'); if (m) m.remove(); }
   function openFull(el) {
@@ -51,7 +60,7 @@
   }
   function render(el, o, d) {
     var h = d.rollup && d.rollup.health, sb = d.rollup && d.rollup.subs, rep = d.rollup && d.rollup.report;
-    if (rep === 'coming_soon') { el.__bbcFull = '<section class="bbc soon"><div class="bh"><h2><span class="mi">$</span>Job Health</h2><span class="pill none">Coming soon</span></div><p>Coming soon: see at a glance whether this job is on budget and why, and what is paid and still owed to each sub. It turns on once QuickBooks sync is running both ways.</p></section>'; chip(el, 'none', 'Coming soon', 'See at a glance if this job is on budget.'); return; }
+    if (rep === 'coming_soon') { el.__bbcFull = '<section class="bbc soon"><div class="bh"><h2><span class="mi">$</span>Job Health</h2><span class="pill none">Coming soon</span></div><p>Coming soon: see at a glance whether this job is on budget and why, and what is paid and still owed to each sub. It turns on once QuickBooks sync is running both ways.</p></section>'; soonChip(el); return; }
     if (!h || !sb) { el.innerHTML = ''; return; }
     var canFlip = rep === 'admin_preview' || rep === 'live';
     var p = h.progress || {}, why = (h.reasons || []).map(reasonHtml).join('');
@@ -63,7 +72,7 @@
     var t = sb.totals || {}, subsH = '<h3>Subs: paid vs owed</h3>' + ((sb.subs || []).length ? '<div class="grid"><div><small>Subs owed</small><b class="amt">' + money(t.owed) + '</b></div><div><small>Paid to subs</small><b>' + money(t.paid) + '</b></div></div><ul>' + sb.subs.map(function (s) { return subHtml(s, canFlip); }).join('') + '</ul>' : '<p class="sub">No subs with POs on this job yet.</p>');
     var sp = sb.suppliers || [], supH = sp.length ? '<details><summary><h3 style="margin:0">Suppliers and receipts · ' + sp.length + ' · owed ' + money((sb.supplier_totals || {}).owed) + '</h3></summary><ul>' + sp.map(function (s) { return subHtml(s, canFlip); }).join('') + '</ul></details>' : '';
     el.__bbcFull = '<section class="bbc">' + top + grid + tr + whyH + subsH + supH + (rep === 'admin_preview' ? '<div class="prev">Preview for you only. Kyle and Mary see "Coming soon" until the books sync both ways.</div>' : '') + '</section>';
-    chip(el, h.status, h.label, String(h.headline || '').split(/(?<=\.)\s/)[0]);
+    chip(el, h.status, h.label);
     if (document.getElementById('bbc-modal')) openFull(el);
   }
   function handle(e, o, el) {
@@ -75,7 +84,7 @@
   }
   function bind(el, o) {
     if (el.__bbc) return; el.__bbc = true;
-    el.addEventListener('click', function (e) { if (e.target.closest('[data-bbc-open]')) { openFull(el); return; } handle(e, o, el); });
+    el.addEventListener('click', function (e) { var sb = e.target.closest('[data-bbc-soon]'); if (sb) { soonBubble(sb); return; } if (e.target.closest('[data-bbc-open]')) { openFull(el); return; } handle(e, o, el); });
   }
   function load(el, o) { call(o, 'GET', 'job?job=' + encodeURIComponent(o.job.id)).then(function (d) { if (d && d.ok === false) { el.innerHTML = ''; return; } css(); render(el, o, d); }).catch(function () { el.innerHTML = ''; }); }
   window.BFBudgetCard = { mount: function (el, o) { if (!el || !o || !o.key || !o.job) return; bind(el, o); el.__bbcO = o; load(el, o); } };
