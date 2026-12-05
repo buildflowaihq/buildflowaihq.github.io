@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050800', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -863,7 +863,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050800";
+(function(){var BUILD="202612050600";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2505,40 +2505,63 @@ window.dashJobMounted = function (el, job) {
   // after each pause while the mic is on. Sending stops the mic, so old words never come back.
   var stopMic = function () {};
   function dictate(mic, box, hint, sendWord) {
-    // Preferred: record the clip and have BuildFlowAI's server turn it into words (works the same on every phone; the phone's own speech feature is unreliable on iPhone).
+    // Preferred: record in short pieces and have BuildFlowAI's server type each piece out (works the same on every phone; the phone's own speech feature is unreliable on iPhone).
+    // A piece ends at each pause in your speech (or after 10 seconds), so the words appear in the box a second or two after you pause, while you keep talking.
     if (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !/[?&]nativevoice=1/.test(location.search)) {
-      var rc = null, chunks = [], stream = null, busy = false, tmr = 0, gen = 0;
+      var rc = null, chunks = [], stream = null, actx = null, an = null, buf8 = null, poll = 0, gen = 0, live = false, pend = 0, chain = Promise.resolve(), spoke = false, lastVoice = 0, segAt = 0, segType = '';
       var pickType = function () { var L = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']; for (var i = 0; i < L.length; i++) { try { if (MediaRecorder.isTypeSupported(L[i])) return L[i]; } catch (e) { } } return ''; };
-      var release = function () { clearTimeout(tmr); if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } stream = null; } };
       var say = function (t) { hint.hidden = !t; hint.textContent = t || ''; };
-      var cancel = function () { gen++; if (rc && rc.state !== 'inactive') { try { rc.onstop = null; rc.stop(); } catch (e) { } } rc = null; chunks = []; release(); mic.classList.remove('on'); busy = false; };
-      var finish = function (my, type) {
-        var blob = new Blob(chunks, { type: type || 'audio/mp4' }); chunks = []; release(); mic.classList.remove('on');
-        if (my !== gen) return;
-        if (blob.size < 1500) { say('Didn\'t catch that. Tap the mic and try again.'); busy = false; return; }
-        busy = true; say('Typing out what you said…');
-        fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || type || 'audio/mp4').split(';')[0] }, body: blob })
-          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
-          .then(function (d) {
-            if (my !== gen) return; busy = false;
-            if (d._s === 200 && d.text) { var v = box.value.trim(); box.value = (v ? v + ' ' : '') + d.text; box.dispatchEvent(new Event('input')); box.focus(); say('Tap the mic to add more, then ' + (sendWord || 'the arrow to send') + '.'); }
-            else if (d._s === 200) say('Didn\'t catch that. Tap the mic and try again.');
-            else say(d.error || 'Could not turn that into text. Try again or type it.');
-          }).catch(function () { if (my === gen) { busy = false; say('No connection. Try again or type it.'); } });
+      var tail = ' Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.';
+      var release = function () { clearInterval(poll); poll = 0; if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } stream = null; } if (actx) { try { actx.close(); } catch (e) { } actx = null; } an = null; };
+      var append = function (txt) { var v = box.value.trim(); box.value = (v ? v + ' ' : '') + txt; box.dispatchEvent(new Event('input')); try { box.scrollTop = box.scrollHeight; } catch (e) { } };
+      var settle = function (my) { if (my !== gen) return; if (live) say('Listening.' + tail); else if (pend > 0) say('Typing out what you said…'); else say('Tap the mic to add more, then ' + (sendWord || 'the arrow to send') + '.'); };
+      var send = function (my, blob) {   // pieces are typed out one at a time, in order
+        pend++; if (!live) say('Typing out what you said…');
+        chain = chain.then(function () {
+          if (my !== gen) { pend--; return; }
+          return fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || segType || 'audio/mp4').split(';')[0] }, body: blob })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
+            .then(function (d) { pend--; if (my !== gen) return; if (d._s === 200 && d.text) { append(d.text); settle(my); } else if (d._s === 200) settle(my); else { say(d.error || 'Could not turn that into text. Try again or type it.'); } })
+            .catch(function () { pend--; if (my === gen) say('No connection. Try again or type it.'); });
+        });
+      };
+      var startSeg = function (my) {
+        if (!stream || my !== gen) return;
+        chunks = []; spoke = false; segAt = Date.now(); lastVoice = segAt;
+        var r; try { r = segType ? new MediaRecorder(stream, { mimeType: segType }) : new MediaRecorder(stream); } catch (e) { release(); live = false; mic.classList.remove('on'); say('Talking to type isn\'t available here.'); return; }
+        rc = r; var mine = chunks, heard = false;
+        r.ondataavailable = function (e) { if (e.data && e.data.size) mine.push(e.data); };
+        r.onstop = function () { var b = new Blob(mine, { type: r.mimeType || segType || 'audio/mp4' }); if (my === gen && heard && b.size >= 1500) send(my, b); else if (my === gen && heard) say('Didn\'t catch that. Tap the mic and try again.'); settle(my); };
+        r._said = function () { heard = true; };
+        r.start();
+      };
+      var cut = function (my, more) {   // end this piece (it is typed out), and start the next one while still listening
+        var r = rc; if (!r || r.state === 'inactive') return; if (spoke && r._said) r._said(); spoke = false;
+        try { r.stop(); } catch (e) { }
+        if (more) startSeg(my);
+      };
+      var cancel = function () { gen++; live = false; pend = 0; chain = Promise.resolve(); if (rc && rc.state !== 'inactive') { try { rc.onstop = null; rc.stop(); } catch (e) { } } rc = null; chunks = []; release(); mic.classList.remove('on'); };
+      var watch = function (my) {   // every 100 ms: is someone talking? a pause after speech ends the piece
+        var now = Date.now();
+        if (an) { try { an.getByteTimeDomainData(buf8); var m = 0; for (var i = 0; i < buf8.length; i++) { var d = Math.abs(buf8[i] - 128); if (d > m) m = d; } if (m > 9) { spoke = true; lastVoice = now; } } catch (e) { } }
+        else if (now - segAt > 5000) { spoke = true; lastVoice = 0; }   // no level meter on this phone: cut every 5 seconds
+        if (rc && rc.state === 'recording' && ((spoke && now - lastVoice > 700 && now - segAt > 1200) || now - segAt > 10000)) { if (now - segAt > 10000) spoke = true; cut(my, true); }
       };
       mic.onclick = function () {
-        if (busy) return;
-        if (rc && rc.state === 'recording') { try { rc.stop(); } catch (e) { cancel(); } return; }
-        var my = ++gen, type = pickType();
+        if (live) {   // finish: the last piece is typed out and the mic is released
+          live = false; var my0 = gen; mic.classList.remove('on'); clearInterval(poll); poll = 0;
+          var r = rc; if (r && r.state === 'recording') { if (spoke || Date.now() - lastVoice < 1500) { if (r._said) r._said(); } var st = stream, ac = actx; var prev = r.onstop; r.onstop = function () { try { prev && prev(); } catch (e) { } try { st && st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } try { ac && ac.close(); } catch (e) { } }; stream = null; actx = null; try { r.stop(); } catch (e) { release(); } } else release();
+          rc = null; settle(my0); return;
+        }
+        if (pend > 0) return;
+        var my = ++gen; segType = pickType();
         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
           if (my !== gen) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } return; }
-          stream = st; chunks = [];
-          try { rc = type ? new MediaRecorder(st, { mimeType: type }) : new MediaRecorder(st); } catch (e) { release(); say('Talking to type isn\'t available here.'); return; }
-          rc.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-          rc.onstop = function () { finish(my, rc && rc.mimeType || type); };
-          rc.start(); mic.classList.add('on'); say('Listening. Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.');
-          tmr = setTimeout(function () { if (rc && rc.state === 'recording') { try { rc.stop(); } catch (e) { } } }, 60000);   // one minute per clip
-        }).catch(function (e) { say(e && /NotAllowed|Permission/i.test(e.name + e.message) ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
+          stream = st; live = true; mic.classList.add('on'); say('Listening.' + tail);
+          try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { actx = new AC(); if (actx.state === 'suspended') actx.resume(); var src = actx.createMediaStreamSource(st); an = actx.createAnalyser(); an.fftSize = 512; buf8 = new Uint8Array(an.fftSize); src.connect(an); } } catch (e) { an = null; }
+          startSeg(my); if (!live) return;
+          poll = setInterval(function () { watch(my); }, 100);
+        }).catch(function (e) { live = false; say(e && /NotAllowed|Permission/i.test(e.name + e.message) ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
       };
       return function () { cancel(); say(''); };
     }
