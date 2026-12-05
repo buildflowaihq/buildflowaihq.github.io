@@ -27,33 +27,33 @@ async function open(jobId, mockFile, shot) {
   const page = await ctx.newPage(); await page.goto(`${base}/app.html?k=${KEY}&go=dash&job=${jobId}`, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
   for (let i = 0; i < 3; i++) { try { await page.evaluate(() => { const b = document.getElementById('tabDash'); if (b) b.click(); }); break; } catch (e) { await page.waitForTimeout(1000); } }
-  await page.waitForSelector('#dash-budget .bbc', { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector('#dash-budget .bbchip', { timeout: 15000 }).catch(() => {}); await page.click('#dash-budget .bbchip').catch(() => {}); await page.waitForSelector('#bbc-modal .bbc', { timeout: 5000 }).catch(() => {});
   return { page, ctx, saved };
 }
-async function shot(page, name) { await page.addStyleTag({ content: '.dash-top,.dk-top,nav,header,.fab,#dk-fab{position:static!important}' }).catch(() => {}); await (await page.$('#dash-budget')).screenshot({ path: path.join(SHOTS, name) }); }
+async function shot(page, name) { await page.addStyleTag({ content: '.dash-top,.dk-top,nav,header,.fab,#dk-fab{position:static!important}' }).catch(() => {}); await (await page.$('#bbc-modal .bbm')).screenshot({ path: path.join(SHOTS, name) }); }
 // A: admin preview, job over budget
 let r = await open('zz-health', 'zz-health.json');
-let txt = await r.page.evaluate(() => (document.querySelector('#dash-budget') || {}).innerText || '');
+let txt = await r.page.evaluate(() => (document.querySelector('#bbc-modal') || {}).innerText || '');
 check(/Over budget/.test(txt) && /Why/.test(txt) && /200 - Framing/.test(txt), 'over-budget pill, Why list and the framing code show');
 check(/Subs: paid vs owed/.test(txt) && /Lopez Framing/.test(txt) && /Owed/.test(txt), 'subs paid vs owed with Lopez Framing owed');
 check(/Preview for you only/.test(txt), 'admin preview note shown');
 const ov = await r.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); check(ov <= 1, 'no sideways scroll at 375px (' + ov + 'px over)');
-await r.page.click('#dash-budget [data-bbc-t]'); const open1 = await r.page.evaluate(() => !!document.querySelector('#dash-budget li.open')); check(open1, 'tapping a row opens its details');
+await r.page.click('#bbc-modal [data-bbc-t]'); const open1 = await r.page.evaluate(() => !!document.querySelector('#bbc-modal li.open')); check(open1, 'tapping a row opens its details');
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await shot(r.page, 'over-budget-phone.png'); }
 await r.ctx.close();
 // B: the double-count shape, sub / supplier split and the flip button
 r = await open('zz-dup', 'zz-dup.json');
-txt = await r.page.evaluate(() => (document.querySelector('#dash-budget') || {}).innerText || '');
-check(/All American Demolition/.test(txt) && /counted once/.test(txt === '' ? '' : (await r.page.evaluate(() => document.querySelector('#dash-budget').innerHTML.replace(/<[^>]+>/g, ' ')))), 'Alameda shape: $8,000 counted once note');
+txt = await r.page.evaluate(() => (document.querySelector('#bbc-modal') || {}).innerText || '');
+check(/All American Demolition/.test(txt) && /counted once/.test(txt === '' ? '' : (await r.page.evaluate(() => document.querySelector('#bbc-modal').innerHTML.replace(/<[^>]+>/g, ' ')))), 'Alameda shape: $8,000 counted once note');
 check(/Suppliers and receipts/.test(txt), 'suppliers are kept apart from subs');
 await r.page.evaluate(() => { const b = document.querySelector('[data-bbc-flip]'); b.parentNode.parentNode.classList.add('open'); });
 await r.page.click('[data-bbc-flip]').catch(() => {}); await r.page.waitForTimeout(600);
 check(r.saved.length === 1 && (r.saved[0].kind === 'sub' || r.saved[0].kind === 'supplier'), 'Move to Suppliers/Subs saves the vendor kind');
-if (SHOTS) { await r.page.evaluate(() => { document.querySelectorAll('#dash-budget li.r').forEach((l, i) => i < 3 && l.classList.add('open')); }); await shot(r.page, 'subs-phone.png'); }
+if (SHOTS) { await r.page.evaluate(() => { document.querySelectorAll('#bbc-modal li.r').forEach((l, i) => i < 3 && l.classList.add('open')); }); await shot(r.page, 'subs-phone.png'); }
 await r.ctx.close();
 // C: Kyle (not admin) gets Coming soon and no numbers
 r = await open('unit-gate', 'unit-gate-kyle.json');
-txt = await r.page.evaluate(() => (document.querySelector('#dash-budget') || {}).innerText || '');
+txt = await r.page.evaluate(() => (document.querySelector('#bbc-modal') || {}).innerText || '');
 check(/job health/i.test(txt) && /Coming soon/i.test(txt) && !/\$\d/.test(txt), 'Kyle sees only Coming soon, no dollar amounts');
 if (SHOTS) await shot(r.page, 'coming-soon-phone.png').catch(() => {});
 await r.ctx.close();
