@@ -13,8 +13,10 @@ const rows = [
   { key: 'b'.repeat(24), date: '2026-12-02', amount: 1900, memo: 'ZELLE TO HERRERA', method: 'Zelle', ref: '', raw: 'y', status: 'unclear', pick: null, suggestions: [{ t: 'po:j1:p2', note: 'Fits what is left' }], flags: [] },
   { key: 'c'.repeat(24), date: '2026-12-03', amount: 777.77, memo: 'UNKNOWN CO', method: 'ACH', ref: '', raw: 'z', status: 'nomatch', pick: null, suggestions: [], flags: [] },
   { key: 'd'.repeat(24), date: '2026-12-04', amount: 6400, memo: 'CHASE CREDIT CRD AUTOPAY', method: 'ACH', raw: 'w', status: 'payoff', note: 'Credit card payoff. Not matched.' },
+  { key: 'f'.repeat(24), date: '2026-03-02', amount: 100, memo: 'Home Depot | Lumber', vendor: 'Home Depot', method: 'Card', raw: 'h1', status: 'expense', pick: 'x:j1', flags: [], suggestions: [] },
+  { key: '1'.repeat(24), date: '2026-03-09', amount: 25.5, memo: 'Home Depot | Screws', vendor: 'Home Depot', method: 'Card', raw: 'h2', status: 'expense', pick: 'x:j1', flags: [], suggestions: [] },
   { key: 'e'.repeat(24), date: '2026-11-30', amount: 8000, memo: 'ZELLE ALL AMERICAN DEMOLITION', method: 'Zelle', raw: 'v', status: 'already', note: 'Already recorded on PO Al-0001 (Zelle) on 2026-11-30.' }];
-const preview = { ok: true, source: 'csv', mode: 'bank', header: 'Date,Description,Amount', rows, targets, jobs: [{ id: 'j1', name: 'Alameda' }], warnings: [], summary: { payments: 5, confident: 1, unclear: 1, nomatch: 1, already: 1, payoff: 1, deposits_ignored: 0, from: '2026-11-30', to: '2026-12-04' } };
+const preview = { ok: true, source: 'csv', mode: 'bank', header: 'Date,Description,Amount', rows, targets, jobs: [{ id: 'j1', name: 'Alameda' }], warnings: [], summary: { payments: 7, expense: 2, expense_total: 125.5, confident: 1, unclear: 1, nomatch: 1, already: 1, payoff: 1, deposits_ignored: 0, from: '2026-11-30', to: '2026-12-04' } };
 let applied = null;
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
@@ -34,16 +36,17 @@ await page.setInputFiles('#files', { name: 'chase.csv', mimeType: 'text/csv', bu
 await page.fill('#box, textarea', 'catch up on the bank').catch(() => {});
 await page.evaluate(() => document.getElementById('f').requestSubmit());
 await page.waitForSelector('.bankc', { timeout: 8000 });
-check(await page.locator('.bankc .br input[type=checkbox]:checked').count() === 1, 'only the confident row is pre-checked');
-check(await page.locator('.bankc .go').innerText().then((t) => /Record 1 payment \(\$12,000\)/.test(t)), 'button says what it will record');
+check(await page.locator('.bankc .br input[type=checkbox]:checked').count() === 4, 'the confident row, the vendor block and its two expenses are pre-checked');
+check((await page.locator('.bankc').innerText()).includes('Home Depot \u00b7 2 charges'), 'no-PO expenses are grouped by vendor');
+check(await page.locator('.bankc .go').innerText().then((t) => /Record 3 payments \(\$12,125.5\)/.test(t)), 'button says what it will record');
 check((await page.locator('.bankc').innerText()).includes('Credit card payoffs') && (await page.locator('.bankc').innerText()).includes('Already recorded'), 'payoff and already-recorded rows are shown, not selectable');
 check(await page.evaluate(() => getComputedStyle(document.querySelector('.bankc')).borderTopColor) === 'rgb(255, 194, 26)', 'gold money border');
 check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'no sideways scroll at 375px');
 // pick a suggestion for the unclear row, then record
 await page.locator('.bankc .br').nth(1).locator('select').selectOption('po:j1:p2');
-check(await page.locator('.bankc .go').innerText().then((t) => /Record 2 payments/.test(t)), 'picking a PO checks the row');
+check(await page.locator('.bankc .go').innerText().then((t) => /Record 4 payments/.test(t)), 'picking a PO checks the row');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-bank.png', fullPage: true });
-await page.locator('.bankc .go').click(); await page.waitForFunction(() => /Recorded 2 of 2/.test(document.querySelector('.bankc')?.innerText || ''), null, { timeout: 5000 });
-check(applied && applied.items.length === 2 && applied.items[0].target.id === 'p1' && applied.items[1].target.id === 'p2' && applied.items[0].method === 'Check', 'two items sent with the right POs');
+await page.locator('.bankc .go').click(); await page.waitForFunction(() => /Recorded 4 of 4/.test(document.querySelector('.bankc')?.innerText || ''), null, { timeout: 5000 });
+check(applied && applied.items.length === 4 && applied.items[0].target.id === 'p1' && applied.items[1].target.id === 'p2' && applied.items.some((i) => i.target.type === 'expense' && i.target.job === 'j1' && i.target.vendor === 'Home Depot') && applied.items[0].method === 'Check', 'two items sent with the right POs');
 await browser.close(); srv.close();
 console.log(log.concat(fails).join('\n')); process.exit(fails.length ? 1 : 0);

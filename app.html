@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050440', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -859,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050440";
+(function(){var BUILD="202612050500";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2920,7 +2920,7 @@ window.dashJobMounted = function (el, job) {
     return read.then(function (body) { body.name = f.name || ''; body.mode = mode; return finPost('bank/preview', body); }).then(function (r) {
       if (!r.ok) { ai.text = 'I could not use that file. ' + (r.error || '') + ' Nothing was changed.'; return; }
       var b = { r: r, sel: {}, pick: {}, split: {}, done: null, report: null };
-      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
+      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'expense') { b.pick[x.key] = x.pick || ''; b.sel[x.key] = !!x.pick && (x.flags || []).indexOf('big_amount') < 0; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
       ai.bank = b; var s = r.summary;
       ai.text = (r.mode === 'card' ? 'Credit card statement: ' : 'Bank file: ') + s.payments + ' payment' + (s.payments === 1 ? '' : 's') + ' from ' + s.from + ' to ' + s.to + '. Review the list below. Nothing is recorded until you tap Record.';
     }, function () { ai.text = 'I could not read that file. Nothing was changed. Try again, or export it as a CSV.'; });
@@ -2940,7 +2940,7 @@ window.dashJobMounted = function (el, job) {
       r.rows.forEach(function (x) {
         if (!b.sel[x.key]) return;
         var base = { key: x.key, date: x.date, amount: x.amount, method: x.method, ref: x.ref, memo: x.memo, raw: x.raw, header: r.header };
-        var tgt = function (v) { if (!v) return null; if (v.indexOf('x:') === 0) return { type: 'expense', job: v.slice(2), vendor: String(x.memo || '').split('|')[0].replace(/\s+/g, ' ').trim().slice(0, 60) }; var t = tmap[v]; return t ? { type: t.type, job: t.job, id: t.id } : null; };
+        var tgt = function (v) { if (!v) return null; if (v.indexOf('x:') === 0) return { type: 'expense', job: v.slice(2), vendor: String(x.vendor || x.memo || '').split('|')[0].replace(/\s+/g, ' ').trim().slice(0, 60) }; var t = tmap[v]; return t ? { type: t.type, job: t.job, id: t.id } : null; };
         var sp = b.split[x.key];
         if (sp) { var parts = sp.map(function (q) { return { amount: Number(q.a), target: tgt(q.t) }; }).filter(function (q) { return q.target && q.amount > 0; }); if (parts.length) out.push(Object.assign(base, { splits: parts })); }
         else { var t = tgt(b.pick[x.key]); if (t) out.push(Object.assign(base, { target: t })); }
@@ -2948,8 +2948,23 @@ window.dashJobMounted = function (el, job) {
       return out;
     }
     function refresh() { var it = items(), sum = it.reduce(function (a, i) { return a + Number(i.amount); }, 0); go.textContent = it.length ? 'Record ' + it.length + ' payment' + (it.length === 1 ? '' : 's') + ' (' + moneyTxt(sum) + ')' : 'Pick the rows to record'; go.disabled = !it.length; }
-    function section(title, rows, kind) {
+    function section(title, rows, kind, grouped) {
       if (!rows.length) return; box.appendChild(el('h4', '', title));
+      if (!grouped) return renderRows(rows, kind);
+      var gs = {}, order = []; rows.forEach(function (x) { var k = String(x.vendor || 'No name').toLowerCase(); if (!gs[k]) { gs[k] = []; order.push(k); } gs[k].push(x); });
+      order.forEach(function (k) {   // one block per vendor: a year of the same store is approved or given a job in one tap
+        var list = gs[k], tot = list.reduce(function (a, x) { return a + x.amount; }, 0), g = el('div', 'br'), t = el('div', 't'); g.appendChild(t);
+        var gcb = el('input'); gcb.type = 'checkbox'; gcb.checked = list.every(function (x) { return b.sel[x.key]; }); t.appendChild(gcb);
+        t.appendChild(el('div', 'm', (list[0].vendor || 'No name') + ' \u00b7 ' + list.length + ' charge' + (list.length === 1 ? '' : 's'))); t.appendChild(el('div', 'a', moneyTxt(tot)));
+        var gsel = document.createElement('select'), o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Set the job for all ' + list.length + '\u2026'; gsel.appendChild(o0);
+        (r.jobs || []).forEach(function (j) { var o = document.createElement('option'); o.value = 'x:' + j.id; o.textContent = 'Expense on ' + j.name; gsel.appendChild(o); });
+        var sub = el('div'); g.appendChild(gsel); box.appendChild(g); box.appendChild(sub);
+        gcb.onchange = function () { list.forEach(function (x) { b.sel[x.key] = gcb.checked && !!b.pick[x.key]; }); save(); redraw(); };
+        gsel.onchange = function () { if (!gsel.value) return; list.forEach(function (x) { if (!b.split[x.key]) { b.pick[x.key] = gsel.value; b.sel[x.key] = true; } }); save(); redraw(); };
+        renderRows(list, kind);
+      });
+    }
+    function renderRows(rows, kind) {
       rows.forEach(function (x) {
         var row = el('div', 'br'), t = el('div', 't'); row.appendChild(t);
         var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!b.sel[x.key]; cb.disabled = kind === 'info'; if (kind === 'info') cb.style.visibility = 'hidden';
@@ -2985,7 +3000,8 @@ window.dashJobMounted = function (el, job) {
     var conf = r.rows.filter(function (x) { return x.status === 'confident'; });
     section('Ready to record (checked)', conf, 'act');
     section('Needs a look: suggested matches', r.rows.filter(function (x) { return x.status === 'unclear'; }), 'act');
-    section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act');
+    section('Job expenses with no PO (job taken from your report). Grouped by vendor', r.rows.filter(function (x) { return x.status === 'expense'; }), 'act', true);
+    section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act', true);
     section('Credit card payoffs (not matched, no double counting)', r.rows.filter(function (x) { return x.status === 'payoff'; }), 'info');
     section('Already recorded (skipped)', r.rows.filter(function (x) { return x.status === 'already'; }), 'info');
     box.appendChild(go); box.appendChild(el('div', 'bs', 'Records only. No money moves from here. The bank row is saved with each record as proof.'));
