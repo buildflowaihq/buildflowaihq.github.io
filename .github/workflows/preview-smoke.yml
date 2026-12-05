@@ -18,6 +18,7 @@ jobs:
       - run: node test/smoke/portalinvite.mjs app.html
       - run: node test/smoke/bankcatchup.mjs
       - run: node test/smoke/dashretry.mjs app.html
+      - run: node test/smoke/whatif.mjs
       - run: node test/smoke/moneycolor.mjs
       - run: node test/smoke/errorlog.mjs app.html
       - run: node test/smoke/signin.mjs
