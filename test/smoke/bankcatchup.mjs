@@ -17,7 +17,7 @@ const rows = [
   { key: '1'.repeat(24), date: '2026-03-09', amount: 25.5, memo: 'Home Depot | Screws', vendor: 'Home Depot', method: 'Card', raw: 'h2', status: 'expense', pick: 'x:j1', flags: [], suggestions: [] },
   { key: 'e'.repeat(24), date: '2026-11-30', amount: 8000, memo: 'ZELLE ALL AMERICAN DEMOLITION', method: 'Zelle', raw: 'v', status: 'already', note: 'Already recorded on PO Al-0001 (Zelle) on 2026-11-30.' }];
 const preview = { ok: true, source: 'csv', mode: 'bank', header: 'Date,Description,Amount', rows, targets, jobs: [{ id: 'j1', name: 'Alameda' }], warnings: [], summary: { payments: 7, expense: 2, expense_total: 125.5, confident: 1, unclear: 1, nomatch: 1, already: 1, payoff: 1, deposits_ignored: 0, from: '2026-11-30', to: '2026-12-04' } };
-let applied = null;
+let applied = null, undone = null;
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
@@ -27,7 +27,8 @@ await ctx.route('**/*', async (route) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.pathname.endsWith('/api/bank/preview')) return json(route, preview);
-  if (u.pathname.endsWith('/api/bank/apply')) { applied = JSON.parse(req.postData()); return json(route, { ok: true, recorded: applied.items.length, summary: `Recorded ${applied.items.length} of ${applied.items.length}. No money moved from here.`, results: applied.items.map((i) => ({ key: i.key, ok: true, msg: 'Recorded.' })) }); }
+  if (u.pathname.endsWith('/api/bank/undo')) { undone = JSON.parse(req.postData()); return json(route, { ok: true, undone: 4, summary: 'Undid 4 of 4 records.', results: [{ ok: true, msg: 'Took $12,000 off PO Al-0004.' }] }); }
+  if (u.pathname.endsWith('/api/bank/apply')) { applied = JSON.parse(req.postData()); return json(route, { ok: true, batch: 'bkabc', recorded: applied.items.length, summary: `Recorded ${applied.items.length} of ${applied.items.length}. No money moved from here.`, results: applied.items.map((i) => ({ key: i.key, ok: true, msg: 'Recorded.' })) }); }
   if (u.hostname === 'script.google.com') { if (req.method() === 'GET') { const a = u.searchParams.get('action'); return json(route, a === 'todos' ? { ok: true, me: 'Kyle', items: [] } : { ok: true, name: 'Kyle' }); } return json(route, { ok: true }); }
   return json(route, { ok: false });
 });
@@ -48,5 +49,8 @@ check(await page.locator('.bankc .go').innerText().then((t) => /Record 4 payment
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-bank.png', fullPage: true });
 await page.locator('.bankc .go').click(); await page.waitForFunction(() => /Recorded 4 of 4/.test(document.querySelector('.bankc')?.innerText || ''), null, { timeout: 5000 });
 check(applied && applied.items.length === 4 && applied.items[0].target.id === 'p1' && applied.items[1].target.id === 'p2' && applied.items.some((i) => i.target.type === 'expense' && i.target.job === 'j1' && i.target.vendor === 'Home Depot') && applied.items[0].method === 'Check', 'two items sent with the right POs');
+await page.locator('.bankc .lnk', { hasText: 'Undo this whole catch-up' }).click(); await page.locator('.bankc .lnk', { hasText: 'Tap again' }).click();
+await page.waitForFunction(() => /Undone/.test(document.querySelector('.bankc')?.innerText || ''), null, { timeout: 5000 });
+check(undone && undone.batch === 'bkabc', 'undo sends the batch and the screen says Undone');
 await browser.close(); srv.close();
 console.log(log.concat(fails).join('\n')); process.exit(fails.length ? 1 : 0);
