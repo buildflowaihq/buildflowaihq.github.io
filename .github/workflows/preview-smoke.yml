@@ -16,6 +16,7 @@ jobs:
       - run: node test/smoke/popups.mjs app.html
       - run: node test/smoke/livevoice.mjs app.html
       - run: node test/smoke/newchat.mjs app.html
+      - run: node test/smoke/mychat.mjs app.html
       - run: node test/smoke/portalinvite.mjs app.html
       - run: node test/smoke/bankcatchup.mjs
       - run: node test/smoke/dashretry.mjs app.html
