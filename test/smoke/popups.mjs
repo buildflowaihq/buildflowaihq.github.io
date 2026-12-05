@@ -146,7 +146,9 @@ try {
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
   c = await ask('raise HVAC to 6000 on the test job', 10);
   await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
-  const sel = c.locator('select'); check(await sel.count() >= 1 && (await sel.first().inputValue()) === '', 'ambiguous budget word asks which line (nothing preselected)');
+  const okSel = await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); const q = l && l.querySelector('select'); return !!q && q.value === ''; }, null, { timeout: 20000 }).then(() => true).catch(() => false);
+  check(okSel, 'ambiguous budget word asks which line (nothing preselected)');
+  const sel = c.locator('select');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(400);
   check(/Pick which budget line/.test(await c.innerText()) && rec.fin.filter(x => x.path === '/api/budget/save').length === n0, 'confirm is refused until a line is picked');
@@ -157,6 +159,7 @@ try {
   owner = true;
   c = await ask('billpo record an $8,000 bill against Al-0001', 11);
   await page.waitForFunction(() => { const l = document.querySelectorAll('#msgs .bfc'); return l.length && /Al-0001/.test(l[l.length - 1].innerHTML); }, null, T).catch(() => {}); c = page.locator('#msgs .bfc').last();   // wait for the PO card itself, not just a card count (the count is timing-dependent)
+  await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); return !!l && /Al-0001/.test(l.innerHTML) && /ZZ test job/.test(l.innerText); }, null, { timeout: 20000 }).catch(() => {});
   check(/Al-0001/.test(await c.innerHTML()) && /ZZ test job/.test(await c.innerText()), 'bill card shows the PO number and the job');
   const nb7 = rec.fin.length, todo0 = rec.todo.length; check(!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill'), 'bill on a PO recorded nothing before confirm');
   await c.locator('[data-edit]').click().catch(() => {});
