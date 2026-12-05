@@ -47,7 +47,7 @@
   var FLAGS = { unknown_sender: 'sender is not on your vendor list', sender_mismatch: 'sender address differs from the vendor on file', low_confidence: 'the PDF was hard to read', large_amount: 'large amount' };
   function money(n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
   function finCall(path, method, body) { return fetch(FIN + '/api/' + path, { method: method || 'GET', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'text/plain;charset=utf-8' }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); }).catch(function () { return { _status: 0, error: 'Could not reach finance.' }; }); }
-  function loadPending() { return finCall('intake/pending').then(function (d) { if (d._status === 200 && d.can_approve) S.pend = d.items || []; else S.pend = []; badge(); if (S.open) draw(); }); }
+  function loadPending() { return finCall('intake/pending').then(function (d) { if (d._status === 200 && d.can_approve) { S.pend = d.items || []; return finCall('codes/pending').then(function (c) { if (c._status === 200) (c.items || []).forEach(function (r) { S.pend.push({ kind: 'code', id: r.id + ':' + r.line, rid: r.id, rkind: r.kind, line: r.line, job: r.job, job_name: r.job_name, vendor: r.vendor, amount: r.amount, number: r.number, title: r.title, given: r.given, options: r.options || [] }); }); }); } S.pend = []; }).then(function () { badge(); if (S.open) draw(); }); }
   var REPLY = { 'message.client': 'Reply to the client', 'comment.client': 'Reply with a comment' };
   function draw() {
     var el = document.getElementById('bellPanel');
@@ -57,7 +57,14 @@
     if (S.pend.length) {
       h += '<div class="pw"><h3>Waiting for your OK (' + S.pend.length + ')</h3>';
       S.pend.forEach(function (p, i) {
-        var m = S.pmsg[p.id] || {}, kind = p.kind === 'co' ? 'Change order' : 'Bill';
+        var m = S.pmsg[p.id] || {};
+        if (p.kind === 'code') {   // one-tap question: which budget line? Nothing typed, nothing blamed; the answer teaches the vendor.
+          h += '<div class="pc"><b class="mt">' + esc((p.rkind === 'po' ? 'PO' : 'Bill') + ' from ' + (p.vendor || 'a vendor') + ': ' + money(p.amount) + '. Which budget line?') + '</b><br><small>' + esc(p.job_name || '') + (p.number ? ' · ' + esc(p.number) : '') + '</small>' + (p.title ? '<div class="tx">' + esc(p.title) + '</div>' : '');
+          (p.options || []).forEach(function (o, oi) { h += '<button type="button" class="gn" data-x="cq" data-i="' + i + '" data-o="' + oi + '">' + esc(o.name || o.code) + '</button>'; });
+          if (m.text) h += '<div class="' + (m.bad ? 'bad' : 'ok') + '">' + esc(m.text) + '</div>';
+          h += '</div>'; return;
+        }
+        var kind = p.kind === 'co' ? 'Change order' : 'Bill';
         h += '<div class="pc"><b class="mt">' + esc(kind + ' from ' + (p.vendor || 'an email') + ': ' + money(p.amount)) + '</b><br><small>' + esc(p.job_name || '') + (p.number ? ' · ' + esc(p.number) : '') + (p.from ? ' · from ' + esc(p.from) : '') + (p.has_pdf ? ' · PDF attached' : '') + '</small>';
         if (p.flags && p.flags.length) h += '<div class="fl">Check first: ' + esc(p.flags.map(function (f) { return FLAGS[f] || f; }).join('; ')) + '</div>';
         if (p.po_guess) h += '<div class="tx"><small>Looks like PO ' + esc(p.po_guess) + '. Confirm when you edit.</small></div>';
@@ -92,6 +99,15 @@
     if (!b) { if (e.target.id === 'bellPanel') { S.open = false; draw(); } return; }
     var x = b.getAttribute('data-x'), it = S.items[Number(b.getAttribute('data-i'))];
     if (x === 'close') { S.open = false; return draw(); }
+    if (x === 'cq') {
+      var cp = S.pend[Number(b.getAttribute('data-i'))], op = cp && (cp.options || [])[Number(b.getAttribute('data-o'))]; if (!cp || !op) return;
+      b.disabled = true;
+      finCall('codes/answer', 'POST', { job: cp.job, kind: cp.rkind, id: cp.rid, line: cp.line, code: op.code }).then(function (d) {
+        if (d._status === 200 && d.ok) { S.pend = S.pend.filter(function (z) { return z.id !== cp.id; }); delete S.pmsg[cp.id]; badge(); return draw(); }
+        S.pmsg[cp.id] = { text: d.error || 'Could not save.', bad: true }; draw();
+      });
+      return;
+    }
     if (x === 'pok' || x === 'pno' || x === 'pedit') {
       var p = S.pend[Number(b.getAttribute('data-i'))]; if (!p) return;
       if (x === 'pedit') { S.open = false; draw(); location.href = 'app.html?go=dash&job=' + encodeURIComponent(p.job) + (tok() ? '&k=' + encodeURIComponent(tok()) : ''); return; }
