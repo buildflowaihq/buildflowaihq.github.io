@@ -17,7 +17,7 @@ await ctx.route(/workers\.dev/, (r) => {
   const j = (o) => r.fulfill({ json: o, headers: cors });
   if (u.pathname === '/api/config') return j({ ok: true, user: { perms: {} }, can_approve: false, can_whatif: true, settings: { company: 'KDB', cost_types: [], payment_terms: [], default_markup_pct: 21.95 } });
   if (u.pathname === '/api/whatif/save') { const b = JSON.parse(r.request().postData() || '{}'); posted.push(b); wi = b.amount == null ? null : b.amount; return j({ ok: true }); }
-  if (u.pathname === '/api/job') return j({ ok: true, job: { id: 'zz', name: 'ZZ', client: { name: 'Test' }, base: { imported: true }, draws: [] }, cos: [], pos: [], invoices: [], rfis: [], rollup: roll() });
+  if (u.pathname === '/api/job') return j({ ok: true, job: { id: 'zz', name: 'ZZ', client: { name: 'Test' }, base: { imported: true }, draws: [], estimate: { lines: [{ group: 'Framing', title: 'Wall framing', code: '200 - Framing', desc: 'Studs', qty: 2, unit: 'ea', cost_type: 'Allowance', unit_cost: 10000, cost: 20000 }, { group: 'Framing', title: 'Headers', code: '200 - Framing', desc: '', qty: 1, unit: 'ls', cost_type: '', unit_cost: 10000, cost: 10000 }] } }, cos: [], pos: [], invoices: [], rfis: [], rollup: roll() });
   return j({ ok: true, vendors: [], payments: [] });
 });
 await pg.goto(`http://localhost:${port}/`); await pg.waitForTimeout(400);
@@ -28,6 +28,9 @@ check((await pg.locator('.bf-wistrip').count()) === 0, 'no what-if strip until o
 await pg.locator('input[data-bf-wi="200 - Framing"]').first().fill('40000'); await pg.locator('input[data-bf-wi="200 - Framing"]').first().blur(); await pg.waitForTimeout(1500);
 check(posted.length === 1 && posted[0].code === '200 - Framing' && posted[0].amount === 40000 && posted[0].job === 'zz', 'typing a what-if posts it to whatif/save');
 check((await pg.locator('.bf-wistrip').count()) >= 1 && /What-if projected profit/.test(await pg.locator('.bf-wistrip').first().innerText()) && /\$40,000|\$60,000/.test(await pg.locator('.bf-wistrip').first().innerText()), 'a second "What-if projected profit" strip appears');
+check((await pg.locator('button[data-bf-est="200 - Framing"]').count()) === 1 && (await pg.locator('button[data-bf-est="100 - Demo"]').count()) === 0, 'only cost codes with estimate items get an arrow');
+await pg.locator('button[data-bf-est="200 - Framing"]').click(); await pg.waitForTimeout(200);
+check(/Wall framing/.test(await pg.locator('.bf-esttbl').first().innerText()) && /Allowance/.test(await pg.locator('.bf-esttbl').first().innerText()) && /\$30,000/.test(await pg.locator('.bf-esttbl').first().innerText()), 'arrow opens the original estimate items with allowance and total');
 const real = await pg.locator('.bf-istrip').first().innerText(); check(/Projected profit/.test(real) && /\$50,000/.test(real), 'the real Projected profit strip is unchanged');
 await pg.locator('input[data-bf-wi="200 - Framing"]').first().fill(''); await pg.locator('input[data-bf-wi="200 - Framing"]').first().blur(); await pg.waitForTimeout(1200);
 check(posted.length === 2 && posted[1].amount === null && (await pg.locator('.bf-wistrip').count()) === 0, 'clearing the box removes the what-if');

@@ -95,3 +95,5 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 /* What-if cost (test only, never real) */
 .bf-wi{white-space:nowrap}.bf-wi-in{width:92px;text-align:right;background:var(--card2,#262A2F);color:var(--ink,#F1EEE6);border:1px dashed var(--muted,#A9A79F);border-radius:8px;padding:5px 7px;font-size:14px}
 .bf-wi-in::placeholder{color:var(--faint,#7A786F)}.bf-wi-h{color:var(--blue,#8DB8F2)}.bf-wistrip{border:1px dashed var(--blue,#8DB8F2);border-radius:12px;padding:8px 12px}.bf-wistrip b{color:var(--blue,#8DB8F2)}
+.bf-estrow>td{background:var(--card2,rgba(127,127,127,.06));padding:6px 10px 10px 34px}
+.bf-esttbl{width:100%;font-size:13px}.bf-esttbl .dk-m{font-weight:400}
