@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050231', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -228,6 +228,14 @@
   .mail .sub { font-weight:600; margin:4px 0 8px; }
   .mail .body { white-space:pre-wrap; font-size:15px; color:var(--ink); max-height:240px; overflow:auto; border-top:1px solid var(--line); padding-top:8px; }
   .mail .acts { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .bankc { margin-top:12px; border:1.5px solid #FFC21A; border-radius:14px; background:linear-gradient(180deg,rgba(255,194,26,.10),transparent 70px),var(--card); padding:12px 14px; }
+  .bankc .bh { font-weight:700; font-size:15px; color:#FFD35C; } .bankc .bh .mi { display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%; background:#FFC21A; color:#1A1300; font-size:12px; font-weight:700; margin-right:7px; }
+  .bankc .bs { font-size:12px; color:var(--muted); margin:2px 0 8px; } .bankc h4 { margin:12px 0 4px; font-size:13px; color:#FFD35C; }
+  .bankc .br { border-top:1px solid rgba(255,194,26,.35); padding:8px 0; } .bankc .br .t { display:flex; gap:8px; align-items:flex-start; } .bankc .br input[type=checkbox] { width:22px; height:22px; flex:none; margin-top:2px; accent-color:#FFC21A; }
+  .bankc .br .m { flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere; } .bankc .br .a { font-weight:700; white-space:nowrap; } .bankc .br .n { font-size:12px; color:var(--muted); margin-top:2px; }
+  .bankc select, .bankc input.am { width:100%; box-sizing:border-box; font:inherit; font-size:15px; color:var(--ink); background:var(--bg); border:1.5px solid var(--line); border-radius:10px; padding:7px 8px; margin-top:6px; }
+  .bankc .warn { color:#FF9F7A; font-size:13px; margin:4px 0; } .bankc .go { margin-top:12px; width:100%; padding:12px; border-radius:12px; border:0; background:#FFC21A; color:#1A1300; font-weight:700; font-size:16px; cursor:pointer; } .bankc .go:disabled { opacity:.5; }
+  .bankc .lnk { background:none; border:0; color:#FFD35C; text-decoration:underline; font-size:13px; padding:4px 0; cursor:pointer; } .bankc .okl { color:#FFD35C; font-size:13px; margin:3px 0; } .bankc .badl { color:#FF9F7A; font-size:13px; margin:3px 0; }
   .acard { margin-top:12px; border:1.5px solid var(--line); border-radius:14px; background:var(--card); padding:12px 14px; }
   .acard .h { font-size:13px; color:var(--muted); margin-bottom:8px; font-weight:600; }
   .acard label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
@@ -851,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050231";
+(function(){var BUILD="202612050330";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2290,6 +2298,7 @@ window.dashJobMounted = function (el, job) {
       cp.onclick = function () { try { navigator.clipboard.writeText((m.subject ? 'Subject: ' + m.subject + '\n\n' : '') + (m.body || '')); cp.textContent = 'Copied'; } catch (e) {} };
       ma.appendChild(go); ma.appendChild(cp); mc.appendChild(ma); b.appendChild(mc);
     }
+    if (msg.bank) drawBank(b, msg);
     if (msg.card) drawCard(b, msg);
     if (msg.retry && !msg.req) {
       var rq = document.createElement('div'); rq.className = 'maybe';
@@ -2903,6 +2912,93 @@ window.dashJobMounted = function (el, job) {
         }, function () { return viaRequest(); });
     }
   };
+  // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
+  function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }
+  function bankFlow(f, what, ai) {
+    var isPdf = /pdf/i.test(f.type || ''), mode = /\b(credit card|card statement|amex|visa|mastercard)\b/i.test(what) ? 'card' : '';
+    var read = isPdf ? readFile(f).then(function (d) { return { pdf: { mime: 'application/pdf', data: d } }; }) : readText(f).then(function (t) { return { csv: t }; });
+    return read.then(function (body) { body.name = f.name || ''; body.mode = mode; return finPost('bank/preview', body); }).then(function (r) {
+      if (!r.ok) { ai.text = 'I could not use that file. ' + (r.error || '') + ' Nothing was changed.'; return; }
+      var b = { r: r, sel: {}, pick: {}, split: {}, done: null, report: null };
+      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
+      ai.bank = b; var s = r.summary;
+      ai.text = (r.mode === 'card' ? 'Credit card statement: ' : 'Bank file: ') + s.payments + ' payment' + (s.payments === 1 ? '' : 's') + ' from ' + s.from + ' to ' + s.to + '. Review the list below. Nothing is recorded until you tap Record.';
+    }, function () { ai.text = 'I could not read that file. Nothing was changed. Try again, or export it as a CSV.'; });
+  }
+  function bankLabel(t) { return t.number + ' · ' + (t.vendor || 'no vendor') + (t.title ? ' · ' + t.title : '') + ' · ' + moneyTxt(t.remaining) + ' left · ' + t.job_name; }
+  function drawBank(host, msg) {
+    var b = msg.bank, r = b.r, box = document.createElement('div'); box.className = 'bankc'; host.appendChild(box);
+    var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    var hd = el('div', 'bh'); hd.appendChild(el('span', 'mi', '$')); hd.appendChild(document.createTextNode(r ? (r.mode === 'card' ? 'Credit card catch-up' : 'Bank catch-up') : 'Bank catch-up')); box.appendChild(hd);
+    if (b.done) { box.appendChild(el('div', 'bs', b.done)); (b.report || []).forEach(function (x) { box.appendChild(el('div', x.ok ? 'okl' : 'badl', (x.ok ? '✓ ' : '✗ ') + x.line)); }); return; }
+    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
+    (r.warnings || []).forEach(function (w) { box.appendChild(el('div', 'warn', w)); });
+    var tmap = {}; r.targets.forEach(function (t) { tmap[t.t] = t; });
+    var total = el('div', 'bs'), go = el('button', 'go'); go.type = 'button';
+    function items() {
+      var out = [];
+      r.rows.forEach(function (x) {
+        if (!b.sel[x.key]) return;
+        var base = { key: x.key, date: x.date, amount: x.amount, method: x.method, ref: x.ref, memo: x.memo, raw: x.raw, header: r.header };
+        var tgt = function (v) { if (!v) return null; if (v.indexOf('x:') === 0) return { type: 'expense', job: v.slice(2), vendor: String(x.memo || '').split('|')[0].replace(/\s+/g, ' ').trim().slice(0, 60) }; var t = tmap[v]; return t ? { type: t.type, job: t.job, id: t.id } : null; };
+        var sp = b.split[x.key];
+        if (sp) { var parts = sp.map(function (q) { return { amount: Number(q.a), target: tgt(q.t) }; }).filter(function (q) { return q.target && q.amount > 0; }); if (parts.length) out.push(Object.assign(base, { splits: parts })); }
+        else { var t = tgt(b.pick[x.key]); if (t) out.push(Object.assign(base, { target: t })); }
+      });
+      return out;
+    }
+    function refresh() { var it = items(), sum = it.reduce(function (a, i) { return a + Number(i.amount); }, 0); go.textContent = it.length ? 'Record ' + it.length + ' payment' + (it.length === 1 ? '' : 's') + ' (' + moneyTxt(sum) + ')' : 'Pick the rows to record'; go.disabled = !it.length; }
+    function section(title, rows, kind) {
+      if (!rows.length) return; box.appendChild(el('h4', '', title));
+      rows.forEach(function (x) {
+        var row = el('div', 'br'), t = el('div', 't'); row.appendChild(t);
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!b.sel[x.key]; cb.disabled = kind === 'info'; if (kind === 'info') cb.style.visibility = 'hidden';
+        cb.onchange = function () { b.sel[x.key] = cb.checked; save(); refresh(); }; t.appendChild(cb);
+        var m = el('div', 'm', x.date + ' · ' + x.memo + (x.method ? ' · ' + x.method : '')); t.appendChild(m); t.appendChild(el('div', 'a', moneyTxt(x.amount)));
+        if (x.flags && x.flags.indexOf('big_amount') >= 0) row.appendChild(el('div', 'warn', 'Big amount: check it before you record.'));
+        if (kind === 'info') { row.appendChild(el('div', 'n', x.note || '')); box.appendChild(row); return; }
+        var holder = el('div'); row.appendChild(holder);
+        function pickers() {
+          holder.textContent = ''; var sp = b.split[x.key];
+          var mkSel = function (cur, onch) {
+            var sel = document.createElement('select'), add = function (v, l, parent) { var o = document.createElement('option'); o.value = v; o.textContent = l; if (v === cur) o.selected = true; (parent || sel).appendChild(o); };
+            add('', 'Skip this one'); var sg = x.suggestions || [], used = {};
+            if (sg.length) { var g = document.createElement('optgroup'); g.label = 'Suggested'; sg.forEach(function (q) { var t = tmap[q.t]; if (t) { used[q.t] = 1; add(q.t, bankLabel(t) + ' (' + q.note + ')', g); } }); sel.appendChild(g); }
+            var g2 = document.createElement('optgroup'); g2.label = 'Other open POs and bills'; r.targets.forEach(function (t) { if (!used[t.t]) add(t.t, bankLabel(t), g2); }); sel.appendChild(g2);
+            var g3 = document.createElement('optgroup'); g3.label = 'Job expense (no PO), pick the job'; (r.jobs || []).forEach(function (j) { add('x:' + j.id, 'Expense on ' + j.name, g3); }); sel.appendChild(g3);
+            sel.onchange = function () { onch(sel.value); }; return sel;
+          };
+          if (!sp) {
+            holder.appendChild(mkSel(b.pick[x.key] || '', function (v) { b.pick[x.key] = v; b.sel[x.key] = !!v; cb.checked = !!v; save(); refresh(); }));
+            var sb = el('button', 'lnk', 'Split across POs or jobs'); sb.type = 'button'; sb.onclick = function () { b.split[x.key] = [{ t: b.pick[x.key] || '', a: String(x.amount) }, { t: '', a: '' }]; save(); pickers(); refresh(); }; holder.appendChild(sb);
+          } else {
+            sp.forEach(function (q, i) { holder.appendChild(mkSel(q.t, function (v) { q.t = v; if (v) { b.sel[x.key] = true; cb.checked = true; } save(); refresh(); })); var am = el('input', 'am'); am.inputMode = 'decimal'; am.placeholder = 'Amount'; am.value = q.a; am.oninput = function () { q.a = am.value; save(); left(); refresh(); }; holder.appendChild(am); });
+            var lf = el('div', 'n'); holder.appendChild(lf);
+            var left = function () { var rest = x.amount - sp.reduce(function (a, q) { return a + (Number(q.a) || 0); }, 0); lf.textContent = Math.abs(rest) < 0.005 ? 'Split adds up to ' + moneyTxt(x.amount) + '.' : (rest > 0 ? moneyTxt(rest) + ' still to place.' : moneyTxt(-rest) + ' too much.'); }; left();
+            var ad = el('button', 'lnk', 'Add a line'); ad.type = 'button'; ad.onclick = function () { if (sp.length < 8) { sp.push({ t: '', a: '' }); save(); pickers(); } }; holder.appendChild(ad);
+            var un = el('button', 'lnk', ' Cancel split'); un.type = 'button'; un.onclick = function () { delete b.split[x.key]; save(); pickers(); refresh(); }; holder.appendChild(un);
+          }
+        }
+        pickers(); box.appendChild(row);
+      });
+    }
+    var conf = r.rows.filter(function (x) { return x.status === 'confident'; });
+    section('Ready to record (checked)', conf, 'act');
+    section('Needs a look: suggested matches', r.rows.filter(function (x) { return x.status === 'unclear'; }), 'act');
+    section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act');
+    section('Credit card payoffs (not matched, no double counting)', r.rows.filter(function (x) { return x.status === 'payoff'; }), 'info');
+    section('Already recorded (skipped)', r.rows.filter(function (x) { return x.status === 'already'; }), 'info');
+    box.appendChild(go); box.appendChild(el('div', 'bs', 'Records only. No money moves from here. The bank row is saved with each record as proof.'));
+    go.onclick = function () {
+      var it = items(); if (!it.length || go.disabled) return; go.disabled = true; go.textContent = 'Recording…';
+      finPost('bank/apply', { items: it }).then(function (res) {
+        if (!res.ok) { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', res.error || 'That did not record. Nothing changed.')); return; }
+        b.report = (res.results || []).map(function (q) { var x = r.rows.filter(function (y) { return y.key === (q.parent || q.key) || (q.parent || '').indexOf(y.key) === 0 || String(q.key).indexOf(y.key) === 0; })[0] || {}; return { ok: !!q.ok || !!q.already, line: (x.date ? x.date + ' ' + moneyTxt(x.amount) + ': ' : '') + (q.msg || '') }; });
+        b.done = res.summary || 'Done.'; delete b.r; b.r = null; save(); redraw();
+      }, function () { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', 'No answer from finance. Nothing was recorded. Try again.')); });
+    };
+    refresh();
+  }
   var PROOFS = {};   // proof-of-payment files attached with a message, held in memory only (not saved with the chat) until the bill card is confirmed
   var VENDORS = null;   // the finance vendor list, loaded once: a PO never asks for the vendor's email, it is looked up here (and is only needed to send the PO later)
   function vendorEmailFor(name) {
@@ -3036,7 +3132,9 @@ window.dashJobMounted = function (el, job) {
     }
     var p, proofData = [];
     var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
-    if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
+    var bankFile = files.filter(function (f) { return /\.(csv|tsv)$/i.test(f.name || '') || /csv/i.test(f.type || ''); })[0] || (files.length === 1 && /pdf/i.test(files[0].type || '') && /\b(bank|statement|catch.?up|credit card)\b/i.test(what) ? files[0] : null);
+    if (bankFile) p = bankFlow(bankFile, what, ai);   // a bank or credit card file: one review list, nothing recorded until Record is tapped
+    else if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
     else if (files.length && !proofIntent) p = asRequest(what || 'Photos and files from the app'); // other files go in as work
     else p = (proofIntent ? Promise.all(files.map(shrink)).then(function (d) { proofData = d; me.text = what + ' (proof of payment file attached: ' + files.map(function (f) { return f.name || 'file'; }).join(', ') + ')'; }) : Promise.resolve()).then(function () { return askBrain(function (raw) { view.text.textContent = ''; linkify(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; }); })
       .then(function (raw) {
