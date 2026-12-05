@@ -2109,7 +2109,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612050231">
 <script src="auth.js?v=202612050231"></script>
-<script src="bell.js?v=202612050231"></script>
+<script src="bell.js?v=202612051100"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
 <script src="finance.js?v=202612050231"></script>
@@ -3436,6 +3436,7 @@ window.dashJobMounted = function (el, job) {
         if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
       }
       var dcs = parseDecision(t.detail);
+      if (/^Approve .* (bill|change order), /.test(String(t.title || '')) && /Drafted from an email/.test(String(t.detail || '')) && window.__bfBell) btn('Review and approve', function () { window.__bfBell.open(); }, true);
       if (dcs && t.status !== 'ask' && t.status !== 'working') {
         var ol = document.createElement('div'); ol.className = 'opts';
         dcs.opts.slice(0, 3).forEach(function (o) {
