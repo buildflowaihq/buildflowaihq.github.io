@@ -156,6 +156,7 @@ try {
   // 7. bill against a PO (Ask path): card names the PO and job, has paid-by + proof photo; confirm records ONE bill marked Zelle and attaches the proof
   owner = true;
   c = await ask('billpo record an $8,000 bill against Al-0001', 11);
+  await page.waitForFunction(() => { const l = document.querySelectorAll('#msgs .bfc'); return l.length && /Al-0001/.test(l[l.length - 1].innerHTML); }, null, T).catch(() => {}); c = page.locator('#msgs .bfc').last();   // wait for the PO card itself, not just a card count (the count is timing-dependent)
   check(/Al-0001/.test(await c.innerHTML()) && /ZZ test job/.test(await c.innerText()), 'bill card shows the PO number and the job');
   const nb7 = rec.fin.length, todo0 = rec.todo.length; check(!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill'), 'bill on a PO recorded nothing before confirm');
   await c.locator('[data-edit]').click().catch(() => {});
