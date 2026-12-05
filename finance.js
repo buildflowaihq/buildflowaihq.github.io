@@ -25,7 +25,7 @@
     return sw.then(function () { return call('GET', 'job?job=' + encodeURIComponent(S.job.id)); }).then(function (d) {
       if (!d.ok) { S.err = d.error || 'Could not load'; S.data = null; draw(); return; }
       S.err = ''; S.data = d;
-      return Promise.all([call('GET', 'vendors'), call('GET', 'payments?job=' + encodeURIComponent(S.job.id))]).then(function (a) { S.vendors = a[0].ok ? a[0].vendors : []; S.pays = a[1].ok ? a[1] : null; draw(); });
+      return Promise.all([call('GET', 'vendors'), call('GET', 'payments?job=' + encodeURIComponent(S.job.id)), call('GET', 'moneygate/pending?job=' + encodeURIComponent(S.job.id))]).then(function (a) { S.vendors = a[0].ok ? a[0].vendors : []; S.pays = a[1].ok ? a[1] : null; S.mg = a[2] && a[2].ok && a[2].enabled ? a[2] : null; draw(); });
     });
   }
   // One-time (safe to repeat) copy of what's already in the client's current software, so numbers carry on from there.
@@ -86,6 +86,17 @@
     if (can && S.bedit) return '<form data-bf-budget class="bf-card"><p class="dk-m">Change the original budget for a cost code, or add a new one. Change orders, purchase orders and bills still add on top. A code with costs carried from your old software can be set to $0 but not removed.</p><div class="tw"><table class="bt"><thead><tr><th>Cost code</th><th>Category</th><th class="r">Original budget costs</th></tr></thead><tbody>' + d.rollup.budget.map(function (x, i) { return '<tr><td>' + esc(x.code) + '<input type="hidden" name="code' + i + '" value="' + esc(x.code) + '"></td><td>' + esc(x.category || '') + '</td><td class="r"><input type="number" step="0.01" min="0" name="orig' + i + '" value="' + (Number(x.original) || 0) + '" data-was="' + (Number(x.original) || 0) + '" style="width:130px;text-align:right"></td></tr>'; }).join('') + '<tr><td><input type="text" name="ncode" placeholder="New cost code, for example 300 - Plumbing"></td><td><input type="text" name="ncat" placeholder="Category"></td><td class="r"><input type="number" step="0.01" min="0" name="norig" placeholder="0.00" style="width:130px;text-align:right"></td></tr></tbody></table></div><div class="bf-bar"><button class="bf-btn" type="submit">Save budget</button> <button class="bf-btn alt" type="button" data-bf-bedit="0">Cancel</button></div></form>';
     return bar + (d.rollup.budget.length ? jcb(d.rollup) : '<p class="dk-empty">No budget yet.</p>');
   }
+  // Money changes that wait for an owner's OK (set per client in the finance settings). Gold + $ like every other money alert.
+  function mgCard() {
+    var m = S.mg; if (!m || !(m.waiting || []).length) return '';
+    var can = !!m.can_decide;
+    return '<div class="bf-card bf-mg"><h3><span class="bf-st bf-money">$</span> ' + (can ? 'Money changes waiting for your OK · ' : 'Waiting for the owner’s OK · ') + m.waiting.length + '</h3>' + (can ? '' : '<p class="dk-m">Nothing has changed yet. These apply once the owner taps OK.</p>') +
+      '<ul class="al">' + m.waiting.map(function (x) {
+        var notice = x.type === 'notice';
+        return '<li><div><b>' + esc(x.summary) + '</b><div class="dk-m">' + esc(x.job_name || '') + (x.by ? ' · ' + esc(x.by) : '') + ' · ' + esc(ftime(x.at)) + (notice ? ' · already changed' : '') + '</div></div>' +
+          (can ? '<span><button class="bf-btn sm" type="button" data-bf-mg="' + esc(x.id) + ':' + (notice ? 'ok' : 'approve') + '">OK</button> <button class="bf-btn alt sm" type="button" data-bf-mg="' + esc(x.id) + ':' + (notice ? 'flag' : 'reject') + '">' + (notice ? 'Not right' : 'No') + '</button></span>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+  }
   function overview(d) {
     var r = d.rollup, p = r.price, b = r.billing, c = r.cost, att = [];
     d.pos.filter(function (x) { return x.status === 'draft'; }).forEach(function (x) { att.push(['po', x.id, x.number + ' ' + x.title, 'Purchase order waiting for approval']); });
@@ -95,6 +106,7 @@
     d.invoices.filter(function (x) { return x.status === 'draft'; }).forEach(function (x) { att.push(['inv', x.id, x.number + ' ' + x.title, 'Draft invoice, not sent']); });
     var h = '<div class="big">' + kpi('Revised contract price', money(p.revised), 'Original ' + money(p.base) + ' + ' + money(p.co_approved) + ' approved changes') + kpi('Invoiced', money(b.invoiced), money(b.left_to_invoice) + ' left to invoice') + kpi('Paid by client', money(b.paid), money(b.balance) + ' still owed') + kpi('Projected profit', money(r.projected_profit)) + '</div>';
     h += '<div class="big">' + kpi('Revised budget', money(c.revised), 'Original ' + money(c.original) + ' + ' + money(c.co_cost) + ' changes') + kpi('Committed (approved POs)', money(c.committed)) + kpi('Actual costs', money(c.actual)) + kpi('Cost to complete', money(c.to_complete), money((r.bills && r.bills.unpaid_bills) || 0) + ' in bills waiting to pay') + '</div>';
+    h += mgCard();
     h += '<details class="fold sub" open><summary><h3>Needs attention · ' + att.length + '</h3></summary>' + (att.length ? '<ul class="al">' + att.map(function (a) { return '<li><div><b>' + esc(a[2]) + '</b><div class="dk-m">' + esc(a[3]) + '</div></div><button class="link" data-bf-open="' + a[0] + ':' + a[1] + '">Open →</button></li>'; }).join('') + '</ul>' : '<p class="dk-empty">Nothing waiting.</p>') + '</details>';
     h += '<details class="fold sub" open><summary><h3>Job costing budget</h3></summary>' + (r.budget.length ? jcb(r) : '<p class="dk-empty">No budget yet.</p>') + '</details>';
     if (d.job.estimate && (d.job.estimate.lines || []).length) h += estimateView(d.job.estimate);
@@ -585,6 +597,7 @@
     if ((b = t.closest('[data-bf-est]'))) { var eo = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', eo); b.textContent = eo ? '▾' : '▸'; var er = b.closest('tr').nextElementSibling; if (er && er.classList.contains('bf-estrow')) { if (eo) er.dataset.on = '1'; else delete er.dataset.on; er.hidden = !eo; } return; }
     if ((b = t.closest('[data-bf-bt]'))) { S.bt = b.dataset.bfBt; draw(); return; }
     if ((b = t.closest('[data-bf-bedit]'))) { S.bedit = b.dataset.bfBedit === '1'; draw(); return; }
+    if ((b = t.closest('[data-bf-mg]'))) { var q = b.dataset.bfMg.split(':'); b.disabled = true; call('POST', 'moneygate/decide', { id: q[0], decision: q[1] }).then(function (r) { if (!r.ok) { flash(r.error || 'Could not do that', true); b.disabled = false; return; } flash(q[1] === 'approve' ? 'OK’d. The change is now applied.' : q[1] === 'reject' ? 'Said no. Nothing changed.' : q[1] === 'flag' ? 'Marked not right. The office will look.' : 'Thanks.'); return load(); }); return; }
     if ((b = t.closest('[data-bf-tab]'))) { S.tab = b.dataset.bfTab; draw(); return; }
     if ((b = t.closest('[data-bf-new]'))) { openEditor(b.dataset.bfNew); return; }
     if ((b = t.closest('[data-bf-open]'))) { var p = b.dataset.bfOpen.split(':'); S.tab = p[0]; if (p[0] === 'bill') openBill(p[1]); else openEditor(p[0], p[1]); return; }
