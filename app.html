@@ -1382,7 +1382,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'notes') return allHead('Site notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
-    if (p === 'fin') return allHead('Financial', 'Company') + moneyHtml(DATA.money, 'Company money');
+    if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
     return allHead(PG[p], 'Pick a job') + needJob(p);
   }
   function jobPage(v, p) {
@@ -1405,7 +1405,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
-    else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
+    else b = '<div class="cols"><div>' + (isField() || isSub() || S.ro ? '' : '<div id="dash-budget"></div>') + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     return jobHead(j) + b;
   }
   // Old-system "Job details" form fields, read-only here.
@@ -1473,6 +1473,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (window.onDashJob) { try { window.onDashJob(); } catch (e) { } }
     if (window.teamMount && $('dash-team')) { try { window.teamMount($('dash-team')); } catch (e) { } }
     if (isField() && $('dash-rcpt') && window.BFFinance && window.BFFinance.receiptOnly && !S.ro) { try { window.BFFinance.receiptOnly($('dash-rcpt'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
+    // Financial reports (budgeted vs projected, profitability, WIP, CO profit, invoicing): same gate as Job Health, the finance worker decides
+    if ($('dash-reports') && window.BFReports && S.view === 'all') { try { window.BFReports.mount($('dash-reports'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
+    // Budget health + subs paid vs owed card at the top of a job's home (the finance worker decides who sees numbers or Coming soon)
+    if ($('dash-budget') && window.BFBudgetCard && S.view !== 'all' && S.view !== 'list') { var bj = job(S.view); if (bj) { try { window.BFBudgetCard.mount($('dash-budget'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key, job: { id: bj.id, name: bj.name } }); } catch (e) { } } }
     // Host hook: the app shell can mount its own editable cards (for example finance) under a job page. Not called in read-only "View as".
     if (((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext') && !S.ro && window.dashJobMounted) { var jj = job(S.view) || openJobs()[0]; try { window.dashJobMounted($('dash-ext'), { id: jj.id, name: jj.name, client: jj.client, tab: FTAB[curPage()] || '' }); } catch (e) { }
       var ft = FTAB[curPage()];
@@ -2113,6 +2117,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
 <script src="finance.js?v=202612050231"></script>
+<script src="budgetcard.js?v=202612051200"></script>
+<script src="reports.js?v=202612051200"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
