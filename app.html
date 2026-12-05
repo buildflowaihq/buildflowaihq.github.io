@@ -272,8 +272,8 @@
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
   .ideamod .err { color:#b00020; font-size:14px; }
   @media (max-height:520px) { .ideamod textarea { min-height:90px; } .ideamod .box { padding:10px 14px 12px; } .ideamod p { display:none; } }
-  .newchat { display:none; margin:2px auto 0; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
-  .chat.talking .newchat { display:block; }
+  .newchat { display:none; flex:none; width:40px; height:40px; border-radius:50%; background:var(--card); border:1.5px solid var(--line); color:var(--muted); cursor:pointer; align-items:center; justify-content:center; }
+  .app:has(.chat.talking:not([hidden])) .newchat { display:flex; }   /* New chat sits in the header, only once a chat has started */
 
   /* the box (composer) */
   .dock { padding:6px 0 max(12px, env(safe-area-inset-bottom)); background:var(--bg); }
@@ -287,17 +287,15 @@
   @media (max-width:480px) { .chat:not(.talking) .composer textarea { min-height:70px; } }
   .go { flex:none; width:42px; height:42px; border-radius:50%; border:0; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--accent); color:var(--bg); }
   .go:disabled { opacity:.4; }
-  .tools { display:flex; align-items:center; gap:4px; padding:6px 4px 0; }
+  .tools { display:flex; align-items:center; gap:4px; padding:8px 4px 0; }
+  .tool.bigmic { width:60px; height:60px; background:var(--accent); color:var(--bg); box-shadow:0 2px 10px rgba(0,0,0,.35); } .tool.bigmic:hover { background:var(--accent); color:var(--bg); } .tool.bigmic svg { width:28px; height:28px; }   /* ONE big centered mic; the + (left) and the idea lightbulb (right) are small icons */
+  .pmrec { display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:12px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font-size:15px; text-decoration:none; }
   .tool { width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .tool:hover { color:var(--ink); background:var(--card); }
   .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(180,238,58,.5); } 50% { box-shadow:0 0 0 10px rgba(180,238,58,0); } }
-  .tool.rec { display:none; }
-  .chat.talking .tool.rec { display:flex; }
-  .tool.rec { width:auto; padding:0 12px 0 10px; gap:7px; border-radius:999px; font-size:14px; color:var(--muted); text-decoration:none; }
-  .tool.rec i { width:12px; height:12px; border-radius:50%; background:var(--coral); box-shadow:0 0 0 3px rgba(180,238,58,.35); }
   .hint { font-size:14px; color:var(--muted); margin:4px 6px 0; }
-  .plusmenu { display:flex; gap:8px; padding:6px 0 0; }
+  .plusmenu { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 0; } .pmrec { flex:1 1 100%; justify-content:center; }
   .plusmenu button { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); font-size:16px; cursor:pointer; }
   .flist { list-style:none; padding:0; margin:4px 0 0; }
   .flist li { display:flex; justify-content:space-between; gap:10px; padding:6px 0; color:var(--muted); font-size:15px; border-bottom:1px solid var(--line); }
@@ -325,7 +323,8 @@
   .recA { display:flex; align-items:center; gap:14px; padding:12px 14px; margin:0 0 14px; background:var(--card); border:1.5px solid var(--line); border-radius:16px; color:inherit; text-decoration:none; }
   .recA .dot { flex:none; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid rgba(180,238,58,.45); }
   .recA .dot i { width:16px; height:16px; border-radius:50%; background:var(--coral); }
-  .ideaCard { width:100%; text-align:left; font:inherit; cursor:pointer; }
+  .ideaCard { width:100%; text-align:left; font:inherit; cursor:pointer; padding:8px 12px; gap:10px; margin-bottom:10px; } .ideaCard .dot { width:30px; height:30px; border-width:1.5px; } .ideaCard b { font-size:15px; } .ideaCard small { display:none; } .ideaCard small.has { display:block; font-size:13px; }   /* slim one-line card: the idea box stays in view without crowding the screen */
+  .ideabulb { color:var(--accent); }
   .recA:hover .dot { border-color:var(--accent); }
   .recA b { display:block; font-weight:600; font-size:17px; }
   .recA small { display:block; color:var(--muted); font-size:14px; }
@@ -757,6 +756,7 @@
       <a id="tabOwner" class="ownerTab" href="https://claude.ai/artifact/DP2UrvnCcBbyLDq4NuEPYz" target="_blank" rel="noopener" hidden>Desk</a>
     </div>
     <span class="spacer"></span>
+    <button class="newchat" id="newchat" type="button" aria-label="New chat" title="New chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
     <button class="call" id="call" type="button" aria-label="Switch view"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="lbl">Phone</span></button>
   </div>
   <div class="alertcard" id="alerts" hidden>
@@ -785,13 +785,13 @@
         </div>
         <div class="tools">
           <button class="tool" id="plus" type="button" aria-label="Add photos or files"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M11 4v14M4 11h14"/></svg></button>
-          <button class="tool" id="mic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-          <a class="tool rec" href="#record" data-rec aria-label="Record a meeting" title="Record a meeting"><i></i><span>Record</span></a>
+          <span class="spacer"></span>
+          <button class="tool bigmic" id="mic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <span class="spacer"></span>
           <button class="tool ideabulb" id="ideaBtn" type="button" aria-label="Suggest an idea" title="Suggest an idea" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="ib" id="ideaBadge" hidden></span></button>
-          <button class="newchat" id="newchat" type="button">New chat</button>
         </div>
         <div class="plusmenu" id="plusMenu" hidden>
+          <a class="pmrec" href="#record" data-rec><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Record a meeting</a>
           <button type="button" id="camBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
           <button type="button" id="addBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Photos or files</button>
         </div>
@@ -3752,7 +3752,7 @@ window.dashJobMounted = function (el, job) {
       var any = ST.can_suggest || ST.can_view || ST.can_review, n = (ST.can_view || ST.can_review) ? newCount() : 0;
       $('ideaBtn').hidden = !any; $('ideaCard').hidden = !any;
       $('ideaBadge').hidden = !n; $('ideaBadge').textContent = n;
-      $('ideaCardSub').textContent = n ? n + ' new to review' : 'How could BuildFlowAI work better for you?';
+      $('ideaCardSub').textContent = n ? n + ' new to review' : ''; $('ideaCardSub').className = n ? 'has' : '';
     }
     function openSheet(start) {
       var m = document.createElement('div'); m.className = 'ideamod';
