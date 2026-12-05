@@ -39,11 +39,11 @@
   }
   function render(el, o, d) {
     var h = d.rollup && d.rollup.health, sb = d.rollup && d.rollup.subs, rep = d.rollup && d.rollup.report;
-    if (rep === 'coming_soon') { el.innerHTML = '<section class="bbc soon"><div class="bh"><h2><span class="mi">$</span>Budget and subs report</h2><span class="pill none">Coming soon</span></div><p>Soon you will see here whether this job is on budget, why, and what is paid and still owed to each sub. It turns on once QuickBooks sync is running both ways.</p></section>'; return; }
+    if (rep === 'coming_soon') { el.innerHTML = '<section class="bbc soon"><div class="bh"><h2><span class="mi">$</span>Job Health</h2><span class="pill none">Coming soon</span></div><p>Coming soon: see at a glance whether this job is on budget and why, and what is paid and still owed to each sub. It turns on once QuickBooks sync is running both ways.</p></section>'; return; }
     if (!h || !sb) { el.innerHTML = ''; return; }
     var canFlip = rep === 'admin_preview' || rep === 'live';
     var p = h.progress || {}, why = (h.reasons || []).map(reasonHtml).join('');
-    var top = '<div class="bh"><h2><span class="mi">$</span>Budget health</h2><span class="pill ' + esc(h.status) + '">' + esc(h.label) + '</span></div><div class="hl">' + esc(h.headline) + '</div>';
+    var top = '<div class="bh"><h2><span class="mi">$</span>Job Health</h2><span class="pill ' + esc(h.status) + '">' + esc(h.label) + '</span></div><div class="hl">' + esc(h.headline) + '</div>';
     var grid = h.status === 'none' ? '' : '<div class="grid"><div><small>Budget</small><b>' + money(h.budget) + '</b></div><div><small>Projected cost</small><b>' + money(h.projected) + '</b></div><div><small>Committed</small><b>' + money(h.committed) + '</b></div><div><small>Paid out</small><b>' + money(h.actual) + '</b></div></div>' +
       '<small>Profit margin ' + esc(h.margin_now_pct) + '% (plan ' + esc(h.margin_plan_pct) + '%) · ' + esc(p.billed_pct) + '% billed to the client · ' + esc(p.spent_pct) + '% of budget paid out</small><div class="bar"><i class="c" style="width:' + Math.min(100, p.committed_pct || 0) + '%"></i><i style="width:' + Math.min(100, p.spent_pct || 0) + '%"></i></div>';
     var tr = (h.trades || []).length ? '<h3>Where it is over</h3><ul>' + h.trades.map(function (t) { return '<li class="r"><div class="rt"><div>' + esc(t.trade) + '<div class="sub">Budget ' + money(t.revised) + ' · committed ' + money(t.committed) + '</div></div><div class="amt neg">+' + money(t.over) + '</div></div></li>'; }).join('') + '</ul>' : '';
