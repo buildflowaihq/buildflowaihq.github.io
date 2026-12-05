@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050640', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -859,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050530";
+(function(){var BUILD="202612050640";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2920,7 +2920,7 @@ window.dashJobMounted = function (el, job) {
     return read.then(function (body) { body.name = f.name || ''; body.mode = mode; return finPost('bank/preview', body); }).then(function (r) {
       if (!r.ok) { ai.text = 'I could not use that file. ' + (r.error || '') + ' Nothing was changed.'; return; }
       var b = { r: r, sel: {}, pick: {}, split: {}, done: null, report: null };
-      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'expense') { b.pick[x.key] = x.pick || ''; b.sel[x.key] = !!x.pick && (x.flags || []).indexOf('big_amount') < 0; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
+      r.rows.forEach(function (x) { if (x.status === 'confident') { b.sel[x.key] = true; b.pick[x.key] = x.pick; } else if (x.status === 'expense') { b.pick[x.key] = x.pick || ''; b.sel[x.key] = !!x.pick && (x.flags || []).indexOf('big_amount') < 0 && (x.flags || []).indexOf('job_guess') < 0; } else if (x.status === 'unclear' || x.status === 'nomatch') { b.pick[x.key] = x.pick || ''; } });
       ai.bank = b; var s = r.summary;
       ai.text = (r.mode === 'card' ? 'Credit card statement: ' : 'Bank file: ') + s.payments + ' payment' + (s.payments === 1 ? '' : 's') + ' from ' + s.from + ' to ' + s.to + '. Review the list below. Nothing is recorded until you tap Record.';
     }, function () { ai.text = 'I could not read that file. Nothing was changed. Try again, or export it as a CSV.'; });
@@ -2942,7 +2942,7 @@ window.dashJobMounted = function (el, job) {
       }
       return;
     }
-    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
+    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.personal ? ' · ' + s.personal + ' personal skipped' : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
     (r.warnings || []).forEach(function (w) { box.appendChild(el('div', 'warn', w)); });
     var tmap = {}; r.targets.forEach(function (t) { tmap[t.t] = t; });
     var total = el('div', 'bs'), go = el('button', 'go'); go.type = 'button';
@@ -2972,7 +2972,9 @@ window.dashJobMounted = function (el, job) {
         var sub = el('div'); g.appendChild(gsel); box.appendChild(g); box.appendChild(sub);
         gcb.onchange = function () { list.forEach(function (x) { b.sel[x.key] = gcb.checked && !!b.pick[x.key]; }); save(); redraw(); };
         gsel.onchange = function () { if (!gsel.value) return; list.forEach(function (x) { if (!b.split[x.key]) { b.pick[x.key] = gsel.value; b.sel[x.key] = true; } }); save(); redraw(); };
-        renderRows(list, kind);
+        var many = rows.length > 25, key2 = title + '|' + k; b.open = b.open || {};
+        if (many && !b.open[key2]) { var tg = el('button', 'lnk', 'Show the ' + list.length + ' charge' + (list.length === 1 ? '' : 's')); tg.type = 'button'; tg.onclick = function () { b.open[key2] = true; save(); redraw(); }; box.appendChild(tg); }
+        else renderRows(list, kind);
       });
     }
     function renderRows(rows, kind) {
@@ -2982,6 +2984,8 @@ window.dashJobMounted = function (el, job) {
         cb.onchange = function () { b.sel[x.key] = cb.checked; save(); refresh(); }; t.appendChild(cb);
         var m = el('div', 'm', x.date + ' · ' + x.memo + (x.method ? ' · ' + x.method : '')); t.appendChild(m); t.appendChild(el('div', 'a', moneyTxt(x.amount)));
         if (x.flags && x.flags.indexOf('big_amount') >= 0) row.appendChild(el('div', 'warn', 'Big amount: check it before you record.'));
+        if (x.flags && x.flags.indexOf('job_guess') >= 0) row.appendChild(el('div', 'warn', 'Job guessed from the words on the line. Check it.'));
+        if (x.category) row.appendChild(el('div', 'n', 'QuickBooks category: ' + String(x.category).split(':').pop()));
         if (kind === 'info') { row.appendChild(el('div', 'n', x.note || '')); box.appendChild(row); return; }
         var holder = el('div'); row.appendChild(holder);
         function pickers() {
@@ -2990,8 +2994,13 @@ window.dashJobMounted = function (el, job) {
             var sel = document.createElement('select'), add = function (v, l, parent) { var o = document.createElement('option'); o.value = v; o.textContent = l; if (v === cur) o.selected = true; (parent || sel).appendChild(o); };
             add('', 'Skip this one'); var sg = x.suggestions || [], used = {};
             if (sg.length) { var g = document.createElement('optgroup'); g.label = 'Suggested'; sg.forEach(function (q) { var t = tmap[q.t]; if (t) { used[q.t] = 1; add(q.t, bankLabel(t) + ' (' + q.note + ')', g); } }); sel.appendChild(g); }
-            var g2 = document.createElement('optgroup'); g2.label = 'Other open POs and bills'; r.targets.forEach(function (t) { if (!used[t.t]) add(t.t, bankLabel(t), g2); }); sel.appendChild(g2);
-            var g3 = document.createElement('optgroup'); g3.label = 'Job expense (no PO), pick the job'; (r.jobs || []).forEach(function (j) { add('x:' + j.id, 'Expense on ' + j.name, g3); }); sel.appendChild(g3);
+            if (cur && !used[cur]) { var ct = tmap[cur]; add(cur, ct ? bankLabel(ct) : (String(cur).indexOf('x:') === 0 ? 'Expense on ' + ((r.jobs || []).filter(function (j) { return 'x:' + j.id === cur; })[0] || { name: 'the job' }).name : cur)); }
+            var filled = false, fill = function () {   // the long lists are only built when the person opens the pick (a year of rows stays fast)
+              if (filled) return; filled = true; var keep = sel.value;
+              var g2 = document.createElement('optgroup'); g2.label = 'Other open POs and bills'; r.targets.forEach(function (t) { if (!used[t.t] && t.t !== cur) add(t.t, bankLabel(t), g2); }); sel.appendChild(g2);
+              var g3 = document.createElement('optgroup'); g3.label = 'Job expense (no PO), pick the job'; (r.jobs || []).forEach(function (j) { if ('x:' + j.id !== cur) add('x:' + j.id, 'Expense on ' + j.name, g3); }); sel.appendChild(g3); sel.value = keep;
+            };
+            ['mousedown', 'touchstart', 'focus'].forEach(function (ev) { sel.addEventListener(ev, fill, { once: true }); });
             sel.onchange = function () { onch(sel.value); }; return sel;
           };
           if (!sp) {
@@ -3014,6 +3023,7 @@ window.dashJobMounted = function (el, job) {
     section('Job expenses with no PO (job taken from your report). Grouped by vendor', r.rows.filter(function (x) { return x.status === 'expense'; }), 'act', true);
     section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act', true);
     section('Credit card payoffs (not matched, no double counting)', r.rows.filter(function (x) { return x.status === 'payoff'; }), 'info');
+    section('Personal, skipped (excluded in settings, never recorded)', r.rows.filter(function (x) { return x.status === 'personal'; }), 'info');
     section('Already recorded (skipped)', r.rows.filter(function (x) { return x.status === 'already'; }), 'info');
     box.appendChild(go); box.appendChild(el('div', 'bs', 'Records only. No money moves from here. The bank row is saved with each record as proof.'));
     go.onclick = function () {
