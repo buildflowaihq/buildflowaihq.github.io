@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612051100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612051130', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -864,7 +864,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612051100";
+(function(){var BUILD="202612051130";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2109,7 +2109,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612050231">
 <script src="auth.js?v=202612050231"></script>
-<script src="bell.js?v=202612051100"></script>
+<script src="bell.js?v=202612051130"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
 <script src="finance.js?v=202612050231"></script>
@@ -2947,7 +2947,7 @@ window.dashJobMounted = function (el, job) {
       }
       return;
     }
-    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.personal ? ' · ' + s.personal + ' personal skipped' : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
+    var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.personal ? ' · ' + s.personal + ' personal skipped' : '') + (s.notjob ? ' · ' + s.notjob + ' not a job' : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
     (r.warnings || []).forEach(function (w) { box.appendChild(el('div', 'warn', w)); });
     var tmap = {}; r.targets.forEach(function (t) { tmap[t.t] = t; });
     var total = el('div', 'bs'), go = el('button', 'go'); go.type = 'button';
@@ -3028,6 +3028,7 @@ window.dashJobMounted = function (el, job) {
     section('Job expenses with no PO (job taken from your report). Grouped by vendor', r.rows.filter(function (x) { return x.status === 'expense'; }), 'act', true);
     section('No match: skip, or record against a PO or as a job expense', r.rows.filter(function (x) { return x.status === 'nomatch'; }), 'act', true);
     section('Credit card payoffs (not matched, no double counting)', r.rows.filter(function (x) { return x.status === 'payoff'; }), 'info');
+    section('Not a job or skipped by you (not recorded)', r.rows.filter(function (x) { return x.status === 'notjob'; }), 'info');
     section('Personal, skipped (excluded in settings, never recorded)', r.rows.filter(function (x) { return x.status === 'personal'; }), 'info');
     section('Already recorded (skipped)', r.rows.filter(function (x) { return x.status === 'already'; }), 'info');
     box.appendChild(go); box.appendChild(el('div', 'bs', 'Records only. No money moves from here. The bank row is saved with each record as proof.'));
