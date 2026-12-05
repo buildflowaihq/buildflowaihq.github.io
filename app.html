@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050410', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -859,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050330";
+(function(){var BUILD="202612050410";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2915,8 +2915,8 @@ window.dashJobMounted = function (el, job) {
   // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
   function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }
   function bankFlow(f, what, ai) {
-    var isPdf = /pdf/i.test(f.type || ''), mode = /\b(credit card|card statement|amex|visa|mastercard)\b/i.test(what) ? 'card' : '';
-    var read = isPdf ? readFile(f).then(function (d) { return { pdf: { mime: 'application/pdf', data: d } }; }) : readText(f).then(function (t) { return { csv: t }; });
+    var isPdf = /pdf/i.test(f.type || ''), isX = /\.xlsx$/i.test(f.name || '') || /spreadsheetml/i.test(f.type || ''), mode = /\b(credit card|card statement|amex|visa|mastercard)\b/i.test(what) ? 'card' : '';
+    var read = isX ? readFile(f).then(function (d) { return { xlsx: { data: d } }; }) : isPdf ? readFile(f).then(function (d) { return { pdf: { mime: 'application/pdf', data: d } }; }) : readText(f).then(function (t) { return { csv: t }; });
     return read.then(function (body) { body.name = f.name || ''; body.mode = mode; return finPost('bank/preview', body); }).then(function (r) {
       if (!r.ok) { ai.text = 'I could not use that file. ' + (r.error || '') + ' Nothing was changed.'; return; }
       var b = { r: r, sel: {}, pick: {}, split: {}, done: null, report: null };
@@ -3132,7 +3132,7 @@ window.dashJobMounted = function (el, job) {
     }
     var p, proofData = [];
     var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
-    var bankFile = files.filter(function (f) { return /\.(csv|tsv)$/i.test(f.name || '') || /csv/i.test(f.type || ''); })[0] || (files.length === 1 && /pdf/i.test(files[0].type || '') && /\b(bank|statement|catch.?up|credit card)\b/i.test(what) ? files[0] : null);
+    var bankFile = files.filter(function (f) { return /\.(csv|tsv|xlsx)$/i.test(f.name || '') || /csv|spreadsheetml/i.test(f.type || ''); })[0] || (files.length === 1 && /pdf/i.test(files[0].type || '') && /\b(bank|statement|catch.?up|credit card)\b/i.test(what) ? files[0] : null);
     if (bankFile) p = bankFlow(bankFile, what, ai);   // a bank or credit card file: one review list, nothing recorded until Record is tapped
     else if (onlyPics) p = photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); // photos: guess the job, file as Internal
     else if (files.length && !proofIntent) p = asRequest(what || 'Photos and files from the app'); // other files go in as work
