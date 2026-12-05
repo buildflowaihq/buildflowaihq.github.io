@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612050530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -859,7 +859,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612050500";
+(function(){var BUILD="202612050530";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2930,7 +2930,18 @@ window.dashJobMounted = function (el, job) {
     var b = msg.bank, r = b.r, box = document.createElement('div'); box.className = 'bankc'; host.appendChild(box);
     var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     var hd = el('div', 'bh'); hd.appendChild(el('span', 'mi', '$')); hd.appendChild(document.createTextNode(r ? (r.mode === 'card' ? 'Credit card catch-up' : 'Bank catch-up') : 'Bank catch-up')); box.appendChild(hd);
-    if (b.done) { box.appendChild(el('div', 'bs', b.done)); (b.report || []).forEach(function (x) { box.appendChild(el('div', x.ok ? 'okl' : 'badl', (x.ok ? '✓ ' : '✗ ') + x.line)); }); return; }
+    if (b.done) {
+      box.appendChild(el('div', 'bs', b.done)); (b.report || []).forEach(function (x) { box.appendChild(el('div', x.ok ? 'okl' : 'badl', (x.ok ? '\u2713 ' : '\u2717 ') + x.line)); });
+      if (b.batch && !b.undone) {   // owner only (the server checks): takes every record of this catch-up back off. Expenses are voided, not erased.
+        var ub = el('button', 'lnk', 'Undo this whole catch-up'); ub.type = 'button'; var armed = false, um = el('div', 'bs'); box.appendChild(ub); box.appendChild(um);
+        ub.onclick = function () {
+          if (!armed) { armed = true; ub.textContent = 'Tap again to undo all of it'; um.textContent = 'This takes these payments off the POs and bills and voids the expenses it made. PO balances come back.'; return; }
+          ub.disabled = true; ub.textContent = 'Undoing\u2026';
+          finPost('bank/undo', { batch: b.batch }).then(function (r) { if (!r.ok) { ub.disabled = false; armed = false; ub.textContent = 'Undo this whole catch-up'; um.textContent = r.error || 'That did not undo. Nothing changed.'; return; } b.undone = true; b.done = 'Undone. ' + (r.summary || ''); b.report = (r.results || []).map(function (q) { return { ok: !!q.ok, line: q.msg || '' }; }); save(); redraw(); }, function () { ub.disabled = false; armed = false; ub.textContent = 'Undo this whole catch-up'; um.textContent = 'No answer from finance. Nothing changed.'; });
+        };
+      }
+      return;
+    }
     var s = r.summary; box.appendChild(el('div', 'bs', s.payments + ' payments · ' + s.confident + ' ready · ' + s.unclear + ' need a look · ' + s.nomatch + ' no match · ' + s.already + ' already recorded' + (s.payoff ? ' · ' + s.payoff + ' card payoff' + (s.payoff > 1 ? 's' : '') : '') + (s.deposits_ignored ? ' · ' + s.deposits_ignored + ' deposits ignored' : '')));
     (r.warnings || []).forEach(function (w) { box.appendChild(el('div', 'warn', w)); });
     var tmap = {}; r.targets.forEach(function (t) { tmap[t.t] = t; });
@@ -3010,7 +3021,7 @@ window.dashJobMounted = function (el, job) {
       finPost('bank/apply', { items: it }).then(function (res) {
         if (!res.ok) { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', res.error || 'That did not record. Nothing changed.')); return; }
         b.report = (res.results || []).map(function (q) { var x = r.rows.filter(function (y) { return y.key === (q.parent || q.key) || (q.parent || '').indexOf(y.key) === 0 || String(q.key).indexOf(y.key) === 0; })[0] || {}; return { ok: !!q.ok || !!q.already, line: (x.date ? x.date + ' ' + moneyTxt(x.amount) + ': ' : '') + (q.msg || '') }; });
-        b.done = res.summary || 'Done.'; delete b.r; b.r = null; save(); redraw();
+        b.done = res.summary || 'Done.'; b.batch = res.batch || ''; delete b.r; b.r = null; save(); redraw();
       }, function () { go.disabled = false; refresh(); box.appendChild(el('div', 'warn', 'No answer from finance. Nothing was recorded. Try again.')); });
     };
     refresh();
