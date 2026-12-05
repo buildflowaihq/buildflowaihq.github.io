@@ -61,7 +61,7 @@
         h += '<div class="pc"><b class="mt">' + esc(kind + ' from ' + (p.vendor || 'an email') + ': ' + money(p.amount)) + '</b><br><small>' + esc(p.job_name || '') + (p.number ? ' · ' + esc(p.number) : '') + (p.from ? ' · from ' + esc(p.from) : '') + (p.has_pdf ? ' · PDF attached' : '') + '</small>';
         if (p.flags && p.flags.length) h += '<div class="fl">Check first: ' + esc(p.flags.map(function (f) { return FLAGS[f] || f; }).join('; ')) + '</div>';
         if (p.po_guess) h += '<div class="tx"><small>Looks like PO ' + esc(p.po_guess) + '. Confirm when you edit.</small></div>';
-        h += '<button type="button" class="gn" data-x="pok" data-i="' + i + '">' + (m.confirm ? 'Approve anyway' : (p.kind === 'co' ? 'Accept draft' : 'Approve')) + '</button><button type="button" data-x="pedit" data-i="' + i + '">Edit</button><button type="button" data-x="pno" data-i="' + i + '">Not ours</button>';
+        h += '<button type="button" class="gn" data-x="pok" data-i="' + i + '">' + ((m.confirm || (p.flags && p.flags.length)) ? 'Approve anyway' : (p.kind === 'co' ? 'Accept draft' : 'Approve')) + '</button><button type="button" data-x="pedit" data-i="' + i + '">Edit</button><button type="button" data-x="pno" data-i="' + i + '">Not ours</button>';
         if (m.text) h += '<div class="' + (m.bad ? 'bad' : 'ok') + '">' + esc(m.text) + '</div>';
         h += '</div>';
       });
@@ -96,7 +96,7 @@
       var p = S.pend[Number(b.getAttribute('data-i'))]; if (!p) return;
       if (x === 'pedit') { S.open = false; draw(); location.href = 'app.html?go=dash&job=' + encodeURIComponent(p.job) + (tok() ? '&k=' + encodeURIComponent(tok()) : ''); return; }
       var m = S.pmsg[p.id] = S.pmsg[p.id] || {}; b.disabled = true;
-      finCall('intake/review', 'POST', { kind: p.kind, job: p.job, id: p.id, action: x === 'pok' ? 'approve' : 'dismiss', confirm_flags: x === 'pok' && m.confirm ? true : undefined }).then(function (d) {
+      finCall('intake/review', 'POST', { kind: p.kind, job: p.job, id: p.id, action: x === 'pok' ? 'approve' : 'dismiss', confirm_flags: x === 'pok' && (m.confirm || (p.flags && p.flags.length)) ? true : undefined }).then(function (d) {
         if (d._status === 200 && d.ok) { S.pend = S.pend.filter(function (z) { return z.id !== p.id; }); delete S.pmsg[p.id]; badge(); return draw(); }
         if (/warnings/.test(d.error || '')) { m.confirm = true; m.text = 'This one has warnings. Read them above, then tap Approve anyway.'; m.bad = true; }
         else { m.text = d.error || 'Could not save.'; m.bad = true; }
@@ -129,5 +129,5 @@
     }).then(loadPending);
   }
   var tries = 0, iv = setInterval(function () { if (mount() || ++tries > 40) { clearInterval(iv); refresh(); setInterval(function () { if (!document.hidden) refresh(); }, 60000); } }, 500);
-  window.__bfBell = { refresh: refresh };
+  window.__bfBell = { refresh: refresh, open: function () { S.open = true; draw(); refresh(); } };
 })();
