@@ -80,6 +80,15 @@
     'body.ps-on #dash .dk-top{display:none}' +
     'body.ps-on #dash .dk-fr{display:grid!important;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:6px 0}body.ps-on #dash .dk-fr>span:nth-child(2){grid-row:2;font-size:12px;color:#A9A79F}body.ps-on #dash .dk-fr>span:nth-child(3){grid-row:1;grid-column:2;font-size:13px;color:#A9A79F}' +
     'body.ps-on #dash table{display:block;width:100%;border:0}body.ps-on #dash table thead{display:none}body.ps-on #dash table tbody{display:block}body.ps-on #dash table tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:10px 0;border-bottom:1px solid #2A2E33}body.ps-on #dash table td{display:block;border:0;padding:0;font-size:13px;color:#A9A79F}body.ps-on #dash table td:first-child{flex:1 1 100%;font-size:15px;font-weight:600;color:#F1EEE6}' +
+    'body.ps-on #dash .tw{overflow:visible}body.ps-on #dash table.bf-click tbody{display:flex;flex-direction:column;gap:10px}' +
+    'body.ps-on #dash table.bf-click tr{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid #2A2E33;border-radius:16px;background:#1F2226;cursor:pointer}' +
+    'body.ps-on #dash table.bf-click td{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#F1EEE6}body.ps-on #dash table.bf-click td:empty{display:none}' +
+    'body.ps-on #dash table.bf-click td[data-l]::before{content:attr(data-l);color:#A9A79F;font-size:12px;text-transform:uppercase;letter-spacing:.04em;flex:none;align-self:center}' +
+    'body.ps-on #dash table.bf-click td:nth-child(1),body.ps-on #dash table.bf-click td:nth-child(2){font-size:16px;font-weight:700}' +
+    'body.ps-on #dash table.bf-click tfoot{display:none}' +
+    'body.ps-on #dash table.bf-click td:nth-child(1)::before,body.ps-on #dash table.bf-click td:nth-child(2)::before{display:none}body.ps-on #dash table.bf-click td:nth-child(1),body.ps-on #dash table.bf-click td:nth-child(2){justify-content:flex-start}' +
+    'body.ps-on #dash .bf-btabs{display:flex;overflow-x:auto;gap:8px;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:6px}body.ps-on #dash .bf-btab{flex:none;white-space:nowrap}' +
+    'body.ps-on #dash .ch .dk-src{display:none}' +
     'body.ps-on #dash .card{border-radius:16px;padding:14px}' +
     'body.ps-on #dash button,body.ps-on #dash .chip,body.ps-on #dash select,body.ps-on #dash input,body.ps-on #dash summary{min-height:44px}' +
     'body.ps-on #dash input,body.ps-on #dash select,body.ps-on #dash textarea{font-size:16px;max-width:100%}' +
