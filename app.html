@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612061600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612062300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612061600";
+(function(){var BUILD="202612062300";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1333,12 +1333,20 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + '<button type="button" data-mopen="1">Message ' + esc(j.client.split(/ & | /)[0]) + '</button>' : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + '<button type="button" data-mopen="1">Message</button>') + '<button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
-  function navHtml() {
-    var cp = curPage(), sub = isSub();
+  // The menu groups this person may open, in Buildertrend order. Shared by the desktop/mobile menu and the phone shell (phoneshell.js).
+  function navGroups() {
+    var sub = isSub();
     var groups = [].concat([['Jobs', ['summary', 'det', 'fin', 'list', 'map']], ['Project Management', ['sched', 'logs', 'todos', 'co', 'sel', 'war', 'tc', 'plans', 'upd', 'subm', 'notes']], ['Files', ['docs', 'photos', 'vid']], ['Messaging', ['comments', 'msgs', 'rfi', 'nh', 'sur']], ['Financial', ['fbids', 'fest', 'fpo', 'fbills', 'fbud', 'finv', 'fpay']], ['Contacts', ['ctint', 'ctven', 'ctcl']]]);
     var ok = function (p) { return !(sub && /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/.test(p)) && !(isField() && FIELD_NO.test(p)); };
-    var menu = groups.map(function (g) {
-      var its = g[1].filter(ok).filter(function (p) { return !NS[p]; }); if (!its.length) return '';
+    return groups.map(function (g) { return [g[0], g[1].filter(ok).filter(function (p) { return !NS[p]; })]; }).filter(function (g) { return g[1].length; });
+  }
+  window.dashNav = function () { return navGroups().map(function (g) { return { name: g[0], pages: g[1].map(function (p) { return { id: p, label: PG[p] }; }) }; }); };
+  window.dashPage = function () { return curPage(); };
+  window.dashGoPage = function (pg) { if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; render(); try { window.scrollTo(0, 0); } catch (e) { } };
+  function navHtml() {
+    var cp = curPage(), sub = isSub();
+    var menu = navGroups().map(function (g) {
+      var its = g[1]; if (!its.length) return '';
       var b = function (p, lab) { return '<button type="button" data-pg="' + p + '" aria-current="' + (cp === p) + '">' + lab + '</button>'; };
       var here = its.indexOf(cp) >= 0, open = S.gopen === g[0];
       return '<div class="dk-g' + (open ? ' gopen' : '') + (here ? ' here' : '') + '"><button type="button" class="dk-gb" data-gopen="' + g[0] + '" aria-expanded="' + open + '">' + g[0] + ' <i aria-hidden="true">&#9662;</i></button><div class="dk-dd">' + its.map(function (p) { return b(p, PG[p]); }).join('') + '</div></div>';
@@ -2112,14 +2120,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612061600">
-<script src="auth.js?v=202612061600"></script>
-<script src="bell.js?v=202612061600"></script>
+<link rel="stylesheet" href="finance.css?v=202612062300">
+<script src="auth.js?v=202612062300"></script>
+<script src="bell.js?v=202612062300"></script>
 <script src="workweek.js?v=1"></script>
+<script src="phoneshell.js?v=202612062300"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612061600"></script>
-<script src="budgetcard.js?v=202612061600"></script>
-<script src="reports.js?v=202612061600"></script>
+<script src="finance.js?v=202612062300"></script>
+<script src="budgetcard.js?v=202612062300"></script>
+<script src="reports.js?v=202612062300"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
