@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612061432', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612061600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612061432";
+(function(){var BUILD="202612061600";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2069,7 +2069,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return fetch(dashUrl, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' })
         .then(function (r) { if (r.status === 401) { var ex = new Error('dash 401'); ex.auth = true; throw ex; } if (!r.ok) throw new Error('dash ' + r.status); return r.json(); })
         .then(function (d) { if (!d || !Array.isArray(d.jobs)) throw new Error('dash empty'); return d; })
-        .catch(function (e) { if (e && e.auth) { try { var t0 = +sessionStorage.getItem('abf_401') || 0; if (Date.now() - t0 > 60000) { sessionStorage.setItem('abf_401', String(Date.now())); sessionStorage.setItem('abf_note', 'Your saved sign-in on this device is no longer active. Sign in again to continue.'); localStorage.removeItem('abf_k'); var u0 = new URL(location.href); u0.searchParams.delete('k'); location.replace(u0.pathname + (u0.search || '') + u0.hash); } } catch (x) { } throw e; } if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
+        .catch(function (e) { if (e && e.auth) { try { var t0 = +sessionStorage.getItem('abf_401') || 0; if (Date.now() - t0 > 60000) { sessionStorage.setItem('abf_401', String(Date.now())); sessionStorage.setItem('abf_note', 'Your saved sign-in on this device is no longer active. Sign in again to continue.'); try { localStorage.setItem('abf_signin_why', JSON.stringify({ reason: 'dash-401', at: Date.now(), build: BUILD })); } catch (e2) { } localStorage.removeItem('abf_k'); var u0 = new URL(location.href); u0.searchParams.delete('k'); location.replace(u0.pathname + (u0.search || '') + u0.hash); } } catch (x) { } throw e; } if (n >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, n ? 4000 : 1500); }).then(function () { return dashTry(n + 1); }); });
     };
     var dashBanner = function (show) {
       var b = document.getElementById('dk-dasherr');
@@ -2112,14 +2112,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612061432">
-<script src="auth.js?v=202612061432"></script>
-<script src="bell.js?v=202612061432"></script>
+<link rel="stylesheet" href="finance.css?v=202612061600">
+<script src="auth.js?v=202612061600"></script>
+<script src="bell.js?v=202612061600"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612061432"></script>
-<script src="budgetcard.js?v=202612061432"></script>
-<script src="reports.js?v=202612061432"></script>
+<script src="finance.js?v=202612061600"></script>
+<script src="budgetcard.js?v=202612061600"></script>
+<script src="reports.js?v=202612061600"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */

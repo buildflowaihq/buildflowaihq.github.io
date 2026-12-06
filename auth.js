@@ -8,6 +8,9 @@
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tok() { return q.get('k') || st('abf_k') || ''; }
+  // Why was the person asked to sign in again? Remembered here (never the key itself), and reported once after the next sign-in so support can see it in the usage log.
+  function why(reason) { try { var seen = +st('abf_seen') || 0; st('abf_signin_why', JSON.stringify({ reason: reason, at: Date.now(), idle_h: seen ? Math.round((Date.now() - seen) / 360000) / 10 : null, standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true, build: (document.documentElement.innerHTML.match(/BUILD = '(\d+)'/) || [])[1] || '', cookie_copy: /(?:^|; )abf_k=/.test(document.cookie), idb_wait: !!window.__bfNeedIdb, ua: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop' })); } catch (e) { } }
+  (function () { try { var w = st('abf_signin_why'); if (w && tok()) { document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { try { if (window.__bfReport) { window.__bfReport('signin-asked', '', 0, w); st('abf_signin_why', null); } } catch (e) { } }, 4000); }); } st('abf_seen', String(Date.now())); } catch (e) { } })();
   function api(path, method, body) {
     return fetch(CHAT + '/api/auth/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
@@ -135,10 +138,11 @@
         .catch(function () { showSignIn('Could not reach the server. Try again.'); });
     });
   } else if (!tok()) {
+    why('no-token');
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
   } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401 && st('abf_k_orig')) { st('abf_k', st('abf_k_orig')); st('abf_k_orig', null); st('abf_viewas', null); location.reload(); return { _status: 0 }; } if (d && d.read_only) viewBanner(d); else if (d._status === 200 && st('abf_k_orig')) { st('abf_k_orig', null); st('abf_viewas', null); } return d; }).then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
+      api('me').then(function (d) { if (d._status === 401 && st('abf_k_orig')) { st('abf_k', st('abf_k_orig')); st('abf_k_orig', null); st('abf_viewas', null); location.reload(); return { _status: 0 }; } if (d && d.read_only) viewBanner(d); else if (d._status === 200 && st('abf_k_orig')) { st('abf_k_orig', null); st('abf_viewas', null); } return d; }).then(function (d) { if (d._status === 401) { why('me-401'); st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
     });
   }
 
