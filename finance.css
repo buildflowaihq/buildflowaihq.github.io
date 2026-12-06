@@ -13,7 +13,7 @@
 .bf-approved,.bf-paid,.bf-ready-for-payment{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
 .bf-overdue,.bf-declined,.bf-void{background:var(--coral-bg,#3A2523)!important;color:#F6B3AA!important}
 .bf-draft{background:var(--amber-bg,#352D1C)!important;color:var(--amber,#E9B95A)!important}
-.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
+.bf-payment-pending,.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
 html.bf-lock,html.bf-lock body{overflow:hidden}
 .bf-modal{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:3vh 12px;overflow:auto;color:#F1EEE6;font:400 15px/1.45 "Outfit",-apple-system,system-ui,sans-serif;
   --card:#1F2226;--card2:#262A2F;--line:#33373D;--line2:#2A2E33;--ink:#F1EEE6;--muted:#A9A79F;--faint:#7A786F;--accent:#B4EE3A;--accent-bg:#2B3320;--coral-bg:#3A2523;--amber:#E9B95A;--amber-bg:#352D1C;--blue:#8DB8F2;--blue-bg:#1D2836}
