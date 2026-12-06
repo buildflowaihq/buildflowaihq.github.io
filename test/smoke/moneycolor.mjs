@@ -2,6 +2,7 @@
 // Run: node moneycolor.mjs   (needs playwright + chromium; CHROME_PATH optional; SHOT=/path.png saves screenshots)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), KEY = 'smoketestkey0123456789abcdef';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json', '.m4a': 'audio/mp4' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -18,7 +19,7 @@ const items = [{ id: 'T1-aaaa', person: 'Kyle', title: 'Pay the Herrera bill $1,
   { id: 'T4-dddd', person: 'Kyle', title: "Approve Herrera's Plumbing $2,700.00 bill, 320 W Loma Alta", detail: 'Drafted from an email from f.herrerasplumbing@gmail.com. Open the bell, then Approve, Edit or Not ours. Nothing is paid or sent.', job: '320 W Loma Alta', source: 'Schedule', status: 'open', created: now },
   { id: 'T3-cccc', person: 'Kyle', title: 'Grade the Alameda lot', detail: 'Before the pour.', job: '700 Alameda St', source: 'Ask', status: 'open', created: now }];
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
-const ctx = await browser.newContext({ viewport: { width: 375, height: Number(process.env.VH) || 800 } });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 375, height: Number(process.env.VH) || 800 } }));
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {

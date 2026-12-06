@@ -2,10 +2,11 @@
 // Run: node test/smoke/whatif.mjs   (from the repo root; needs playwright + chromium)
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/finance-test.html'; const f = path.join(root, p); if (p === '/finance-test.html') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html><link rel="stylesheet" href="finance.css"><div id="host"></div><script src="finance.js"></script>'); } if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
 await new Promise((r) => srv.on('listening', r)); const port = srv.address().port;
-const b = await chromium.launch(); const ctx = await b.newContext(); const pg = await ctx.newPage();
+const b = await chromium.launch(); const ctx = await kdbCfg(await b.newContext()); const pg = await ctx.newPage();
 const fails = [], errs = []; const check = (ok, w) => { if (!ok) fails.push(w); }; pg.on('pageerror', (e) => errs.push(e.message));
 const line = (code, cat, orig, proj, w) => ({ code, category: cat, original: orig, co: 0, revised: orig, pending: 0, committed: proj, actual: 0, projected: proj, to_complete: proj, whatif: w == null ? null : w, projected_whatif: w == null ? proj : Math.max(w, 0) });
 let wi = null, posted = [];

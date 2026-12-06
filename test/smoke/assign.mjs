@@ -4,6 +4,7 @@
 // Run: node assign.mjs   (needs playwright + chromium; CHROME_PATH optional)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const KEY = 'smoketestkey0123456789abcdef';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json', '.m4a': 'audio/mp4' };
@@ -25,7 +26,7 @@ const scenarios = {
 const run = async (who) => {
   const sc = scenarios[who], rec = { assign: [], ret: [], done: [], todoPost: [] };
   const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 375, height: 800 } }));
   await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
   const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
   await ctx.route('**/*', async (route) => {

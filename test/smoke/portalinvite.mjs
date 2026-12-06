@@ -4,6 +4,7 @@
 // Run: node smoke.mjs [pagePath]   (default requests-preview/app.html). Needs: npm i playwright && npx playwright install chromium
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE = process.argv[2] || 'app.html';
 const KEY = 'smoketestkey0123456789abcdef';
@@ -19,7 +20,7 @@ const card = { type: 'portalinvite', job: 'sample-job-100', jobName: '100 Sample
 const scard = { type: 'staffinvite', name: 'Sample Staff', email: 'staff.sample@example.com', title: 'Business Development Manager', role_label: 'Business Development Manager', subject: 'You have been added - sign in', body: 'You have been added. Tap to sign in (good for 7 days, one use):\n\n[Their one-use sign-in link goes here when you approve]\n\nIf you did not expect this, ignore this email.' };
 let useStaff = false;
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 }));
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
