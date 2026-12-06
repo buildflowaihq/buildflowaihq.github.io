@@ -1,6 +1,7 @@
 // Job-list load test: /api/dash that fails is retried by the app; if it still fails the app says so and Retry works. DRY RUN: all network mocked.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE = process.argv[2] || 'app.html'; const KEY = 'smoketestkey0123456789abcdef';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -10,7 +11,7 @@ const fails = [], log = []; const check = (ok, what) => (ok ? log : fails).push(
 const DASH = { jobs: [{ id: 'glenrose', name: '3501 Glenrose Ave.', client: 'Jaime', stage: 'Building', build: true }, { id: 'palm1026', name: '1026 E Palm', client: 'X', stage: 'Pre-sale', presale: true }] };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 async function run(failsBeforeOk) {
-  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 1200, height: 900 } }));
   await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
   let calls = 0; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   await ctx.route('**/*', async (route) => {

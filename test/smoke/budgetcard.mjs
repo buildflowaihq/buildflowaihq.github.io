@@ -2,6 +2,7 @@
 // Run: MOCK=/tmp/mock SHOTS=/tmp/shots NODE_PATH=... node budgetcard.mjs   (MOCK holds zz-dup.json, zz-health.json, unit-gate-kyle.json made by engine test/health.mjs with DUMP=)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), KEY = 'smoketestkey0123456789abcdef', MOCK = process.env.MOCK || '/tmp/mock', SHOTS = process.env.SHOTS || '';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -10,7 +11,7 @@ const fails = [], log = []; const check = (ok, what) => (ok ? log : fails).push(
 const rd = (f) => JSON.parse(fs.readFileSync(path.join(MOCK, f), 'utf8'));
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 async function open(jobId, mockFile, shot) {
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 2600 }, hasTouch: true, isMobile: true });
+  const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 375, height: 2600 }, hasTouch: true, isMobile: true }));
   await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const DASH = { jobs: [{ id: jobId, name: 'ZZ test job (not real)', client: 'Test', stage: 'Building', build: true }] }; const saved = [];

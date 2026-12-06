@@ -2,6 +2,7 @@
 // Run: node bankcatchup.mjs   (needs playwright + chromium; CHROME_PATH optional)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), KEY = 'smoketestkey0123456789abcdef';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -19,7 +20,7 @@ const rows = [
 const preview = { ok: true, source: 'csv', mode: 'bank', header: 'Date,Description,Amount', rows, targets, jobs: [{ id: 'j1', name: 'Alameda' }], warnings: [], summary: { payments: 7, expense: 2, expense_total: 125.5, confident: 1, unclear: 1, nomatch: 1, already: 1, payoff: 1, deposits_ignored: 0, from: '2026-11-30', to: '2026-12-04' } };
 let applied = null, undone = null;
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
-const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 375, height: 800 } }));
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {

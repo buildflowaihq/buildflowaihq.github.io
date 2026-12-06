@@ -1,10 +1,11 @@
 // Talk-to-type shows words after each pause while still listening (pieces typed out by the server, in order). Dry run: recorder, level meter and server are faked.
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const file = process.argv[2] || 'app.html', root = process.cwd();
 const srv = http.createServer((q, s) => { const f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\//, '') || 'app.html'); fs.readFile(f, (e, d) => { if (e) { s.statusCode = 404; s.end(); } else s.end(d); }); }).listen(0);
 const base = 'http://localhost:' + srv.address().port, fails = []; const check = (ok, m) => { if (!ok) fails.push('FAIL ' + m); else console.log('ok  ', m); };
-const b = await chromium.launch({ args: ['--no-sandbox'] }); const p = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+const b = await chromium.launch({ args: ['--no-sandbox'] }); const p = await (await kdbCfg(await b.newContext({ viewport: { width: 390, height: 800 } }))).newPage();
 await p.addInitScript(() => { window.__loud = false; window.__stopped = 0; localStorage.setItem('abf_k', 'bf_abcdefghijklmnopqrstuvwxyz123456');
   navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() { window.__stopped++; } }] });
   window.AudioContext = class { constructor() { this.state = 'running'; } resume() { } close() { } createMediaStreamSource() { return { connect() { } }; } createAnalyser() { return { fftSize: 512, getByteTimeDomainData(a) { a.fill(window.__loud ? 200 : 128); } }; } };
