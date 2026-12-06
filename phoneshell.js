@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', lastHtml = '', logDraft = '';
+  var view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -93,6 +93,8 @@
     'body.ps-on #dash button,body.ps-on #dash .chip,body.ps-on #dash select,body.ps-on #dash input,body.ps-on #dash summary{min-height:44px}' +
     'body.ps-on #dash input,body.ps-on #dash select,body.ps-on #dash textarea{font-size:16px;max-width:100%}' +
     '#psPn .ps-f{margin:0 0 12px}#psPn .ps-f label{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#A9A79F;margin-bottom:6px}#psPn .ps-f input{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px}#psPn .ps-fv{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:600}' +
+    '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
+    '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
     '.psp-dh{font-size:17px;font-weight:700;margin:16px 2px 8px}' +
     '.psp-sc{display:flex;gap:10px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}.psp-sc.done b{text-decoration:line-through;opacity:.6}' +
     '.psp-sc>.m{flex:1;min-width:0;display:block}.psp-sc>.m>*{display:block}.psp-sc small{display:block;font-size:12px;color:#A9A79F}.psp-sc b{font-size:16px;display:block;overflow-wrap:anywhere}' +
@@ -170,9 +172,17 @@
     h += '<button type="button" class="psp-nudge" data-ps-act="sayj:Add a daily log| to ">Try saying: "Daily log, framing done on the north wall" and it files it.</button>';
     h += '<div class="psp-qa">' + bt('photo', 'pri', 'cam', 'Photo') + bt('compose', '', 'logs', 'Daily log') + bt('say:Remind me to ', '', 'todo', 'To-do') + bt('sheet:billpo', 'gold', 'bill', 'Bill / PO') + '</div>';
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
-    var tiles = [['Daily Logs', 'view:logs', 'logs', 'logs', n(c.logs)], ['To-Dos', 'todo', 'todo', '', ''], ['Schedule', 'view:sched', 'sched', 'sched', ''], ['Photos', 'pg:photos', 'photos', 'photos', n(c.photos)], ['Messages', 'pg:msgs', 'msg', 'msgs', n(c.messages)], ['Files', 'pg:docs', 'file', 'docs', n(c.files)], ['Selections', 'pg:sel', 'sel', 'sel', n(c.selections)], ['Change Orders', 'pg:co', 'co', 'co', ''], ['Bills & POs', 'pg:fbills', 'bill', 'fbills', '']]
-      .filter(function (t) { return !t[3] || pg[t[3]] || t[3] === 'logs' || t[3] === 'sched'; });
-    return h + '<div class="psp-tiles">' + tiles.map(function (t) { return '<button type="button" data-ps-act="' + esc(t[1]) + '">' + svg(t[2]) + '<span>' + esc(t[0]) + '</span>' + (t[4] !== '' ? '<small>' + esc(t[4]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+    var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
+    var one = d.jobName ? d.jobName : '';
+    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chip">' + esc(d.jinfo.client) + '</div>' : ''), 'Job details', 'pg:det');
+    else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
+    var up = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
+    h += card('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' })) + '</span><span>' + esc(e.title) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
+    if (pg.docs) h += card('Documents', (d.files && d.files.length) ? d.files.map(function (f) { return '<div class="psp-ev"><span class="t">' + esc(f.date ? fmt(f.date, { month: 'short', day: 'numeric' }) : '') + '</span><span>' + esc(f.name) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No documents yet.</div>', 'View Documents', 'pg:docs');
+    h += card('Daily Logs', d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>', 'View Daily Logs', 'view:logs');
+    if (pg.photos) h += card('Photos', '<div class="psp-muted" style="margin-top:6px">' + (c.photos ? esc(c.photos) + ' photos' : 'No recent photos.') + '</div>', 'View Photos', 'pg:photos');
+    if (pg.msgs) h += card('Messages', (d.msgs && d.msgs.length) ? d.msgs.map(function (m) { return '<div style="margin-top:8px"><b style="font-size:14px">' + esc(m.from) + '</b> <span class="psp-muted">' + esc(m.date) + '</span><div class="psp-muted" style="display:block">' + esc(m.text) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs');
+    return h;
   }
   function schedHtml(d) {
     var h = '<div class="psp-h"><b>Schedule</b><button type="button" class="psp-btn" data-ps-act="sayj:Add to the schedule| on ">+ Add item</button></div>' +
@@ -201,9 +211,9 @@
   }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName();
-    return '<div class="psp-h"><b>New daily log</b></div><textarea class="psp-ta" id="psLogText" placeholder="Say what happened today, or type it here. We tidy it up for you.">' + esc(logDraft) + '</textarea>' +
+    return '<div class="psp-h"><b>Add Daily Log</b></div><input class="psp-ti" id="psLogTitle" placeholder="Title (optional)" value="' + esc(logTitle) + '"><textarea class="psp-ta" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>' +
       '<button type="button" class="psp-talk" data-ps-act="talklog">' + svg('mic') + 'Say it instead</button>' +
-      '<div class="psp-chips"><button type="button" class="' + (vis === 'int' ? 'on' : '') + '" data-ps-act="vis:int">Internal only</button><button type="button" class="' + (vis === 'cli' ? 'on' : '') + '" data-ps-act="vis:cli">Client can see</button></div>' +
+      '<div class="psp-muted" style="display:block;margin:4px 2px 6px">Share with</div><div class="psp-chips">' + [['int', 'Internal users'], ['sub', 'Subs / vendors'], ['cli', 'Clients']].map(function (x) { return '<button type="button" class="' + (shares[x[0]] ? 'on' : '') + '" data-ps-act="vis:' + x[0] + '">' + (shares[x[0]] ? '&#10003; ' : '') + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="psp-qa" style="grid-template-columns:1fr;margin-bottom:12px">' + bt('photo', '', 'cam', '+ Photo') + '</div>' +
       '<button type="button" class="psp-save" data-ps-act="savelog">' + (j ? 'Save to ' + esc(j) : 'Pick a job, then save') + '</button>';
   }
@@ -288,7 +298,7 @@
     else if (a === 'savelog') {
       var t = ($('psLogText') && $('psLogText').value || logDraft).trim();
       if (!t) { var ta = $('psLogText'); if (ta) ta.focus(); return; }
-      var run = function () { var txt = 'Add a daily log to ' + jobName() + (vis === 'cli' ? ' (visible to the client)' : ' (internal only)') + ': ' + t; logDraft = ''; say(txt, true); };
+      var run = function () { var who = [shares.int ? 'internal users' : '', shares.sub ? 'subs and vendors' : '', shares.cli ? 'the client' : ''].filter(Boolean), tt = ($('psLogTitle') && $('psLogTitle').value || logTitle).trim(); var txt = 'Add a daily log to ' + jobName() + (tt ? ' titled "' + tt + '"' : '') + ' (shared with ' + (who.join(', ') || 'no one') + '): ' + t; logDraft = ''; logTitle = ''; say(txt, true); };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
     }
     else if ((m = a.match(/^item:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('item', true); }
@@ -297,7 +307,7 @@
     else if ((m = a.match(/^mvto:(.+)$/))) { var it = mv; closeAll(); if (it) say('Move ' + it.title + ' to ' + m[1] + (it.jobName ? ' on ' + it.jobName : '')); }
     else if ((m = a.match(/^move:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('move'); }
     else if ((m = a.match(/^done:(\d+)$/))) { var it = (window.__psItems || [])[+m[1]]; if (it) { closeAll(); say("Mark " + it.title + " done" + (it.jobName ? " on " + it.jobName : "")); } }
-    else if ((m = a.match(/^vis:(.+)$/))) { vis = m[1]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; paint(); }
+    else if ((m = a.match(/^vis:(.+)$/))) { shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
     else if ((m = a.match(/^htab:(.+)$/))) { homeTab = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^smode:(.+)$/))) { sMode = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^srange:(.+)$/))) { sRange = m[1]; lastHtml = ''; paint(); }
