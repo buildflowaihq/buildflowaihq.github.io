@@ -39,7 +39,9 @@ await ctx.addInitScript(({ key, saved }) => {
   class FakeSR { start() { window.__srStarted = (window.__srStarted || 0) + 1; setTimeout(() => { this.onresult && this.onresult({ results: [Object.assign([{ transcript: 'hello from the mic' }], { isFinal: true })] }); }, 30); } stop() { setTimeout(() => this.onend && this.onend(), 10); } abort() {} }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
   if (!navigator.mediaDevices) navigator.mediaDevices = {};
-  navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+  // fake recorder: the mic records a clip and the server types it out (/api/transcribe is mocked below)
+  window.MediaRecorder = class { static isTypeSupported(t) { return t === 'audio/mp4'; } constructor(st, o) { this.state = 'inactive'; this.mimeType = (o && o.mimeType) || 'audio/mp4'; } start() { this.state = 'recording'; window.__recStarted = (window.__recStarted || 0) + 1; } stop() { this.state = 'inactive'; this.ondataavailable && this.ondataavailable({ data: new Blob([new Uint8Array(4000)], { type: 'audio/mp4' }), size: 4000 }); this.onstop && this.onstop(); } };
 }, { key: KEY, saved });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
@@ -49,6 +51,7 @@ await ctx.route('**/*', async (route) => {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   // The shared app page boots from /api/me (who the client is). Fake, public-safe settings for the dry run.
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/me') return json(route, { name: 'Kyle', ready: true, app: { short_name: 'Test Co', requests_api: 'https://script.google.com/macros/s/SMOKE-REQ/exec', calendar_api: 'https://script.google.com/macros/s/SMOKE-CAL/exec', calendar_name: 'Test Schedule', area: 'Testville', wx: null, owner_names: ['Michael'], tz: 'America/Los_Angeles', finance_api: '', team: [{ name: 'Sam Test', email: 'sam@example.com', role: 'team' }], view_as: [] } });
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/transcribe') { rec.tx = (rec.tx || 0) + 1; return json(route, { text: 'hello from the mic' }); }
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') {
     const body = JSON.parse(req.postData() || '{}'); rec.chat.push(body); const last = body.messages.at(-1).text;
     return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: chatReply(last) });
@@ -77,20 +80,20 @@ const T = { timeout: 8000 };
 try {
   await page.goto(`${base}/${PAGE}?k=${KEY}`, { waitUntil: 'load' });
   // 1. loads with the saved chat; drafts render
-  await page.waitForSelector('#msgs .acard', T).catch(() => {});
-  check(await page.locator('#msgs .acard').count() >= 3, 'saved chat renders its draft cards (email, invite, choice)');
+  await page.waitForSelector('#msgs .bfc, #msgs .acard', T).catch(() => {});
+  check(await page.locator('#msgs .bfc, #msgs .acard').count() >= 3, 'saved chat renders its draft cards (email, invite, choice)');
   check(await page.locator('#msgs .mail').count() === 1, 'saved legacy email draft renders');
-  check(await page.locator('#msgs .acard .ok').count() >= 1, 'sent card shows its done state');
+  check(await page.locator('#msgs .bfc .bfc-ok').count() >= 1, 'sent card shows its done state');
   // 2. input box
   const box = page.locator('#what'); check(await box.isEnabled() && await box.isVisible(), 'input box is visible and enabled');
   check(await page.locator('#send').isEnabled(), 'send button is enabled after load');
   await box.fill('hello there'); check((await box.inputValue()) === 'hello there', 'can type in the box');
   // 3. mic
-  await box.fill(''); await page.click('#mic'); await page.waitForFunction(() => (window.__srStarted || 0) > 0, null, T).catch(() => {});
-  check((await page.evaluate(() => window.__srStarted || 0)) > 0, 'mic starts dictation');
-  await page.waitForFunction(() => document.getElementById('what').value.includes('hello from the mic'), null, T).catch(() => {});
-  check((await box.inputValue()).includes('hello from the mic'), 'mic words land in the box');
+  await box.fill(''); await page.click('#mic'); await page.waitForFunction(() => (window.__recStarted || 0) > 0, null, T).catch(() => {});
+  check((await page.evaluate(() => window.__recStarted || 0)) > 0, 'mic starts recording');
   check(await page.locator('#mic.on').count() === 1, 'mic shows listening state'); await page.click('#mic');
+  await page.waitForFunction(() => document.getElementById('what').value.includes('hello from the mic'), null, T).catch(() => {});
+  check((await box.inputValue()).includes('hello from the mic') && rec.tx === 1, 'mic words (typed out by the server) land in the box');
   check(await page.locator('#mic.on').count() === 0, 'mic stops when tapped again');
   // 4. send a message
   await box.fill('how is the weather today'); await page.click('#send');
@@ -99,8 +102,8 @@ try {
   check(rec.chat.length === 1 && rec.chat[0].messages.at(-1).text === 'how is the weather today' && rec.chat[0].extras === true && rec.chat[0].team.length > 0, 'chat request carries history, extras and team');
   // 5. ask for an email -> draft card renders with fields, attachment, never raw JSON
   await box.fill('send an email to test@example.com with the latest Harriet proposal'); await page.click('#send');
-  await page.waitForFunction(() => document.querySelectorAll('#msgs .acard').length >= 4, null, T).catch(() => {});
-  const cards = page.locator('#msgs .acard'); const last = cards.last();
+  await page.waitForFunction(() => document.querySelectorAll('#msgs .bfc, #msgs .acard').length >= 4, null, T).catch(() => {});
+  const cards = page.locator('#msgs .bfc, #msgs .acard'); const last = cards.last();
   check(await last.locator('input').first().inputValue() === 'test@example.com', 'new email draft shows the recipient');
   check((await last.locator('textarea').inputValue()).includes('attached'), 'new email draft shows the body');
   check(await last.locator('input[type=checkbox]').count() === 1, 'new email draft shows the attachment');
@@ -113,8 +116,8 @@ try {
   const st = await page.locator('#msgs').innerText(); check(/Sent to test@example.com/.test(st), 'email Send shows the Sent confirmation');
   // 7. meeting card + Send; choice buttons
   await box.fill('set up a meeting with sam tomorrow'); await page.click('#send');
-  await page.waitForFunction(() => document.querySelectorAll('#msgs .acard').length >= 5, null, T).catch(() => {});
-  await page.locator('#msgs .acard').last().locator('button.pri', { hasText: 'Send' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#msgs .bfc, #msgs .acard').length >= 5, null, T).catch(() => {});
+  await page.locator('#msgs .bfc, #msgs .acard').last().locator('button.pri', { hasText: 'Send' }).click();
   await page.waitForFunction(() => /Invite sent/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
   check(/Invite sent/.test(await page.locator('#msgs').innerText()), 'meeting Send shows the Invite sent confirmation');
   check(rec.meeting.length === 1 && rec.meeting[0].meeting.attendees.includes('sam@kdbla.com'), 'meeting Send posts the invite (dry run, mocked)');
@@ -129,8 +132,8 @@ try {
   await page.evaluate(() => window.showTab('reqs')); await page.waitForTimeout(250); await page.click('#tabChat'); await page.waitForTimeout(250); // Requests tab hidden (retired 11/24); its screen must still draw
   check(await page.locator('#what').isVisible(), 'tabs switch back to chat');
   // 10. reload with the now-bigger saved chat still works
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#msgs .acard', T).catch(() => {});
-  check(await page.locator('#what').isEnabled() && await page.locator('#msgs .acard').count() >= 4, 'reload with saved drafts keeps input and cards working');
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#msgs .bfc, #msgs .acard', T).catch(() => {});
+  check(await page.locator('#what').isEnabled() && await page.locator('#msgs .bfc, #msgs .acard').count() >= 4, 'reload with saved drafts keeps input and cards working');
   check(rec.filed.length === 0, 'nothing was filed as a request during the run (dry run)');
 } catch (e) { fails.push('FAIL test crashed: ' + e.message); }
 for (const e of errors) fails.push('FAIL ' + e);

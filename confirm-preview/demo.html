@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview and confirm (demo, test data)</title>
+<style>:root{--bg:#0e130f;--card:#161c17;--ink:#e8ece8;--muted:#8a948a;--line:#2c352d;--accent:#b4ee3a}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui;padding:16px;max-width:760px;margin:auto}h1{font-size:18px}.pv{background:#2a2410;color:#f1b84b;padding:8px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}</style></head><body>
+<div class="pv"><b>Demo with made-up zz- data.</b> Every button here is a stand-in: nothing is saved, sent or moved. Not shown to Kyle.</div>
+<h1>Preview and confirm: every kind of entry</h1><div id="out"></div><pre id="log" style="color:#8a948a;font-size:12px"></pre>
+<script src="entry-confirm.js"></script><script>
+var J={job:'zz-test-sched',jobName:'zz Test Job (320 W Loma Alta)'};
+var cards=[
+ Object.assign({type:'schedmove',title:'Scratch coat Main house',from:'2026-11-30',to:'2026-12-07',changes:[{title:'Scratch coat Main house',from:'11-30',to:'12-07'},{title:'Brown coat',from:'12-02',to:'12-09'},{title:'Stucco finish',from:'12-07',to:'12-14'}]},J),
+ Object.assign({type:'schedadd',title:'Framing inspection',start:'2026-12-03',workDays:1,notes:''},J),
+ Object.assign({type:'changeorder',title:'Fireplace surround',description:'Add a stone fireplace surround in the living room.',lines:[{desc:'Fireplace surround',price:4200}],days_impact:2},J),
+ Object.assign({type:'email',to:[{email:'jaime@example.com'}],subject:'Update on the framing',body:'Hi Jaime,\n\nFraming passes inspection Thursday.\n\nKyle',attachments:[{title:'Schedule.pdf',url:'#'}]},J),
+ Object.assign({type:'message',audience:'client',to:'jaime@example.com',subject:'Quick note',body:'Hi Jaime, quick note on tile.'},J),
+ Object.assign({type:'dailylog',date:'2026-11-23',notes:'Framers finished the east wall. Rain delay on the roof.',share:'internal'},J),
+ Object.assign({type:'todo',title:'Order stain samples',due:'2026-12-02',assignee:'Mary'},J),
+ Object.assign({type:'bill',vendor:'Home Depot',amount:412.37,costcode:'100 - Rough Carpentry',note:'Lumber'},J),
+ Object.assign({type:'payment',vendor:'Herrera Plumbing',amount:12500,date:'2026-11-24',method:'Check'},J),
+ Object.assign({type:'invoice',title:'Draw 5',amount:50000,due:'2026-12-10',note:'Framing draw'},J),
+ Object.assign({type:'po',vendor:'Herrera Plumbing',title:'Rough plumbing',amount:35800,costcode:'200 - Plumbing'},J),
+ Object.assign({type:'estimate',title:'Kitchen remodel',markup:13,lines:[{desc:'Demo',price:8000},{desc:'Cabinets',price:42000}]},J),
+Object.assign({type:'lienwaiver',kind:'cond_progress',claimant:'Kovacs Design Build',owner:'Jaime Rodriguez',amount:50000,through:'2026-11-24',ref:'Draw 5'},J),
+ Object.assign({type:'schedbuild',start:'2026-12-14',items:[{title:'Demo',start:'12-14',days:3},{title:'Framing',start:'12-17',days:6}]},J),
+ Object.assign({type:'schedmove',minor:true,summary:'Nudged Brown coat one day (typo in date)'},J)
+];
+var cfg;fetch('entry-types.kdb.json').then(function(r){return r.json()}).then(function(c){cfg=c;cards.forEach(function(card){
+ BFConfirm.mount(document.getElementById('out'),card,{config:cfg,execute:function(t,v,c,x){window.EXEC=(window.EXEC||[]);window.EXEC.push(t);document.getElementById('log').textContent+='EXECUTED '+t+(x.hold?' (held: '+x.hold+')':'')+'\n';return Promise.resolve('Demo only: '+t+' would be confirmed now.')}})});window.READY=1});
+</script></body></html>

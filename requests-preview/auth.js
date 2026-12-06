@@ -76,6 +76,7 @@
     api('logout', 'POST').catch(function () { }).then(function () { st('abf_k', null); var u = new URL(location.href); u.searchParams.delete('k'); location.replace(u.pathname + (u.search || '')); });
   };
 
+  if (q.get('signin') === '1' && !q.get('k')) st('abf_k', null);   // "app.html?signin=1": forget the saved link on this device and show the sign-in screen
   var code = q.get('login');
   if (code) {
     document.addEventListener('DOMContentLoaded', function () {

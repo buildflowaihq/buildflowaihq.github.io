@@ -25,7 +25,7 @@
     return sw.then(function () { return call('GET', 'job?job=' + encodeURIComponent(S.job.id)); }).then(function (d) {
       if (!d.ok) { S.err = d.error || 'Could not load'; S.data = null; draw(); return; }
       S.err = ''; S.data = d;
-      return Promise.all([call('GET', 'vendors'), call('GET', 'payments?job=' + encodeURIComponent(S.job.id))]).then(function (a) { S.vendors = a[0].ok ? a[0].vendors : []; S.pays = a[1].ok ? a[1] : null; draw(); });
+      return Promise.all([call('GET', 'vendors'), call('GET', 'payments?job=' + encodeURIComponent(S.job.id)), call('GET', 'moneygate/pending?job=' + encodeURIComponent(S.job.id))]).then(function (a) { S.vendors = a[0].ok ? a[0].vendors : []; S.pays = a[1].ok ? a[1] : null; S.mg = a[2] && a[2].ok && a[2].enabled ? a[2] : null; draw(); });
     });
   }
   // One-time (safe to repeat) copy of what's already in the client's current software, so numbers carry on from there.
@@ -80,7 +80,23 @@
   function kpi(l, v, sub) { return '<div><small>' + esc(l) + '</small><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
   function proposalsView(pr) { return '<details class="fold sub"><summary><h3>Proposals · ' + pr.length + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Proposal</th><th>Status</th><th>Last updated</th><th class="r">Total price</th><th>Client viewed</th></tr></thead><tbody>' + pr.map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td>' + badge(x.status) + '</td><td>' + fdate(x.updated) + '</td><td class="r">' + money(x.total) + '</td><td>' + fdate(x.viewed) + '</td></tr>'; }).join('') + '</tbody></table></div></details>'; }
   function estTab(d) { var e = d.job.estimate, pr = d.job.proposals || []; return (e && (e.lines || []).length ? estimateView(e).replace('<details class="fold sub">', '<details class="fold sub" open>') : '<p class="dk-empty">No estimate loaded for this job yet.</p>') + (pr.length ? proposalsView(pr) : ''); }
-  function jcbTab(d) { return d.rollup.budget.length ? jcb(d.rollup) : '<p class="dk-empty">No budget yet.</p>'; }
+  function jcbTab(d) { // owner can edit the original budget per cost code (same as the old software's budget edit)
+    var can = S.cfg && S.cfg.can_approve, bar = '';
+    if (can && !S.bedit) bar = '<div class="bf-bar"><button class="bf-btn alt" data-bf-bedit="1">Edit budget</button></div>';
+    if (can && S.bedit) return '<form data-bf-budget class="bf-card"><p class="dk-m">Change the original budget for a cost code, or add a new one. Change orders, purchase orders and bills still add on top. A code with costs carried from your old software can be set to $0 but not removed.</p><div class="tw"><table class="bt"><thead><tr><th>Cost code</th><th>Category</th><th class="r">Original budget costs</th></tr></thead><tbody>' + d.rollup.budget.map(function (x, i) { return '<tr><td>' + esc(x.code) + '<input type="hidden" name="code' + i + '" value="' + esc(x.code) + '"></td><td>' + esc(x.category || '') + '</td><td class="r"><input type="number" step="0.01" min="0" name="orig' + i + '" value="' + (Number(x.original) || 0) + '" data-was="' + (Number(x.original) || 0) + '" style="width:130px;text-align:right"></td></tr>'; }).join('') + '<tr><td><input type="text" name="ncode" placeholder="New cost code, for example 300 - Plumbing"></td><td><input type="text" name="ncat" placeholder="Category"></td><td class="r"><input type="number" step="0.01" min="0" name="norig" placeholder="0.00" style="width:130px;text-align:right"></td></tr></tbody></table></div><div class="bf-bar"><button class="bf-btn" type="submit">Save budget</button> <button class="bf-btn alt" type="button" data-bf-bedit="0">Cancel</button></div></form>';
+    return bar + (d.rollup.budget.length ? jcb(d.rollup) : '<p class="dk-empty">No budget yet.</p>');
+  }
+  // Money changes that wait for an owner's OK (set per client in the finance settings). Gold + $ like every other money alert.
+  function mgCard() {
+    var m = S.mg; if (!m || !(m.waiting || []).length) return '';
+    var can = !!m.can_decide;
+    return '<div class="bf-card bf-mg"><h3><span class="bf-st bf-money">$</span> ' + (can ? 'Money changes waiting for your OK · ' : 'Waiting for the owner’s OK · ') + m.waiting.length + '</h3>' + (can ? '' : '<p class="dk-m">Nothing has changed yet. These apply once the owner taps OK.</p>') +
+      '<ul class="al">' + m.waiting.map(function (x) {
+        var notice = x.type === 'notice';
+        return '<li><div><b>' + esc(x.summary) + '</b><div class="dk-m">' + esc(x.job_name || '') + (x.by ? ' · ' + esc(x.by) : '') + ' · ' + esc(ftime(x.at)) + (notice ? ' · already changed' : '') + '</div></div>' +
+          (can ? '<span><button class="bf-btn sm" type="button" data-bf-mg="' + esc(x.id) + ':' + (notice ? 'ok' : 'approve') + '">OK</button> <button class="bf-btn alt sm" type="button" data-bf-mg="' + esc(x.id) + ':' + (notice ? 'flag' : 'reject') + '">' + (notice ? 'Not right' : 'No') + '</button></span>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+  }
   function overview(d) {
     var r = d.rollup, p = r.price, b = r.billing, c = r.cost, att = [];
     d.pos.filter(function (x) { return x.status === 'draft'; }).forEach(function (x) { att.push(['po', x.id, x.number + ' ' + x.title, 'Purchase order waiting for approval']); });
@@ -90,6 +106,7 @@
     d.invoices.filter(function (x) { return x.status === 'draft'; }).forEach(function (x) { att.push(['inv', x.id, x.number + ' ' + x.title, 'Draft invoice, not sent']); });
     var h = '<div class="big">' + kpi('Revised contract price', money(p.revised), 'Original ' + money(p.base) + ' + ' + money(p.co_approved) + ' approved changes') + kpi('Invoiced', money(b.invoiced), money(b.left_to_invoice) + ' left to invoice') + kpi('Paid by client', money(b.paid), money(b.balance) + ' still owed') + kpi('Projected profit', money(r.projected_profit)) + '</div>';
     h += '<div class="big">' + kpi('Revised budget', money(c.revised), 'Original ' + money(c.original) + ' + ' + money(c.co_cost) + ' changes') + kpi('Committed (approved POs)', money(c.committed)) + kpi('Actual costs', money(c.actual)) + kpi('Cost to complete', money(c.to_complete), money((r.bills && r.bills.unpaid_bills) || 0) + ' in bills waiting to pay') + '</div>';
+    h += mgCard();
     h += '<details class="fold sub" open><summary><h3>Needs attention · ' + att.length + '</h3></summary>' + (att.length ? '<ul class="al">' + att.map(function (a) { return '<li><div><b>' + esc(a[2]) + '</b><div class="dk-m">' + esc(a[3]) + '</div></div><button class="link" data-bf-open="' + a[0] + ':' + a[1] + '">Open →</button></li>'; }).join('') + '</ul>' : '<p class="dk-empty">Nothing waiting.</p>') + '</details>';
     h += '<details class="fold sub" open><summary><h3>Job costing budget</h3></summary>' + (r.budget.length ? jcb(r) : '<p class="dk-empty">No budget yet.</p>') + '</details>';
     if (d.job.estimate && (d.job.estimate.lines || []).length) h += estimateView(d.job.estimate);
@@ -111,18 +128,29 @@
     return '<details class="fold sub"><summary><h3>Estimate · ' + e.lines.length + ' lines' + (e.locked ? ' · ' + esc(e.locked) : '') + ' · Total price ' + money(e.price || (total + (e.profit || 0))) + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Title</th><th>Cost code</th><th>Description</th><th class="r">Qty</th><th class="r">Unit cost</th><th class="r">Builder cost</th><th class="r">Markup</th><th class="r">Unit price</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
   }
   function jcb(r) { // Job costing budget: same columns and grouping as the old software (category rows with cost codes under them)
+    var est = (S.data && S.data.job && S.data.job.estimate) || null, estBy = {};
+    ((est && est.lines) || []).forEach(function (l) { (estBy[l.code] = estBy[l.code] || []).push(l); });
+    function estItems(ls) { // the original estimate items behind one cost code: description, quantity, unit cost, allowance (read only, same for every client)
+      var tot = ls.reduce(function (t, l) { return t + (Number(l.cost) || 0); }, 0);
+      return '<table class="bt bf-esttbl"><thead><tr><th>Estimate item</th><th class="r">Qty</th><th>Unit</th><th class="r">Unit cost</th><th>Type</th><th class="r">Cost</th></tr></thead><tbody>' + ls.map(function (l) { var al = /allowance/i.test(l.cost_type || '') || /allowance/i.test(l.title || ''); return '<tr><td><b>' + esc(l.title) + '</b>' + (l.desc ? '<div class="dk-m">' + esc(l.desc) + '</div>' : '') + '</td><td class="r">' + esc(l.qty) + '</td><td>' + esc(l.unit || '') + '</td><td class="r">' + money(l.unit_cost) + '</td><td>' + (al ? '<span class="bf-st bf-draft">Allowance</span>' : esc(l.cost_type || '')) + '</td><td class="r">' + money(l.cost) + '</td></tr>'; }).join('') + '</tbody><tfoot><tr><td colspan="5"><b>Original estimate for this code</b></td><td class="r"><b>' + money(tot) + '</b></td></tr></tfoot></table>'; }
     var cats = {}, order = []; r.budget.forEach(function (x) { var c = x.category || 'Uncategorized'; if (!cats[c]) { cats[c] = []; order.push(c); } cats[c].push(x); });
     order.sort();
     var cols = ['original', 'revised', 'pending', 'committed', 'actual'];
     function sum(a, k) { return a.reduce(function (t, x) { return t + (Number(x[k]) || 0); }, 0); }
     function cells(a) { var v = {}; cols.forEach(function (k) { v[k] = sum(a, k); }); v.projected = sum(a, 'projected'); v.toc = v.projected - v.actual; v.variance = v.revised - v.projected;
-      return cols.map(function (k) { return '<td class="r">' + (v[k] ? money(v[k]) : '--') + '</td>'; }).join('') + '<td class="r' + (v.variance < 0 ? ' bf-neg' : '') + '">' + (v.variance ? money(v.variance) : '--') + '</td><td class="r">' + money(v.projected) + '</td><td class="r">' + money(v.toc) + '</td>'; }
-    var rows = order.map(function (c) { var a = cats[c]; var gi = order.indexOf(c); return '<tr class="grp"><td><button type="button" class="bf-chev" data-bf-grp="' + gi + '" aria-expanded="true" aria-label="Collapse or expand">▾</button> <b>' + esc(c) + '</b></td>' + cells(a) + '</tr>' + a.map(function (x) { return '<tr data-bf-gc="' + gi + '"><td style="padding-left:22px">' + esc(x.code) + '</td>' + cells([x]) + '</tr>'; }).join(''); }).join('');
+      return cols.map(function (k) { return '<td class="r">' + (v[k] ? money(v[k]) : '--') + '</td>'; }).join('') + '<td class="r' + (v.variance < 0 ? ' bf-neg' : '') + '">' + (v.variance ? money(v.variance) : '--') + '</td><td class="r">' + money(v.projected) + '</td><td class="r">' + money(v.toc) + '</td>' + wcell(a); }
+    var canWi = !!(S.cfg && S.cfg.can_whatif);
+    function wcell(a) { // What-if cost: one editable box per cost code, a sum on group and total rows. Not a real cost.
+      if (a.length === 1 && a[0].code && !a[0].isTotal) { var x = a[0]; return '<td class="r bf-wi">' + (canWi ? '<input type="number" min="0" step="1" inputmode="decimal" class="bf-wi-in" data-bf-wi="' + esc(x.code) + '" value="' + (x.whatif == null ? '' : esc(x.whatif)) + '" placeholder="--" aria-label="What-if cost for ' + esc(x.code) + '">' : (x.whatif == null ? '--' : money(x.whatif))) + '</td>'; }
+      var any = a.some(function (x) { return x.whatif != null; }); return '<td class="r bf-wi">' + (any ? '<b>' + money(sum(a, 'projected_whatif')) + '</b>' : '--') + '</td>'; }
+    var rows = order.map(function (c) { var a = cats[c]; var gi = order.indexOf(c); return '<tr class="grp"><td><button type="button" class="bf-chev" data-bf-grp="' + gi + '" aria-expanded="true" aria-label="Collapse or expand">▾</button> <b>' + esc(c) + '</b></td>' + cells(a) + '</tr>' + a.map(function (x) { var el = estBy[x.code] || []; return '<tr data-bf-gc="' + gi + '"><td style="padding-left:22px">' + (el.length ? '<button type="button" class="bf-chev bf-estb" data-bf-est="' + esc(x.code) + '" aria-expanded="false" title="Show the original estimate items for this cost code" aria-label="Show estimate items for ' + esc(x.code) + '">▸</button> ' : '') + esc(x.code) + (el.length ? ' <small class="dk-m">' + el.length + ' item' + (el.length === 1 ? '' : 's') + '</small>' : '') + '</td>' + cells([x]) + '</tr>' + (el.length ? '<tr class="bf-estrow" data-bf-ge="' + gi + '" hidden><td colspan="10">' + estItems(el) + '</td></tr>' : ''); }).join(''); }).join('');
     var c = r.cost || {}, pr = r.price || {}, mg = pr.revised ? Math.round(r.projected_profit / pr.revised * 100) : 0;
     return '<div class="bf-istrip"><div><small>Revised price</small><b>' + money(pr.revised) + '</b></div><i>−</i><div><small>Projected cost</small><b>' + money(c.projected) + '</b></div><i>=</i><div><small>Projected profit</small><b>' + money(r.projected_profit) + '</b></div><span class="bf-st">' + mg + '% profit margin</span></div>' +
-      '<div class="tw"><table class="bt"><thead><tr><th>Cost codes</th><th class="r">Original budget costs</th><th class="r">Revised budget costs</th><th class="r">Pending costs</th><th class="r">Committed costs</th><th class="r">Actual costs</th><th class="r">Builder variance</th><th class="r">Projected costs</th><th class="r">Cost to complete</th></tr></thead><tbody>' + rows +
-      '<tr class="grp"><td><b>Totals</b></td>' + cells(r.budget) + '</tr></tbody></table></div>';
+      (r.whatif && r.whatif.count ? '<div class="bf-istrip bf-wistrip"><div><small>What-if projected cost</small><b>' + money(r.whatif.projected_cost) + '</b></div><i>→</i><div><small>What-if projected profit</small><b>' + money(r.whatif.projected_profit) + '</b></div><span class="bf-st">' + (pr.revised ? Math.round(r.whatif.projected_profit / pr.revised * 100) : 0) + '% margin · ' + r.whatif.count + ' what-if line' + (r.whatif.count > 1 ? 's' : '') + ' · test only, not real</span></div>' : '') +
+      '<div class="tw"><table class="bt"><thead><tr><th>Cost codes</th><th class="r">Original budget costs</th><th class="r">Revised budget costs</th><th class="r">Pending costs</th><th class="r">Committed costs</th><th class="r">Actual costs</th><th class="r">Builder variance</th><th class="r">Projected costs</th><th class="r">Cost to complete</th><th class="r bf-wi-h" title="A made-up cost to test a sub bid. Never changes the real numbers.">What-if cost</th></tr></thead><tbody>' + rows +
+      '<tr class="grp"><td><b>Totals</b></td>' + cells(r.budget.map(function (x) { return Object.assign({}, x, { isTotal: true }); })) + '</tr></tbody></table></div>';
   }
+  function intakeTag(r) { return r && r.intake && r.intake.needs_review ? ' <span class="bf-st bf-money" title="Drafted from an email. Review and approve.">$ From email: needs your OK</span>' : ''; }
   function badge(s) { var k = String(s).toLowerCase().replace(/\s+/g, '-'); return '<span class="bf-st bf-' + esc(k) + '">' + esc(s) + '</span>'; }
   var LOWP = ['RFIs','Comments','Client','Created','Files','Builder cost','Viewed','QuickBooks','Due','Paid','Remaining'];   // less important columns drop out on a phone so price and status stay on screen
   function cc(c) { var k = (c[2] ? 'r' : '') + (LOWP.indexOf(c[0]) >= 0 ? ' lo' : ''); return k.trim() ? ' class="' + k.trim() + '"' : ''; }
@@ -132,13 +160,13 @@
       rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + '>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
   }
   function insBadge(v) { return v.insurance_status === 'ok' ? badge('Insured') : v.insurance_status === 'expiring' ? badge('Draft').replace('Draft', 'Expires ' + fdate(v.insurance_expires)) : v.insurance_status === 'expired' ? badge('Void').replace('Void', 'Insurance expired') : '<span class="dk-m">None on file</span>'; }
-  var BILL_TABS = [['inbox', 'Inbox', function (b) { return b.display === 'Draft'; }], ['review', 'In Review', function (b) { return /review|pending/i.test(b.display); }], ['ready', 'Ready for Payment', function (b) { return b.display === 'Approved' || b.display === 'Overdue' || (b.display !== 'Paid' && b.display !== 'Draft' && b.display !== 'Void' && !/review|pending/i.test(b.display) && b.totals.remaining > 0); }], ['paid', 'Paid', function (b) { return b.display === 'Paid'; }], ['all', 'All Bills', function (b) { return b.display !== 'Draft'; }]];
+  var BILL_TABS = [['inbox', 'Inbox', function (b) { return b.display === 'Draft'; }], ['review', 'In Review', function (b) { return /review|pending/i.test(b.display); }], ['ready', 'Ready for Payment', function (b) { return b.display === 'Ready For Payment' || b.display === 'Partially paid' || b.display === 'Available'; }], ['paid', 'Paid', function (b) { return b.display === 'Paid'; }], ['all', 'All Bills', function (b) { return b.display !== 'Draft'; }]];
   function billList(d) {
     var all = d.bills || [], bt = S.bt || (all.some(function (b) { return b.display === 'Draft'; }) ? 'inbox' : 'all'), cur = BILL_TABS.filter(function (t) { return t[0] === bt; })[0] || BILL_TABS[4];
     var bl = all.filter(cur[2]);
     var strip = '<div class="bf-btabs">' + BILL_TABS.map(function (t) { return '<button class="bf-btab" data-bf-bt="' + t[0] + '" aria-selected="' + (t[0] === bt) + '">' + t[1] + ' <span>' + all.filter(t[2]).length + '</span></button>'; }).join('') + '</div>';
     return strip + '<div class="bf-bar"><label class="bf-btn alt bf-file">Snap receipt<input type="file" accept="image/*" capture="environment" multiple hidden data-bf-rcpt></label><span class="dk-m">Receipts and supplier bills that aren’t on a purchase order. Paid amounts count as actual cost. For a PO, record the bill on the PO.</span></div>' +
-      table([['Bill', function (r) { return esc(r.number); }], ['Title', function (r) { return esc(r.title); }], ['Pay to', function (r) { return esc(r.vendor.name); }], ['Status', function (r) { return badge(r.display); }], ['Amount', function (r) { return money(r.totals.amount); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Remaining', function (r) { return money(r.totals.remaining); }, 1], ['Due', function (r) { return fdate(r.due_date); }]], bl, 'bill', 'Nothing here.');
+      table([['Bill', function (r) { return esc(r.number); }], ['Title', function (r) { return esc(r.title); }], ['Pay to', function (r) { return esc(r.vendor.name); }], ['Status', function (r) { return badge(r.display) + intakeTag(r); }], ['Amount', function (r) { return money(r.totals.amount); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Remaining', function (r) { return money(r.totals.remaining); }, 1], ['Due', function (r) { return fdate(r.due_date); }]], bl, 'bill', 'Nothing here.');
   }
   function openBill(id) {
     var rec = id ? (S.data.bills || []).filter(function (x) { return x.id === id; })[0] : null;
@@ -199,7 +227,7 @@
       ['RFIs', function (r) { return rf.filter(function (x) { return x.link_kind === 'co' && x.link_id === r.id; }).length || ''; }], ['Comments', function (r) { return (r.comments || []).length || ''; }],
       ['Client', function () { return esc(cl); }], ['Created', function (r) { return fdate((r.created_at || '').slice(0, 10)); }], ['Files', function (r) { return (r.attachments || []).length || ''; }],
       ['Builder cost', function (r) { return money(r.totals.builder); }, 1], ['Total price', function (r) { return money(r.totals.price); }, 1],
-      ['Status', function (r) { return badge(r.superseded ? 'Replaced' : r.status === 'pending' ? 'Waiting on client' : r.status.charAt(0).toUpperCase() + r.status.slice(1)); }],
+      ['Status', function (r) { return badge(r.superseded ? 'Replaced' : r.status === 'pending' ? 'Waiting on client' : r.status.charAt(0).toUpperCase() + r.status.slice(1)) + intakeTag(r); }],
       ['Status changed', function (r) { return fdate((r.decided_at || r.sent_at || r.created_at || '').slice(0, 10)); }],
       ['Related POs', function (r) { return esc((r.po_ids || []).map(function (id) { return poN[id]; }).filter(Boolean).join(', ')); }],
       ['Signed', function (r) { var sg = (r.signers || []).filter(function (x) { return x.status === 'approved'; }); return sg.length ? fdate((sg[sg.length - 1].signed_at || '').slice(0, 10)) + (sg.length < (r.signers || []).length ? ' (' + sg.length + '/' + r.signers.length + ')' : '') : ''; }],
@@ -253,6 +281,7 @@
     if (q.busy) h += '<p class="dk-m">Working…</p>';
     if (q.link) h += '<div class="bf-ready"><b>' + esc(q.link.label) + '</b><input readonly value="' + esc(q.link.url) + '" onclick="this.select()"><div class="bf-bar"><button class="bf-btn" data-bf-qb="copy">Copy link</button>' + (navigator.share ? '<button class="bf-btn alt" data-bf-qb="share">Share…</button>' : '') + '</div><small class="dk-m">' + esc(q.link.note) + '</small></div>';
     if (q.steps) h += '<ul class="bf-qbl">' + q.steps.map(function (s) { return '<li>' + (s.ok ? '✓ ' : '✗ ') + esc(s.name) + (s.detail ? ' · <small>' + esc(s.detail) + '</small>' : '') + '</li>'; }).join('') + '</ul>';
+    h += '<small class="dk-m">Help: <a href="mailto:support@buildflowai.io">support@buildflowai.io</a></small>';
     return h + '</details>';
   }
   function qbAct(a) {
@@ -271,10 +300,17 @@
       done();
     });
   }
+  function swPanel() { // owner on/off switches (Kyle or Mary): flip a feature for the team without asking BuildFlowAI
+    var w = S.cfg.switches; if (!w || !w.can_edit) return '';
+    return '<details class="fold sub bf-iset bf-sw"><summary><h3>Feature switches</h3></summary><p class="dk-m">You can turn these on or off yourself. They apply to the whole team right away.</p>' +
+      '<label class="bf-chk"><input type="checkbox" data-bf-sw="whatif"' + (w.whatif ? ' checked' : '') + '> What-if costs on Job Costing (a made-up cost per line and a second profit number; never changes real numbers or QuickBooks)</label>' +
+      '<div><button type="button" class="bf-btn alt" data-bf-rm="list">Removed items (restore)</button><div data-bf-rmbox></div></div>' +
+      '<label class="bf-chk"><input type="checkbox" data-bf-sw="money_gate"' + (w.money_gate ? ' checked' : '') + '> Owner OK required before staff money changes apply</label></details>';
+  }
   function invSettings() {
-    if (!S.cfg.user || S.cfg.user.role !== 'owner') return '';
+    if (!S.cfg.user || (S.cfg.user.role !== 'owner' && S.cfg.user.login_role !== 'owner')) return '';
     var st = S.cfg.settings;
-    return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label><button class="bf-btn alt" data-bf-isave>Save</button></details>';
+    return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<label class="bf-chk"><input type="checkbox" data-bf-igoogle' + (st.require_google ? ' checked' : '') + '> Money screens need Google sign-in (people who signed in by emailed link cannot open invoices or payments)</label>' : '') + '<button class="bf-btn alt" data-bf-isave>Save</button></details>';
   }
   function invFoot(d) { var a = (d.invoices || []).filter(function (i) { return i.status !== 'void'; }), t = function (f) { return money(a.reduce(function (x, i) { return x + n2(f(i)); }, 0)); }; return { Total: t(function (i) { return i.totals.total; }), Paid: t(function (i) { return i.totals.paid; }), 'Balance due': t(function (i) { return i.totals.balance; }) }; }
   function invStrip(d) {
@@ -282,7 +318,7 @@
     return '<div class="bf-istrip"><div><small>Total revised price</small><b>' + money(rev) + '</b></div><i>−</i><div><small>Payments</small><b>' + money(paid) + '</b></div><i>=</i><div><small>Remaining balance</small><b>' + money(rev - paid) + '</b></div></div>';
   }
   function invList(d) {
-    return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
+    return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + swPanel() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
       table([['Invoice', function (r) { return esc(r.number) + (r.imported ? ' <small class="bf-imp">Imported</small>' : ''); }], ['Title', function (r) { return esc(r.title); }], ['Status', function (r) { return badge(r.display); }], ['Total', function (r) { return money(r.totals.total); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Balance due', function (r) { return money(r.totals.balance); }, 1], ['Viewed', function (r) { return r.viewed_at ? 'Yes' : ''; }], ['Due', function (r) { return fdate(r.due_date); }], ['QuickBooks', function (r) { return r.qb && r.qb.status === 'synced' ? 'Synced' : r.qb && (r.qb.status === 'ready' || r.qb.status === 'queued') ? (r.qb.status === 'queued' ? 'Queued' : 'Ready') : '—'; }]], (d.invoices || []).slice().sort(function (a, b) { return String(a.number).localeCompare(String(b.number), undefined, { numeric: true }); }), 'inv', 'No invoices yet.', invFoot(d));
   }
 
@@ -310,11 +346,11 @@
       (i === 0 && codes.length ? '' : '');
   }
   function calc(kind, rec) {
-    var mk = S.cfg.settings.default_markup_pct, b = 0, p = 0, lt = [];
+    var mk = S.cfg.settings.default_markup_pct, b = 0, p = 0, lt = [], bcs = [];
     (rec.lines || []).forEach(function (l) {
-      var q = l.qty === '' || l.qty == null ? 1 : n2(l.qty), bc = r2(q * n2(l.unit_cost)), m = l.markup_pct === '' || l.markup_pct == null ? (kind === 'po' ? 0 : mk) : n2(l.markup_pct), pr = (kind !== 'po' && l.price_override != null && l.price_override !== '') ? r2(n2(l.price_override)) : r2(bc * (1 + m / 100)); b += bc; p += pr; lt.push(kind === 'po' ? bc : pr);
+      var q = l.qty === '' || l.qty == null ? 1 : n2(l.qty), bc = r2(q * n2(l.unit_cost)), m = l.markup_pct === '' || l.markup_pct == null ? (kind === 'po' ? 0 : mk) : n2(l.markup_pct), pr = (kind !== 'po' && l.price_override != null && l.price_override !== '') ? r2(n2(l.price_override)) : r2(bc * (1 + m / 100)); b += bc; p += pr; bcs.push(bc); lt.push(kind === 'po' ? bc : pr);
     });
-    return { builder: r2(b), price: r2(p), lt: lt };
+    return { builder: r2(b), price: r2(p), lt: lt, bc: bcs };
   }
   // read-only record from the old system: a plain summary instead of a form full of empty fields
   function importedSummary(k, r) {
@@ -348,7 +384,7 @@
     }
     var flat = k === 'inv' && r.mode === 'flat';
     if (flat) h += '<label>Amount<input data-f="flat_amount" inputmode="decimal" value="' + esc(r.flat_amount) + '"></label>';
-    else h += '<div class="tw"><table class="bf-lines"><thead><tr><th>Item</th><th>Cost type</th><th>Cost code</th><th class="q">Unit cost</th><th class="q">Qty</th><th class="u">Unit</th>' + (k !== 'po' ? '<th class="mk">Markup %</th>' : '') + '<th class="r">' + (k === 'po' ? 'Total' : 'Client price') + '</th><th></th></tr></thead><tbody>' + (r.lines || []).map(function (l, i) { return lineRow(l, i, k, locked); }).join('') + '</tbody></table></div>' + (locked ? '' : '<div class="bf-bar"><button type="button" class="bf-btn alt" data-bf-addline>+ Add line</button>' + (k === 'co' ? '<button type="button" class="bf-btn alt" data-bf-addline="group">+ Add group</button><button type="button" class="bf-btn alt" data-bf-addline="allowance">+ Add allowance</button><button type="button" class="bf-btn alt" data-bf-addline="flat">+ Add flat fee</button><button type="button" class="bf-btn alt" data-bf-preview>Client preview</button>' : '') + (k === 'inv' ? '<button type="button" class="bf-btn alt" data-bf-addco>+ Add approved change order</button>' : '') + '</div>') + '<datalist id="bf-codes">' + (d.rollup.budget || []).map(function (b) { return '<option value="' + esc(b.code) + '">'; }).join('') + '</datalist>';
+    else h += (k !== 'po' ? '<p class="bf-how"><b>Your cost</b> is what you pay for the line. <b>Client pays</b> is your cost plus markup (' + esc(S.cfg.settings.default_markup_pct) + '% unless you type a different markup on the line). The totals under the lines show your cost, your markup and the price to the client.</p>' : '') + '<div class="tw"><table class="bf-lines"><thead><tr><th>Item</th><th>Cost type</th><th>Cost code</th><th class="q">' + (k === 'po' ? 'Unit cost' : 'Your cost (each)') + '</th><th class="q">Qty</th><th class="u">Unit</th>' + (k !== 'po' ? '<th class="mk">Markup % (blank = ' + S.cfg.settings.default_markup_pct + ')</th>' : '') + '<th class="r">' + (k === 'po' ? 'Total' : 'Client pays') + '</th><th></th></tr></thead><tbody>' + (r.lines || []).map(function (l, i) { return lineRow(l, i, k, locked); }).join('') + '</tbody></table></div>' + (locked ? '' : '<div class="bf-bar"><button type="button" class="bf-btn alt" data-bf-addline>+ Add line</button>' + (k === 'co' ? '<button type="button" class="bf-btn alt" data-bf-addline="group">+ Add group</button><button type="button" class="bf-btn alt" data-bf-addline="allowance">+ Add allowance</button><button type="button" class="bf-btn alt" data-bf-addline="flat">+ Add flat fee</button><button type="button" class="bf-btn alt" data-bf-preview>Client preview</button>' : '') + (k === 'inv' ? '<button type="button" class="bf-btn alt" data-bf-addco>+ Add approved change order</button>' : '') + '</div>') + '<datalist id="bf-codes">' + (d.rollup.budget || []).map(function (b) { return '<option value="' + esc(b.code) + '">'; }).join('') + '</datalist>';
     h += '<div class="bf-tot" data-tot></div>';
     if (k === 'inv') h += '<div class="bf-row"><label>Tax %<input data-f="tax_pct" inputmode="decimal" value="' + esc(r.tax_pct) + '"></label><label>Retainage %<input data-f="retainage_pct" inputmode="decimal" value="' + esc(r.retainage_pct) + '"></label></div><label>Note to the client<textarea data-f="notes_client" rows="2">' + esc(r.notes_client) + '</textarea></label>';
     if (k === 'co') h += '<h4>Who approves</h4>' + ((r.status === 'draft' ? r.signers_planned : r.signers) || []).map(function (s, i) { return '<div class="bf-row"><label>Name<input data-sg="' + i + ':name" value="' + esc(s.name) + '" ' + (r.status === 'draft' ? '' : 'disabled') + '></label><label>Email<input data-sg="' + i + ':email" value="' + esc(s.email) + '" ' + (r.status === 'draft' ? '' : 'disabled') + '></label>' + (r.status !== 'draft' ? '<span class="bf-sgst">' + badge(s.status === 'approved' ? 'Approved' : s.status === 'declined' ? 'Declined' : 'Waiting') + (s.signed_at ? '<small>' + esc(s.signed_name || '') + ' · ' + ftime(s.signed_at) + '</small>' : '') + '</span>' : '') + '</div>'; }).join('') + (r.status === 'draft' ? '<button type="button" class="bf-btn alt" data-bf-addsg>+ Add approver</button>' : '') + (r.manual ? '<p class="dk-m">Approved manually by ' + esc(r.manual.by) + ': ' + esc(r.manual.note) + '</p>' : '');
@@ -371,7 +407,8 @@
     if (r.imported) h = h.slice(0, hForm) + importedSummary(k, r);
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
-    if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method (check, ACH, card)"><input name="ref" placeholder="Bill / ref #"><button class="bf-btn" type="submit">Record bill</button></form>' : '');
+    if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
+    if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank.</div>' + (S.cfg.can_approve ? '<button class="bf-btn" type="button" data-bf-act="confirm_payment">Funds cleared</button>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
     if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref"><button class="bf-btn" type="submit">Record payment</button></form>' : '');
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
@@ -411,6 +448,7 @@
     }
     if (k === 'co') {
       if (r.status === 'draft') h += b('save', 'Save') + b('send', 'Send to client for approval') + (!S.ed.isNew ? (can ? b('manual', 'Approve for client…', 'alt') : '') + b('del', 'Delete', 'alt') : '');
+      if (r.status === 'pending' && r.signing) h += b('signlink', 'Open signing page (test)', 'alt');
       if (r.status === 'pending') h += b('recall', 'Edit (cancels the sent link)', 'alt') + (can ? b('manual', 'Approve for client…', 'alt') : '') + b('void', 'Void', 'alt');
       if (r.status === 'approved') h += b('void', 'Void (removes it from price and budget)', 'alt');
       if (r.status === 'declined') h += b('void', 'Void', 'alt');
@@ -425,14 +463,14 @@
     var v = S.review;
     return '<div class="bf-review"><h4>Review before it goes out</h4><dl class="mt"><dt>To</dt><dd>' + v.to.map(esc).join(', ') + '</dd><dt>Subject</dt><dd>' + esc(v.subject) + '</dd><dt>Message</dt><dd style="white-space:pre-wrap">' + esc(v.body) + '</dd></dl>' +
       (S.cfg.settings.mail_mode !== 'live' ? '<p class="bf-warn">Test mode: nothing is emailed to the real recipient. The message goes only to Michael, and you get the link below to try the client page yourself.</p>' : '') +
-      '<div class="bf-bar"><button class="bf-btn" type="button" data-bf-act="confirm-' + v.action + '">Yes, send it</button><button class="bf-btn alt" type="button" data-bf-act="cancel-review">Cancel</button></div></div>';
+      (v.needEmail ? '<p class="bf-warn">This job has no client email yet. Type it here and it is saved to the job for next time.</p><input class="bf-in" type="email" data-bf-ce placeholder="client@email.com" style="width:100%;margin:6px 0" value="' + esc(v.ce || '') + '">' : '') + '<div class="bf-bar"><button class="bf-btn" type="button" data-bf-act="confirm-' + v.action + '">Yes, send it</button><button class="bf-btn alt" type="button" data-bf-act="cancel-review">Cancel</button></div></div>';
   }
   function refreshTotals() {
     var m = S.el.querySelector('.bf-modal'); if (!m || !S.ed) return;
     var k = S.ed.kind, r = S.ed.rec, c = calc(k, r), t = m.querySelector('[data-tot]'); if (!t) return;
-    c.lt.forEach(function (v, i) { var e = m.querySelector('[data-lt="' + i + '"]'); if (e) e.textContent = money(v); });
+    c.lt.forEach(function (v, i) { var e = m.querySelector('[data-lt="' + i + '"]'); if (e) { if (k === 'po') e.textContent = money(v); else e.innerHTML = money(v) + '<small class="bf-lc">your cost ' + money(c.bc[i]) + '</small>'; } });
     if (k === 'po') t.innerHTML = '<div><small>PO total</small><b>' + money(c.builder) + '</b></div>' + (r.totals ? '<div><small>Paid</small><b>' + money(r.totals.paid) + '</b></div><div><small>Remaining</small><b>' + money(r.totals.remaining) + '</b></div>' : '');
-    if (k === 'co') t.innerHTML = '<div><small>Builder cost</small><b>' + money(c.builder) + '</b></div><div><small>Markup</small><b>' + money(c.price - c.builder) + '</b></div><div><small>Total price to client</small><b>' + money(c.price) + '</b></div>';
+    if (k === 'co') t.innerHTML = '<div><small>Your cost</small><b>' + money(c.builder) + '</b></div><div><small>Your markup</small><b>' + money(c.price - c.builder) + '</b></div><div><small>Client pays</small><b>' + money(c.price) + '</b></div>';
     if (k === 'inv') { var sub = r.mode === 'flat' ? n2(r.flat_amount) : c.price, tax = r2(sub * n2(r.tax_pct) / 100), ret = r2(sub * n2(r.retainage_pct) / 100), paid = r.totals ? r.totals.paid : 0; t.innerHTML = '<div><small>Subtotal</small><b>' + money(sub) + '</b></div>' + (tax ? '<div><small>Tax</small><b>' + money(tax) + '</b></div>' : '') + (ret ? '<div><small>Retainage held</small><b>−' + money(ret) + '</b></div>' : '') + '<div><small>Total</small><b>' + money(sub + tax - ret) + '</b></div><div><small>Balance due</small><b>' + money(sub + tax - ret - paid) + '</b></div>'; }
   }
   function setPath(o, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) { o[p[i]] = o[p[i]] || {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
@@ -479,9 +517,9 @@
   function startSend(kind) {
     var r = S.ed.rec, to, subj, body;
     if (kind === 'po') { to = [r.vendor.email || '(no email on file)']; subj = 'Purchase order ' + r.number + ' from ' + S.cfg.settings.company; body = 'PO ' + r.number + ': ' + r.title + '\nTotal ' + money(r.totals.cost) + '\nA link to view the PO.'; }
-    if (kind === 'co') { to = (r.signers_planned || []).map(function (s) { return s.name + ' <' + s.email + '>'; }); subj = 'Change order ' + r.number + ' for your approval'; body = r.title + '\nPrice ' + money(r.totals ? r.totals.price : calc('co', r).price) + (n2(r.days_impact) ? ', adds ' + n2(r.days_impact) + ' day(s)' : '') + '\nA link to review and approve online. They never see your cost or markup.'; }
+    var needEmail = false; if (kind === 'co') { var jc = (S.data && S.data.job && S.data.job.client) || {}, pl = (r.signers_planned || []).filter(function (s) { return s.email; }), js = (jc.signers || []).filter(function (s) { return s.email; }); if (!js.length && jc.email) js = [{ name: jc.name, email: jc.email }]; var sg = js.length ? js : pl; needEmail = !sg.length; to = needEmail ? ['(no client email yet)'] : sg.map(function (s) { return s.name + ' <' + s.email + '>'; }); subj = 'Change order ' + r.number + ' for your approval'; body = r.title + '\nPrice ' + money(r.totals ? r.totals.price : calc('co', r).price) + (n2(r.days_impact) ? ', adds ' + n2(r.days_impact) + ' day(s)' : '') + '\nA link to review and approve online. They never see your cost or markup.'; }
     if (kind === 'inv') { to = [(r.client.name || '') + ' <' + r.client.email + '>']; subj = 'Invoice ' + r.number + ' from ' + S.cfg.settings.company; body = r.title + '\nBalance due ' + money(r.totals ? r.totals.balance : 0) + ' by ' + fdate(r.due_date) + '\nA link to view the invoice.'; }
-    S.review = { action: 'send', to: to, subject: subj, body: body }; drawEditor();
+    S.review = { action: 'send', to: to, subject: subj, body: body, needEmail: needEmail }; drawEditor();
   }
 
 
@@ -563,8 +601,11 @@
   function onClick(e) {
     var t = e.target, b;
     if (b2Click(t)) return;
-    if ((b = t.closest('[data-bf-grp]'))) { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); b.textContent = open ? '▾' : '▸'; b.closest('table').querySelectorAll('[data-bf-gc="' + b.dataset.bfGrp + '"]').forEach(function (r) { r.hidden = !open; }); return; }
+    if ((b = t.closest('[data-bf-grp]'))) { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); b.textContent = open ? '▾' : '▸'; b.closest('table').querySelectorAll('[data-bf-gc="' + b.dataset.bfGrp + '"]').forEach(function (r) { r.hidden = !open; }); b.closest('table').querySelectorAll('[data-bf-ge="' + b.dataset.bfGrp + '"]').forEach(function (r) { r.hidden = !open || !r.dataset.on; }); return; }
+    if ((b = t.closest('[data-bf-est]'))) { var eo = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', eo); b.textContent = eo ? '▾' : '▸'; var er = b.closest('tr').nextElementSibling; if (er && er.classList.contains('bf-estrow')) { if (eo) er.dataset.on = '1'; else delete er.dataset.on; er.hidden = !eo; } return; }
     if ((b = t.closest('[data-bf-bt]'))) { S.bt = b.dataset.bfBt; draw(); return; }
+    if ((b = t.closest('[data-bf-bedit]'))) { S.bedit = b.dataset.bfBedit === '1'; draw(); return; }
+    if ((b = t.closest('[data-bf-mg]'))) { var q = b.dataset.bfMg.split(':'); b.disabled = true; call('POST', 'moneygate/decide', { id: q[0], decision: q[1] }).then(function (r) { if (!r.ok) { flash(r.error || 'Could not do that', true); b.disabled = false; return; } flash(q[1] === 'approve' ? 'OK’d. The change is now applied.' : q[1] === 'reject' ? 'Said no. Nothing changed.' : q[1] === 'flag' ? 'Marked not right. The office will look.' : 'Thanks.'); return load(); }); return; }
     if ((b = t.closest('[data-bf-tab]'))) { S.tab = b.dataset.bfTab; draw(); return; }
     if ((b = t.closest('[data-bf-new]'))) { openEditor(b.dataset.bfNew); return; }
     if ((b = t.closest('[data-bf-open]'))) { var p = b.dataset.bfOpen.split(':'); S.tab = p[0]; if (p[0] === 'bill') openBill(p[1]); else openEditor(p[0], p[1]); return; }
@@ -575,7 +616,11 @@
     if (t.closest('[data-bf-bnew]')) { openBill(); return; }
     if ((b = t.closest('[data-bf-drw]'))) { var dq = b.dataset.bfDrw.split(':'); call('POST', 'inv/act', { job: S.job.id, id: dq[1], action: dq[0] === 'approve' ? 'draw_approve' : 'draw_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(dq[0] === 'approve' ? 'Draw approved.' : 'Dismissed.'); load(); }); return; }
     if ((b = t.closest('[data-bf-bill]'))) { var q = b.dataset.bfBill.split(':'); call('POST', 'co/act', { job: S.job.id, id: q[1], action: q[0] === 'approve' ? 'billing_approve' : 'billing_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(q[0] === 'approve' ? 'Billing approved.' : 'Dismissed.'); load(); }); return; }
-    if (t.closest('[data-bf-isave]')) { var ap = S.el.querySelector('[data-bf-iapp]').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), qb = S.el.querySelector('[data-bf-iqb]').checked; call('POST', 'cfg/invoicing', { approvers: ap, qb_enabled: qb }).then(function (r) { if (!r.ok) return flash(r.error, true); S.cfg.settings.invoice_approvers = r.approvers; S.cfg.settings.qbo.enabled = r.qb_enabled; flash('Saved.'); }); return; }
+    if ((b = t.closest('[data-bf-rm]'))) { var rbox = S.el.querySelector('[data-bf-rmbox]'), rk = b.getAttribute('data-bf-rm');
+      if (rk === 'list') { call('GET', 'removed/list?job=' + encodeURIComponent(S.job.id)).then(function (r) { if (!r.ok) { flash(r.error, true); return; } rbox.innerHTML = r.removed.length ? '<table class="bt"><thead><tr><th>Kind</th><th>Number</th><th>Title</th><th>Removed by</th><th></th></tr></thead><tbody>' + r.removed.map(function (x) { return '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.number) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.removed_by) + '</td><td><button type="button" class="bf-btn" data-bf-rm="' + esc(x.key) + '">Restore</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="dk-m">Nothing has been removed on this job.</p>'; }); return; }
+      call('POST', 'removed/restore', { key: rk }).then(function (r) { if (!r.ok) { flash(r.error, true); return; } flash('Restored.'); load(); }); return; }
+    if ((b = t.closest('[data-bf-sw]')) && b.tagName === 'INPUT') { var sk = b.getAttribute('data-bf-sw'), sb = {}; sb[sk] = b.checked; call('POST', 'cfg/switches', sb).then(function (r) { if (!r.ok) { flash(r.error, true); b.checked = !b.checked; return; } flash((r.changes || ['Saved'])[0] + '.'); load(); }); return; }
+    if (t.closest('[data-bf-isave]')) { var ap = S.el.querySelector('[data-bf-iapp]').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), qb = S.el.querySelector('[data-bf-iqb]').checked, gg = S.el.querySelector('[data-bf-igoogle]'), body = { approvers: ap, qb_enabled: qb }; if (gg) body.require_google = gg.checked; call('POST', 'cfg/invoicing', body).then(function (r) { if (!r.ok) return flash(r.error, true); S.cfg.settings.invoice_approvers = r.approvers; S.cfg.settings.qbo.enabled = r.qb_enabled; S.cfg.settings.require_google = r.require_google; flash('Saved.'); }); return; }
     if (t.closest('[data-bf-draws]')) { openDraws(); return; }
     if ((b = t.closest('[data-bf-qb]')) && b.dataset.bfQb) { if (b.tagName === 'A') e.preventDefault(); qbAct(b.dataset.bfQb); return; }
     if (t.closest('[data-bf-qb]')) { call('GET', 'qb-export?job=' + encodeURIComponent(S.job.id)).then(function (r) { openText('QuickBooks-ready invoices', r.ok ? JSON.stringify(r.invoices, null, 2) : r.error, 'Not sent to QuickBooks. This is the shape a later sync will use. ' + r.invoices.length + ' invoice(s).'); }); return; }
@@ -598,10 +643,19 @@
     if (a === 'close') return closeEditor();
     if (a === 'cancel-review') { S.review = null; return drawEditor(); }
     if (a === 'save') return save();
+    if (a === 'signlink') return call('GET', 'co/test-signing-link?id=' + encodeURIComponent(r.id)).then(function (res) {   // test documents only; the server refuses live ones and non owner/office roles
+      if (!res || !res.ok) return flash((res && res.error) || 'Could not get the signing page.', true);
+      if (!res.links || !res.links.length) return flash('No test signing link for this change order. Live ones are emailed to the signer.', true);
+      var m = document.querySelector('.bf-modal'), box = m && m.querySelector('.bf-signlinks');
+      if (!box && m) { box = document.createElement('div'); box.className = 'bf-signlinks'; box.style.cssText = 'margin:10px 0;padding:10px;border:1px solid #cfc7b5;border-radius:8px'; m.appendChild(box); }
+      if (box) box.innerHTML = '<b>Test signing pages (nothing is emailed in test mode)</b><br>' + res.links.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.email) + '</a>'; }).join('<br>');
+    });
     if (a === 'work') return actCall('po', 'work', { complete: r.work_status !== 'complete' }).then(function (res) { if (res) afterAct(res, res.po.work_status === 'complete' ? 'Work marked complete.' : 'Work reopened.'); });
     if (a === 'bill_delete' || a === 'payment_delete') { var x = {}; x[btn.dataset.idf] = btn.dataset.idv; return actCall(k, a, x).then(function (res) { if (res) afterAct(res, 'Removed.'); }); }
+    if (a === 'confirm_payment') { if (!confirm('Confirm the money has reached the bank? This records ' + money(r.pending_payment ? r.pending_payment.amount : 0) + ' as paid.')) return; return actCall(k, 'confirm_payment').then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); }
     if (a === 'send') { return save().then(function (rec) { if (rec) startSend(k); }); }
-    if (a === 'confirm-send') return actCall(k, 'send').then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode !== 'live' ? ' in test mode: the email went only to Michael, not the real recipient.' : '.') : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.'); });
+    if (a === 'confirm-send') { var ex = null; if (S.review && S.review.needEmail) { var ci = S.el.querySelector('[data-bf-ce]'), cv = ci ? ci.value.trim() : ''; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cv)) { flash('Type the client email first.', true); return; } ex = { client_email: cv, client_name: ((S.data && S.data.job && S.data.job.client) || {}).name || '' }; } }
+    if (a === 'confirm-send') return actCall(k, 'send', ex).then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode !== 'live' ? ' in test mode: the email went only to Michael, not the real recipient.' : '.') : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.'); });
     if (a === 'approve') return save().then(function (rec) { if (rec) actCall('po', 'approve').then(function (res) { if (res) afterAct(res, 'Approved. It now counts as a committed cost.'); }); });
     if (a === 'void') { if (!confirm('Void this ' + (k === 'po' ? 'purchase order' : k === 'co' ? 'change order' : 'invoice') + '? It stops counting everywhere.')) return; return actCall(k, 'void').then(function (res) { if (res) afterAct(res, 'Voided.'); }); }
     if (a === 'contract') { return call('GET', 'co/contract?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(S.ed.rec.id)).then(function (res) { if (!res.ok) return flash(res.error || 'Could not open the contract', true); var m = document.createElement('div'); m.className = 'bf-modal bf-contract'; document.documentElement.classList.add('bf-lock'); m.innerHTML = '<div class="bf-panel"><div class="bf-head"><b>Contract preview</b><button class="bf-x big" data-bf-close2>×</button></div><div class="bf-body bf-cbody"><iframe class="bf-cframe" title="Contract preview"></iframe></div></div>'; m.querySelector('iframe').srcdoc = res.html; m.addEventListener('click', function (e) { if (e.target.closest('[data-bf-close2]')) { m.remove(); if (!S.ed) document.documentElement.classList.remove('bf-lock'); } }); S.el.appendChild(m); }); }
@@ -613,6 +667,13 @@
   function onSubmit(e) {
     var f = e.target;
     if (b2Submit(f, e)) return;
+    if (f.hasAttribute('data-bf-budget')) {
+      e.preventDefault(); var rows = [], i = 0;
+      while (f['code' + i]) { var inp = f['orig' + i]; if (inp.value !== '' && Number(inp.value) !== Number(inp.dataset.was)) rows.push({ code: f['code' + i].value, original: Number(inp.value) }); i++; }
+      if (f.ncode.value.trim()) rows.push({ code: f.ncode.value.trim(), category: f.ncat.value.trim(), original: Number(f.norig.value) || 0 });
+      if (!rows.length) { S.bedit = false; draw(); return flash('Nothing changed.'); }
+      call('POST', 'budget/save', { job: S.job.id, rows: rows }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not save the budget', true); S.bedit = false; flash('Budget saved: ' + r.changes.join('; ') + '.'); load(); }); return;
+    }
     if (f.hasAttribute('data-bf-client')) {
       e.preventDefault(); var sg = [0, 1].map(function (i) { return { name: f['n' + i].value.trim(), email: f['e' + i].value.trim() }; }).filter(function (s) { return s.name || s.email; });
       call('POST', 'job/setup', { job: S.job.id, client: { name: sg[0] ? sg[0].name : '', email: sg[0] ? sg[0].email : '', signers: sg } }).then(function (r) { if (!r.ok) return flash(r.error, true); flash('Saved.'); load(); }); return;
@@ -623,7 +684,8 @@
     }
     if (f.hasAttribute('data-bf-pay')) {
       e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value };
-      actCall(S.ed.kind, kind, body).then(function (res) { if (res) afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
+      var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
+      actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
     if (f.hasAttribute('data-bf-comment')) { e.preventDefault(); var ed2 = S.ed; call('POST', 'comment/add', { job: S.job.id, kind: ed2.kind, id: ed2.rec.id, text: f.text.value }).then(function (r) { if (!r.ok) return flash(r.error, true); ed2.rec.comments = r.comments; drawEditor(); }); return; }
     if (f.hasAttribute('data-bf-form')) e.preventDefault();
@@ -664,6 +726,7 @@
   var bound = new WeakSet();
   function bind(el) {
     if (bound.has(el)) return; bound.add(el);
+    el.addEventListener('change', function (e) { var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-bf-wi')) return; var v = String(t.value).trim(); call('POST', 'whatif/save', { job: S.job.id, code: t.getAttribute('data-bf-wi'), amount: v === '' ? null : Number(v) }).then(function (r) { if (!r.ok) { flash(r.error || 'Could not save the what-if', true); return load(); } flash(v === '' ? 'What-if cleared. Nothing real changed.' : 'What-if saved. Nothing real changed.'); load(); }); });
     el.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-bf-rcpt') && t.files && t.files.length) { var fs = t.files; uploadReceipts(fs).then(function () { t.value = ''; }); } }); el.addEventListener('click', onClick); el.addEventListener('submit', onSubmit);
     el.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-bf-att') && t.files && t.files.length) { var st = t.closest('.bf-body') && t.closest('.bf-body').querySelector('[data-bf-stage]'); attachFiles(t.files, t.dataset.waiver, st ? st.value : ''); } });
     el.addEventListener('input', function (e) { if (!S.ed || !e.target.closest('.bf-modal')) return; syncField(e.target); if (e.target.dataset.f === 'mode') drawEditor(); else refreshTotals(); });
@@ -689,12 +752,13 @@
   }
   window.BFFinance = {
     receiptOnly: receiptOnly,
+    refresh: function () { if (S.data && S.job && S.el && document.body.contains(S.el) && !S.ed) load(); },   // called when the Dashboard tab is shown again
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
       S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab;
       S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
-      if (sameJob && S.data) { draw(); return; }
+      if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }
       draw();
       var jobId = S.job.id;
