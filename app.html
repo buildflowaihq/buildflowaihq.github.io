@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>try{if(sessionStorage.getItem("dk-desk")==="1"){document.querySelector("meta[name=viewport]").setAttribute("content","width=1100, viewport-fit=cover");}}catch(e){}</script>
 <title>BuildFlowAI</title>
 <meta name="apple-mobile-web-app-title" content="BuildFlowAI">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,7 +40,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612062300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612070030', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +866,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612062300";
+(function(){var BUILD="202612070030";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1311,9 +1312,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   // ---- Layout: phone or desktop, auto by screen width, person can override (remembered) ----
   function realPhone() { try { return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500; } catch (e) { return false; } }   /* a real phone is always the phone layout, even when its browser asks for the desktop site or an old Desktop choice was saved */
-  function isM() { if (realPhone()) return true; var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) { } if (l === 'm') return true; if (l === 'd') return false; return window.innerWidth <= 720; }
+  function isM() { try { if (sessionStorage.getItem('dk-desk') === '1') return false; } catch (e) { } if (realPhone()) return true; var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) { } if (l === 'm') return true; if (l === 'd') return false; return window.innerWidth <= 720; }
   function setLayoutLabel() { var b = document.getElementById('call'); if (!b) return; var l = b.querySelector('.lbl'); if (l) l.textContent = isM() ? 'Desktop' : 'Phone'; b.setAttribute('aria-label', isM() ? 'Switch to desktop view' : 'Switch to phone view'); }
-  window.dashToggleLayout = function () { try { localStorage.setItem('dk-layout', isM() ? 'd' : 'm'); } catch (e) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; setLayoutLabel(); try { if (DATA && DATA.jobs) render(); } catch (e) { } };
+  window.dashToggleLayout = function () { if (realPhone() || (function () { try { return sessionStorage.getItem('dk-desk') === '1'; } catch (e) { return false; } })()) { try { if (sessionStorage.getItem('dk-desk') === '1') sessionStorage.removeItem('dk-desk'); else sessionStorage.setItem('dk-desk', '1'); } catch (e) { } location.reload(); return; } try { localStorage.setItem('dk-layout', isM() ? 'd' : 'm'); } catch (e) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; setLayoutLabel(); try { if (DATA && DATA.jobs) render(); } catch (e) { } };
   setLayoutLabel();
   function mobileNav(cp, sub, menu, pick) {
     var seg = [['summary', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs'], ['todos', 'Tasks']].filter(function (x) { return !sub || x[0] === 'logs' || x[0] === 'todos' || x[0] === 'summary'; });
@@ -1342,6 +1343,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   window.dashNav = function () { return navGroups().map(function (g) { return { name: g[0], pages: g[1].map(function (p) { return { id: p, label: PG[p] }; }) }; }); };
   window.dashPage = function () { return curPage(); };
+  // Plain data for the phone shell's own Home / Schedule / Daily Logs screens (phoneshell.js). Read-only; same people, same rules as the desktop screens.
+  window.dashPhoneData = function () {
+    var v = S.view, jid = (v && v !== 'all' && v !== 'list') ? v : 'all', J = jid === 'all' ? null : job(jid), nm = function (id) { var x = job(id); return x ? x.name : ''; };
+    var ids = jid === 'all' ? (DATA.jobs || []).filter(shown).map(function (x) { return x.id; }) : [jid], H = (DATA.history || {})[jid] || {};
+    var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { return { date: e.date, job: e.job, jobName: nm(e.job), title: e.title, time: e.time || '', note: e.note || '' }; });
+    var logs = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).logs || []).forEach(function (l) { logs.push({ job: id, jobName: nm(id), date: l.date, title: l.title || '', author: l.author || '', visibility: l.visibility || '', photos: l.photos || '', text: l.text || '' }); }); });
+    logs.sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
+    var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
+    var cnt = function (k) { return jid === 'all' ? null : (H[k] || []).length; };
+    return { today: DATA.today, me: DATA.me && DATA.me.name, jobId: jid, jobName: J ? J.name : '', sched: sched, logs: logs.slice(0, 60), activity: act, wx: wi >= 0 ? { hi: DATA.wx.hi[wi], icon: icon(DATA.wx.code[wi]) } : null,
+      counts: { logs: jid === 'all' ? logs.length : cnt('logs'), photos: cnt('photos'), files: cnt('files'), messages: cnt('messages'), selections: cnt('selections'), comments: cnt('comments') } };
+  };
   window.dashGoPage = function (pg) { if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; render(); try { window.scrollTo(0, 0); } catch (e) { } };
   function navHtml() {
     var cp = curPage(), sub = isSub();
@@ -2120,15 +2133,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612062300">
-<script src="auth.js?v=202612062300"></script>
-<script src="bell.js?v=202612062300"></script>
+<link rel="stylesheet" href="finance.css?v=202612070030">
+<script src="auth.js?v=202612070030"></script>
+<script src="bell.js?v=202612070030"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612062300"></script>
+<script src="phoneshell.js?v=202612070030"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612062300"></script>
-<script src="budgetcard.js?v=202612062300"></script>
-<script src="reports.js?v=202612062300"></script>
+<script src="finance.js?v=202612070030"></script>
+<script src="budgetcard.js?v=202612070030"></script>
+<script src="reports.js?v=202612070030"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
