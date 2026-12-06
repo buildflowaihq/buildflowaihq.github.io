@@ -308,7 +308,7 @@
       '<label class="bf-chk"><input type="checkbox" data-bf-sw="money_gate"' + (w.money_gate ? ' checked' : '') + '> Owner OK required before staff money changes apply</label></details>';
   }
   function invSettings() {
-    if (!S.cfg.user || S.cfg.user.role !== 'owner') return '';
+    if (!S.cfg.user || (S.cfg.user.role !== 'owner' && S.cfg.user.login_role !== 'owner')) return '';
     var st = S.cfg.settings;
     return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<label class="bf-chk"><input type="checkbox" data-bf-igoogle' + (st.require_google ? ' checked' : '') + '> Money screens need Google sign-in (people who signed in by emailed link cannot open invoices or payments)</label>' : '') + '<button class="bf-btn alt" data-bf-isave>Save</button></details>';
   }
