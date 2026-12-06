@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612060330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612061432', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -75,7 +75,8 @@
   window.fetch = function (input, init) {
     var u = null, method = 'GET';
     try { u = new URL(typeof input === 'string' ? input : input.url, location.href); method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase(); } catch (e) { }
-    var p = realFetch(input, init);
+    // Loads (GET) retry by themselves after a short pause, twice, before the app counts a failure. A brief Google or phone-signal hiccup then never reaches the screen or the alert log.
+    var p = (method === 'GET' && u && mine(u) && u.pathname !== '/api/clientlog') ? (function go(n) { return realFetch(input, init).catch(function (err) { if (n >= 2 || (init && init.signal && init.signal.aborted)) throw err; return new Promise(function (res) { setTimeout(res, n ? 4000 : 1500); }).then(function () { return go(n + 1); }); }); })(0) : realFetch(input, init);
     if (!u || !mine(u) || u.pathname === '/api/clientlog' || method === 'OPTIONS') return p;
     var path = u.hostname.replace('.mekovacs22.workers.dev', '').replace('script.google.com', 'apps-script') + u.pathname, ask = u.pathname === '/api/chat' && method === 'POST' ? askText(init) : '';
     p.then(function (r) {
@@ -864,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612060330";
+(function(){var BUILD="202612061432";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2111,14 +2112,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612060330">
-<script src="auth.js?v=202612060330"></script>
-<script src="bell.js?v=202612060330"></script>
+<link rel="stylesheet" href="finance.css?v=202612061432">
+<script src="auth.js?v=202612061432"></script>
+<script src="bell.js?v=202612061432"></script>
 <script src="workweek.js?v=1"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612060330"></script>
-<script src="budgetcard.js?v=202612060330"></script>
-<script src="reports.js?v=202612060330"></script>
+<script src="finance.js?v=202612061432"></script>
+<script src="budgetcard.js?v=202612061432"></script>
+<script src="reports.js?v=202612061432"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
