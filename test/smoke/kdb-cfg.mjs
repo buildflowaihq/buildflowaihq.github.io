@@ -1,0 +1,11 @@
+// Test fixture: the app settings KDB's page is served by /api/me (generated from engine clients/kdb/settings.json
+// with tools/client-config.mjs appConfig; team replaced by a fake person). The shared page holds no client values,
+// so the page tests that check KDB behavior put these on the device before the page loads, as a returning
+// signed-in person would have them. The test's own /api/me mock (if any) still wins once it answers.
+export const KDB_APP = {"short_name":"KDB","software":"Buildertrend","requests_api":"https://script.google.com/macros/s/AKfycbzi4KHTN8AChENP4Ar28nSZCsBPkSzxQ2dytwbO-GTAX0x5VGnK60bLJXq3WZm_A7zU9g/exec","calendar_api":"https://script.google.com/macros/s/AKfycbz8NKJmoMnxsom1doFYSXwNOqH-maD2LmQwKoSEOMN7AbroST3juikf4Q4RASJejsjKqQ/exec","calendar_name":"KDB Schedule","area":"Altadena","wx":{"lat":34.19,"lon":-118.13},"owner_names":["Michael"],"finance_api":"https://kdb-finance.mekovacs22.workers.dev","finance_for":"everyone","job_finance_for":"everyone","presale_lead":{"id":"kyle","name":"Kyle"},"presale_for":"everyone","presale_label":"Pre-sale","team_rx":"kdbla\\.com|aramyankovacsdesign|kyleskovacs|\\b(kyle|mary|sam|michael)\\b|kovacs|swisher","reviewer_name":"Michael","hidden_pages":["war","fpay","rfi","lopp","lact","lprop","lcal","lmap","fbids","map","tc","plans","subm","vid","nh","sur"],"schedule_app":"https://kdb-schedule.mekovacs22.workers.dev","calendar_tz":"America/Chicago","tz":"America/Los_Angeles","team":[{"name":"Sam Test","email":"sam@example.com","role":"team"}],"view_as":[{"id":"michael","name":"Michael","lead":true,"contract":true,"presale":true},{"id":"kyle","name":"Kyle","presale":true},{"id":"mary","name":"Mary","presale":true},{"id":"sam","name":"Sam","presale":true},{"id":"julio","name":"Julio","presale":true},{"id":"tony","name":"Tony","presale":true}]};
+export async function kdbCfg(ctx) {
+  await ctx.addInitScript((cfg) => {   // any abf_cfg_<key> the page asks for, before /api/me answers
+    try { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { const v = get.call(this, k); return v == null && /^abf_cfg_/.test(String(k)) && this === window.localStorage ? JSON.stringify(cfg) : v; }; } catch (e) {}
+  }, KDB_APP);
+  return ctx;
+}
