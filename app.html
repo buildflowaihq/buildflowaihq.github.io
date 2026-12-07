@@ -1082,7 +1082,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function feedAv(t) {   /* initials of who did it (phone view only; hidden on desktop by CSS) */
     t = String(t || ''); var m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/) || t.match(/^([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)?) (?=[a-z])/);
-    if (!m) return ''; var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
+    if (!m) return '';
+    if (!feedAv.n) { feedAv.n = {}; var add = function (x) { String(x || '').split(/[\s,&]+/).forEach(function (w) { if (w.length > 1) feedAv.n[w.toLowerCase()] = 1; }); }; (DATA.jobs || []).forEach(function (j) { add(j.client); (j.contacts || []).forEach(function (c) { add(c[1]); }); }); Object.keys(typeof PEOPLE === 'object' && PEOPLE || {}).forEach(add); add(DATA.me && DATA.me.name); }
+    if (!feedAv.n[m[1].split(' ')[0].toLowerCase()]) return '';   /* only a real person's name, never "Roofing deposit..." */ var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
   }
   function activityGrouped(list, title) {
     var seen = {}, h = '';
