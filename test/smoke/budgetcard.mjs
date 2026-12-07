@@ -15,7 +15,7 @@ async function open(jobId, mockFile, shot) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const DASH = { jobs: [{ id: jobId, name: 'ZZ test job (not real)', client: 'Test', stage: 'Building', build: true }] }; const saved = [];
   await ctx.route('**/*', async (route) => {
-    const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
+    const req = route.request(), u = new URL(req.url()); if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const j = (o) => route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
     if (u.pathname === '/api/dash') return j(DASH);

@@ -12,7 +12,7 @@ await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key);
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 let answered = null, open = true;
 await ctx.route('**/*', async (route) => {
-  const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
+  const req = route.request(), u = new URL(req.url()); if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.pathname.includes('/api/notify/inbox')) return json(route, { items: [], unread: 0 });
