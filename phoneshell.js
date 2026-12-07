@@ -299,7 +299,7 @@
     } else if (sheet === 'more') {
       if (!more) {
         var groups = (window.dashNav && window.dashNav()) || [];
-        var order = ['Project Management', 'Files', 'Messaging', 'Financial', 'Contacts', 'Jobs'], gs = groups.slice().sort(function (x, y) { var p = order.indexOf(x.name), r = order.indexOf(y.name); return (p < 0 ? 99 : p) - (r < 0 ? 99 : r); }), who = (data() || {}).me || '';
+        var gs = groups;
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
           gs.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
