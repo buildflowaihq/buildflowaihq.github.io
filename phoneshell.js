@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -63,6 +63,7 @@
     '#psBar .ps-plus{margin-top:-26px;width:64px;height:64px;min-height:0;justify-self:center;border-radius:50%;background:var(--accent,#B4EE3A);color:#15180F;border:5px solid #16181B;box-shadow:0 6px 18px rgba(0,0,0,.5)}' +
     '#psBar .ps-plus svg{width:30px;height:30px}' +
     '#psBar .ps-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E8796E;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
+    '.psp-fr{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #2A2E33}.psp-fr:last-child{border-bottom:0}.psp-fr span{color:#A9A79F;font-size:13px;flex:none}.psp-fr b{font-size:15px;text-align:right;overflow-wrap:anywhere}.psp-back{background:none;border:0;color:#B4EE3A;font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0;cursor:pointer}.psp-save.alt{background:#1F2226;color:#F1EEE6;border:1px solid #33373D}' +
     '.psp-card{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px 16px;margin-bottom:12px}' +
     '.psp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px}.psp-h b{font-size:20px}' +
     '.psp-seg{display:flex;background:#1F2226;border:1px solid #33373D;border-radius:999px;padding:2px;margin-bottom:10px}' +
@@ -210,7 +211,7 @@
     if (!day) return h + '<div class="psp-muted" style="margin:6px 2px">Tap a day to see what is scheduled.</div>';
     h += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>';
     if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled this day.</div>';
-    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button><button type="button" class="psp-mv" data-ps-act="move:' + i + '">Move</button></div>'; });
+    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>'; });
     return h;
   }
   function schedHtml(d) {
@@ -229,9 +230,19 @@
       var n = Math.round((parse(e.end || e.date) - parse(e.date)) / 864e5) + 1, k = Math.round((parse(d.today) - parse(e.date)) / 864e5) + 1;
       var span = (e.end && e.end !== e.date) ? fmt(e.date, { month: 'short', day: 'numeric' }) + ' - ' + fmt(e.end, { month: 'short', day: 'numeric' }) + (k > 0 && k <= n ? ' (Day ' + k + ' of ' + n + ')' : ' (' + n + ' days)') : fmt(e.date, { month: 'short', day: 'numeric' }) + (e.time ? ' · ' + e.time : '');
       out += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '">' + (d.jobName ? '' : '<small>' + esc(e.jobName || '') + '</small>') + '<b>' + esc(e.title) + '</b>' + ((e.end && e.end !== e.date) || e.time ? '<div class="psp-muted" style="display:block">' + esc(span) + '</div>' : '') + '<div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div>' +
-        '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button><button type="button" class="psp-mv" data-ps-act="move:' + i + '">Move</button></div>';
+        '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>';
     });
     return h + out;
+  }
+  function itemDetailHtml(d) {
+    var e = mv; if (!e) return '<div class="psp-card psp-muted">Pick an item from the Schedule.</div>';
+    var n = e.wd || Math.max(1, Math.round((parse(e.end || e.date) - parse(e.date)) / 864e5) + 1), rel = e.rel || [];
+    var fld = function (l, v) { return '<div class="psp-fr"><span>' + l + '</span><b>' + esc(v) + '</b></div>'; };
+    return '<div class="psp-h"><button type="button" class="psp-back" data-ps-act="view:sched">&lsaquo; Schedule</button></div>' +
+      '<div class="psp-card"><b style="font-size:18px;line-height:1.25;display:block;overflow-wrap:anywhere">' + esc(e.title) + '</b>' + (e.jobName ? '<div class="psp-muted" style="display:block">' + esc(e.jobName) + '</div>' : '') + '</div>' +
+      '<div class="psp-card">' + fld('Start', fmt(e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + fld('End', fmt(e.end || e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + fld('Work days', String(n)) + fld('Assigned to', e.who || 'Unassigned') + fld('Progress', (e.done ? 100 : (e.prog || 0)) + '%') + (e.time ? fld('Time', e.time) : '') + (e.note ? fld('Notes', e.note) : '') + '</div>' +
+      '<div class="psp-card"><b>Related items</b>' + (rel.length ? rel.map(function (r) { return '<div class="psp-fr"><span>' + esc(r.k) + '</span><b>' + esc(r.title) + '</b></div>'; }).join('') : '<div class="psp-muted" style="display:block;margin-top:6px">None linked.</div>') + '</div>' +
+      '<div class="psp-qa" style="grid-template-columns:1fr 1fr">' + '<button type="button" class="psp-save" data-ps-act="cdate">Change date</button>' + (e.done ? '' : '<button type="button" class="psp-save alt" data-ps-act="idone">Mark done</button>') + '</div>';
   }
   function logDate(x) { x = String(x || ''); return /^\d{4}-\d\d-\d\d$/.test(x) ? fmt(x, { weekday: 'short', month: 'short', day: 'numeric' }) : x.replace(/, \d{4}$/, ''); }
   function logsHtml(d) {
@@ -259,7 +270,7 @@
     if (!view) { lastHtml = ''; return; }
     var d = data(); if (!d) { if (lastHtml !== 'x') { pg.innerHTML = '<div class="psp-card psp-muted">Loading…</div>'; lastHtml = 'x'; } return; }
     if (view === 'home' && !tdAsked && window.bfLoadTodos) { tdAsked = true; try { var pr = window.bfLoadTodos(); if (pr && pr.then) pr.then(function () { lastHtml = ''; paint(); }); } catch (e) { } }   // My Tasks needs the to-do list; load it once instead of waiting for the To-do tab
-    var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
+    var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'itemd' ? itemDetailHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
     html = dashTabs() + html;
     var key = view + '|' + html;
     if (key === lastHtml) return;
@@ -285,14 +296,24 @@
     } else if (sheet === 'job') {
       h = '<h3>' + (pending ? 'Which job is this for?' : 'Pick a job') + '</h3>' + (pending ? '' : row('dot', 'All jobs', '', 'job:all')) + jobs().map(function (x) { return row('dot', x.name, x.presale ? 'Pre-sale' : '', 'job:' + x.id); }).join('');
     } else if (sheet === 'item' && mv) {
-      var wd0 = Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1);
-      h = '<h3>Schedule item</h3>' + (mv.done ? '<p class="ps-note">Marked complete.</p>' : '') +
-        '<p class="ps-note">' + esc(mv.jobName || '') + '</p><div class="ps-f"><label>Title</label><div class="ps-fv">' + esc(mv.title) + '</div></div>' +
-        '<div class="ps-f"><label for="psIs">Start date</label><input type="date" id="psIs" value="' + esc(mv.date) + '"></div>' +
-        '<div class="ps-f"><label for="psIw">Work days</label><input type="number" inputmode="numeric" min="1" id="psIw" value="' + wd0 + '"></div>' +
-        '<div class="ps-f"><label>End date</label><div class="ps-fv" id="psIe">' + esc(fmt(mv.end || mv.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</div></div>' +
-        '<div class="ps-f"><label for="psIp">Progress %</label><input type="number" inputmode="numeric" min="0" max="100" id="psIp" value="' + (mv.done ? 100 : 0) + '"></div>' +
-        '<p class="ps-note">Tap Review and you will see exactly what shifts before anything changes.</p>' + row('sched', 'Review change', 'Opens it in Ask BF to confirm', 'itemsave') + row('mic', 'Say it', '"Make framing 4 work days"', 'say:Change ');
+      h = '<h3>' + esc(mv.title) + '</h3><p class="ps-note">' + esc((mv.jobName ? mv.jobName + ' · ' : '') + fmt(mv.date, { weekday: 'short', month: 'short', day: 'numeric' }) + (mv.end && mv.end !== mv.date ? ' to ' + fmt(mv.end, { month: 'short', day: 'numeric' }) : '')) + '</p>' +
+        row('sched', 'View details', 'Dates, who it is assigned to, related items', 'idet') + row('sched', 'Change date', 'Pick a new start; you see what shifts first', 'cdate') + (mv.done ? '' : row('todo', 'Mark done', '', 'idone'));
+    } else if (sheet === 'cdate' && mv) {
+      h = '<h3>Change date</h3><p class="ps-note">' + esc(mv.title) + ' now starts ' + esc(fmt(mv.date, { weekday: 'short', month: 'short', day: 'numeric' })) + '.</p>';
+      if (cdProp) {
+        var ch = cdProp.changes || [];
+        h += '<p class="ps-note"><b>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + ':</b></p>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') +
+          ((cdProp.needsApproval || []).length ? '<p class="ps-note">A weekend date from the system needs owner approval.</p>' : '') + row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', '', 'cdapply') + row('sched', 'Pick another date', '', 'cdback');
+      } else {
+        h += '<input type="date" class="ps-date" id="psCdDate" value="' + esc(cdDate || mv.date) + '" aria-label="New start date">' + (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not check that date.') + '</p>' : '') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Review move', 'See what shifts before anything changes', 'cdrev');
+      }
+    } else if (sheet === 'newitem') {
+      var jl = jobs().filter(function (x) { return !x.presale; }), cj = curJob();
+      h = '<h3>New schedule item</h3><div class="ps-f"><label for="psNt">Title</label><input type="text" id="psNt" class="ps-ti" placeholder="What is it?"></div>' +
+        (cj === 'all' ? '<div class="ps-f"><label for="psNj">Job</label><select id="psNj" class="ps-date"><option value="">Pick a job</option>' + jl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>' : '<p class="ps-note">' + esc(jobName()) + '</p>') +
+        '<div class="ps-f"><label for="psNs">Start date</label><input type="date" id="psNs" class="ps-date" value="' + esc((data() || {}).today || '') + '"></div>' +
+        '<div class="ps-f"><label for="psNw">Work days</label><input type="number" inputmode="numeric" min="1" id="psNw" class="ps-ti" value="1"></div>' +
+        (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') + row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'nisave');
     } else if (sheet === 'move' && mv) {
       var base = mv.date;
       h = '<h3>Move ' + esc(mv.title) + '</h3><p class="ps-note">Now ' + esc(fmt(base, { weekday: 'short', month: 'short', day: 'numeric' })) + '. You will see exactly what shifts before anything changes.</p>' +
@@ -336,6 +357,14 @@
       var run = function () { var who = [shares.int ? 'internal users' : '', shares.sub ? 'subs and vendors' : '', shares.cli ? 'the client' : ''].filter(Boolean), tt = ($('psLogTitle') && $('psLogTitle').value || logTitle).trim(); var txt = 'Add a daily log to ' + jobName() + (tt ? ' titled "' + tt + '"' : '') + ' (shared with ' + (who.join(', ') || 'no one') + '): ' + t; logDraft = ''; logTitle = ''; say(txt, true); };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
     }
+    else if (a === 'idet') { var keep = mv; closeAll(); mv = keep; view = 'itemd'; lastHtml = ''; if (window.showTab) window.showTab('dash'); paint(); sync(); }
+    else if (a === 'cdate') { cdProp = null; cdBusy = ''; cdDate = mv ? mv.date : ''; var kp = mv; closeAll(); mv = kp; openSheet('cdate'); }
+    else if (a === 'cdback') { cdProp = null; cdBusy = ''; render(); }
+    else if (a === 'cdrev') { var dv2 = $('psCdDate') && $('psCdDate').value; if (!mv || !/^\d{4}-\d\d-\d\d$/.test(dv2 || '')) return; cdDate = dv2; cdBusy = 'rev'; render(); window.bfSchedApi('/api/move', { job: mv.job, id: mv.id, start: dv2 }).then(function (r) { if (r.error || !r.proposal) { window.__psErr = r.error || 'Could not check that date.'; cdBusy = 'err'; } else { cdProp = r.proposal; cdBusy = ''; } render(); }); }
+    else if (a === 'cdapply') { if (!mv || !cdDate) return; cdBusy = 'apply'; render(); var it3 = mv; window.bfSchedApi('/api/move', { job: it3.job, id: it3.id, start: cdDate, apply: true }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; cdProp = null; render(); return; } cdBusy = ''; cdProp = null; closeAll(); mv = null; if (view === 'itemd') view = 'sched'; lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'idone') { if (!mv || !mv.id) { return; } var it4 = mv; closeAll(); window.bfSchedApi('/api/item', { job: it4.job, item: { id: it4.id, progress: 100 } }).then(function () { if (view === 'itemd') view = 'sched'; lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'newitem') { cdBusy = ''; closeAll(); openSheet('newitem', true); }
+    else if (a === 'nisave') { var nt = ($('psNt') && $('psNt').value || '').trim(), ns = $('psNs') && $('psNs').value, nw = parseInt($('psNw') && $('psNw').value, 10) || 1, nj = curJob() === 'all' ? ($('psNj') && $('psNj').value) : curJob(); if (!nt || !/^\d{4}-\d\d-\d\d$/.test(ns || '') || !nj) { window.__psErr = 'Add a title, a start date and pick the job.'; cdBusy = 'err'; render(); return; } cdBusy = 'save'; render(); window.bfSchedApi('/api/item', { job: nj, item: { title: nt, start: ns, workDays: nw } }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
     else if ((m = a.match(/^item:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('item', true); }
     else if (a === 'itemsave') { var it2 = mv, st = $('psIs') && $('psIs').value, wd = $('psIw') && $('psIw').value, pr = $('psIp') && $('psIp').value; closeAll(); if (it2) say('Change ' + it2.title + (it2.jobName ? ' on ' + it2.jobName : '') + ': start ' + st + ', ' + wd + ' work days' + (pr !== '' ? ', progress ' + pr + '%' : '')); }
     else if (a === 'mvpick') { var dv = $('psMvDate') && $('psMvDate').value; if (/^\d{4}-\d\d-\d\d$/.test(dv || '')) act('mvto:' + dv); }
@@ -368,9 +397,9 @@
     e.preventDefault(); e.stopPropagation();
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
-    else if (k === 'add') openSheet('add');   // like BT: on Schedule and Daily Logs the + goes straight to adding one
+    else if (k === 'add') { if (view === 'sched' || view === 'itemd') act('newitem'); else openSheet('add'); }   // like BT: on Schedule and Daily Logs the + goes straight to adding one
     else if (k === 'dash') { homeOn = 1; dashTo('summary'); }   /* our own desktop pages, made to fit the phone */
-    else if (k === 'sched') { homeOn = 2; dashTo('sched'); }
+    else if (k === 'sched') { homeOn = 2; setView('sched'); }
     else if (k === 'more') { more = ''; openSheet('more', true); }
     else if (k === 'todo') { homeOn = 3; act('todo'); }
     else if (k === 'ask') { homeOn = 0; act('chat'); }
@@ -379,9 +408,9 @@
     if (!on) return;
     var n = $('psJobName'); if (n) n.textContent = jobName();
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
-    if (lb) lb.textContent = view === 'sched' ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
+    if (lb) lb.textContent = (view === 'sched' || view === 'itemd') ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
     var key = '';
-    if (view) key = view === 'sched' ? 'sched' : 'dash';
+    if (view) key = (view === 'sched' || view === 'itemd') ? 'sched' : 'dash';
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
     if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = (window.dashPage && window.dashPage() === 'sched') ? 'sched' : 'dash';
     document.body.classList.toggle('ps-ask', key === 'ask' && !view);

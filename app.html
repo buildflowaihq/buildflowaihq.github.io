@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071500";
+(function(){var BUILD="202612071530";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1343,10 +1343,24 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   window.dashNav = function () { return navGroups().map(function (g) { return { name: g[0], pages: g[1].map(function (p) { return { id: p, label: PG[p] }; }) }; }); };
   window.dashPage = function () { return curPage(); };
   // Plain data for the phone shell's own Home / Schedule / Daily Logs screens (phoneshell.js). Read-only; same people, same rules as the desktop screens.
+  // Related items for the phone item screen: what must finish first, and what waits on it (the desktop's Predecessors & Links).
+  function schedRel(e) {
+    var all = allSched(), out = [];
+    (e.links || []).forEach(function (l) { var p = all.filter(function (x) { return x.id === l.from; })[0]; if (p) out.push({ k: 'Starts after', title: p.titleClean || p.title }); });
+    if (e.id) all.forEach(function (x) { (x.links || []).forEach(function (l) { if (l.from === e.id) out.push({ k: 'Then', title: x.titleClean || x.title }); }); });
+    return out.slice(0, 12);
+  }
+  // Direct schedule saves from the phone (same calls the desktop Schedule uses): /api/move previews or applies a date change with its ripple; /api/item saves other fields.
+  window.bfSchedApi = function (path, body) {
+    if (!S.key) return Promise.resolve({ error: 'Not signed in.' });
+    return fetch(SCHED_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) { if (r && !r.error && (body.apply || path === '/api/item')) { try { loadLive(); } catch (x) { } } return r; }).catch(function () { return { error: 'Could not reach the schedule just now.' }; });
+  };
+  // A click inside the embedded schedule never reaches this page, so an open Project Management menu stuck; close it when focus moves into a frame.
+  window.addEventListener('blur', function () { setTimeout(function () { if (S.gopen && document.activeElement && document.activeElement.tagName === 'IFRAME') { S.gopen = ''; render(); } }, 0); });
   window.dashPhoneData = function () {
     var v = S.view, jid = (v && v !== 'all' && v !== 'list') ? v : 'all', J = jid === 'all' ? null : job(jid), nm = function (id) { var x = job(id); return x ? x.name : ''; };
     var ids = jid === 'all' ? (DATA.jobs || []).filter(shown).map(function (x) { return x.id; }) : [jid], H = (DATA.history || {})[jid] || {};
-    var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { var sd = String(e.date || e.start || '').slice(0, 10), ed = String(e.end || e.endDate || sd).slice(0, 10); return { date: sd, end: ed < sd ? sd : ed, job: e.job, jobName: nm(e.job), title: e.titleClean || e.title, time: e.time || e.timeLabel || '', note: e.note || '', who: e.assignee || e.assigned || e.vendor || '', done: !!(e.done || e.complete || e.status === 'done' || e.status === 'complete') }; });
+    var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { var sd = String(e.date || e.start || '').slice(0, 10), ed = String(e.end || e.endDate || sd).slice(0, 10); return { date: sd, end: ed < sd ? sd : ed, job: e.job, jobName: nm(e.job), title: e.titleClean || e.title, time: e.time || e.timeLabel || '', note: e.note || '', who: e.assignee || e.assigned || e.vendor || '', done: !!(e.done || e.complete || e.status === 'done' || e.status === 'complete'), id: e.id || '', wd: e.workDays || 0, prog: e.progress || 0, rel: schedRel(e) }; });
     var logs = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).logs || []).forEach(function (l) { logs.push({ job: id, jobName: nm(id), date: l.date, title: l.title || '', author: l.author || '', visibility: l.visibility || '', photos: l.photos || '', text: l.text || '' }); }); });
     logs.sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
     var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
@@ -1545,11 +1559,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-rec]'))) { S.fab = false; render(); var mic = document.getElementById('mic'); if (mic) mic.click(); return; }
     if (S.fab && e.target.closest('.dk-fabm')) { S.fab = false; var fm = document.querySelector('.dk-fabm'); if (fm) fm.remove(); }
     if ((b = e.target.closest('[data-view]'))) { S.view = b.getAttribute('data-view'); S.tab = 'over'; if (S.view !== 'list') { S.page = (S.dlPage && S.view === S.dlJob) ? S.dlPage : 'summary'; if (S.view !== 'all') remember(S.view); } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
-    if ((b = e.target.closest('[data-pg]'))) { var pg = b.getAttribute('data-pg'); if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
+    if ((b = e.target.closest('[data-pg]'))) { var pg = b.getAttribute('data-pg'); if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; S.gopen = ''; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-mconf]'))) { var mid = b.getAttribute('data-mconf'); b.disabled = true; fetch(SCHED_BASE + '/api/confirm', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify({ id: mid, job: b.getAttribute('data-mjob') }) }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { toast('Confirmed. Thank you.'); loadMine(); } else { b.disabled = false; toast('Could not confirm.'); } }).catch(function () { b.disabled = false; toast('Could not confirm.'); }); return; }
     if ((b = e.target.closest('[data-sview]'))) { S.sview = b.getAttribute('data-sview'); render(); return; }
     if ((b = e.target.closest('[data-gopen]'))) { var gn = b.getAttribute('data-gopen'); S.gopen = S.gopen === gn ? '' : gn; render(); return; }
     if (S.gopen && !e.target.closest('.dk-dd')) { S.gopen = ''; render(); }
+
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
@@ -2139,15 +2154,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071500">
-<script src="auth.js?v=202612071500"></script>
-<script src="bell.js?v=202612071500"></script>
+<link rel="stylesheet" href="finance.css?v=202612071530">
+<script src="auth.js?v=202612071530"></script>
+<script src="bell.js?v=202612071530"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071500"></script>
+<script src="phoneshell.js?v=202612071530"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071500"></script>
-<script src="budgetcard.js?v=202612071500"></script>
-<script src="reports.js?v=202612071500"></script>
+<script src="finance.js?v=202612071530"></script>
+<script src="budgetcard.js?v=202612071530"></script>
+<script src="reports.js?v=202612071530"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
