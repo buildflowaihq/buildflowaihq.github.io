@@ -3152,11 +3152,13 @@ window.dashJobMounted = function (el, job) {
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
     }
     var SEE = { schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
-    if (msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone)) setTimeout(function () {   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
+    var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
+      if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';
       sb.onclick = function () { var pg = SEE[c.type]; if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { window.bfPhoneShell.see(c.job, pg); return; } try { if (pg === 'todo') { showTab('todo'); return; } showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashGoPage && window.dashGoPage(pg); } catch (e) { } };
       host.appendChild(sb);
-    }, 0);
+    };
+    setTimeout(addSee, 0);
     BFConfirm.mount(host, c, { config: BFC_CFG, values: msg.edits, done: msg.cardDone,
       onEdit: function (v) { msg.edits = Object.assign({}, v); save(); },
       onJob: function (card, pj) { if (card.type !== 'budget') return null; if (msg.edits) delete msg.edits.code; card.checking = true; return budgetLookup(card).then(function () { card.checking = false; save(); }, function (e) { card.checking = false; card.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); }); },
@@ -3165,7 +3167,7 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
-      onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); },
+      onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
       onDiscard: function () { msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
   function drawCard(host, msg) {
