@@ -39,7 +39,7 @@
   function weekEnd(s) { var d = parse(s), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return iso(d); }
 
   var CSS = '' +
-    'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-right:56px!important}body.ps-on .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
+    'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-left:56px!important}body.ps-on:not(.ps-ask) .app>.top{left:10px!important;right:auto!important}body.ps-on.ps-ask .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
     '#psTop,#psBar,#psPage{display:none}' +
@@ -50,6 +50,7 @@
     '#psTop .ps-job.all{border-style:dashed}#psTop .ps-job.one{border-color:var(--accent,#B4EE3A)}' +
     '#psTop .ps-logo{flex:none;width:44px;height:44px;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;cursor:pointer}#psTop .ps-logo img{display:block;width:44px;height:44px}' +
     '#psTop .ps-sq{flex:none;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line,#33373D);background:var(--card,#1F2226);color:var(--ink,#F1EEE6)}' +
+    '#psTop .ps-more{flex:none;width:56px;min-height:56px;padding:0;border:0;background:none;color:var(--ink,#F1EEE6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}#psTop .ps-more svg{width:32px;height:32px;stroke-width:2.4}' +
     '#psTop .ps-sq.mic{background:var(--accent,#B4EE3A);color:#15180F;border:0}#psTop .ps-sq svg{width:26px;height:26px}' +
     'body.ps-on #psPage{display:block;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 0 24px;color:#F1EEE6}' +
     'body.ps-on:not(.ps-view) #psPage{display:none}' +
@@ -138,14 +139,14 @@
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var app = document.querySelector('.app'); if (!app) return;
     var top = document.createElement('div'); top.id = 'psTop';
-    top.innerHTML = '<button type="button" class="ps-logo" data-ps="ask" aria-label="BuildFlowAI, back to Ask"><img src="icons/pwa-icon-192.png" alt="BuildFlowAI" width="44" height="44"></button><button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
-      '<button type="button" class="ps-sq mic" id="psMic" aria-label="Ask BF, talk">' + svg('mic') + '</button>';
+    top.innerHTML = '<button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      '<button type="button" class="ps-more" id="psMenu" aria-label="More">' + svg('more') + '<span>More</span></button>';
     app.insertBefore(top, app.firstChild);
-    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Dash</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
+    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Home</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
     var page = document.createElement('div'); page.id = 'psPage'; top.insertAdjacentElement('afterend', page);
     var bar = document.createElement('nav'); bar.id = 'psBar'; bar.setAttribute('aria-label', 'Main');
-    bar.innerHTML = [['ask', 'Ask BF'], ['dash', 'Dash'], ['+', ''], ['todo', 'To-do'], ['more', 'More']].map(function (x) {
-      return x[0] === '+' ? '<button type="button" class="ps-plus" data-ps="add" aria-label="Quick add">' + svg('plus') + '</button>' : '<button type="button" data-ps="' + x[0] + '">' + svg(x[0]) + x[1] + (x[0] === 'todo' ? '<span class="ps-badge" id="psTodoN" hidden></span>' : '') + '</button>';
+    bar.innerHTML = [['ask', 'Ask BF'], ['dash', 'Home'], ['+', ''], ['sched', 'Schedule'], ['todo', 'To-do']].map(function (x) {
+      return x[0] === '+' ? '<button type="button" class="ps-plus" data-ps="add" aria-label="Quick add">' + svg('plus') + '</button>' : '<button type="button" data-ps="' + x[0] + '">' + svg(x[0] === 'dash' ? 'home' : x[0]) + x[1] + (x[0] === 'todo' ? '<span class="ps-badge" id="psTodoN" hidden></span>' : '') + '</button>';
     }).join('');
     document.body.appendChild(bar);
     var sh = document.createElement('div'); sh.id = 'psSheet'; sh.innerHTML = '<div class="ps-bg" data-ps="close"></div><div class="ps-pn" role="dialog" aria-modal="true" id="psPn"></div>'; document.body.appendChild(sh);
@@ -223,6 +224,7 @@
   }
   function dashTabs() {
     var v = view === 'compose' ? 'logs' : view;
+    return '';   /* Home and Schedule are on the bottom bar now; Daily Logs has its card, the + sheet and More */
     return '<div class="psp-seg psp-dt">' + [['home', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs']].map(function (x) { return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-ps-act="view:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
   function paint() {
@@ -340,7 +342,8 @@
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
     else if (k === 'add') openSheet('add');
-    else if (k === 'dash') setView(view === 'sched' || view === 'logs' ? view : 'home');
+    else if (k === 'dash') setView('home');
+    else if (k === 'sched') setView('sched');
     else if (k === 'more') { more = ''; openSheet('more', true); }
     else if (k === 'todo') act('todo');
     else if (k === 'ask') act('chat');
@@ -349,9 +352,9 @@
     if (!on) return;
     var n = $('psJobName'); if (n) n.textContent = jobName();
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
-    if (lb) lb.textContent = all ? 'No job picked, tap to pick' : 'Working on'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
+    if (lb) lb.textContent = view === 'sched' ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
     var key = '';
-    if (view) key = 'dash';
+    if (view) key = view === 'sched' ? 'sched' : 'dash';
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
     if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = 'dash';
     document.body.classList.toggle('ps-ask', key === 'ask' && !view);
