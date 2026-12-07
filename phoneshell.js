@@ -190,6 +190,10 @@
     'body.ps-on #dash table.ps-cards tr:not(.ps-open) td.ps-extra{display:none}' +
     'body.ps-on #dash .ps-morebtn{align-self:flex-start;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #33373D;background:none;color:#B4EE3A;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     'body.ps-on .app{padding-bottom:0!important}body.ps-on #dash-main{padding:8px 4px 24px}body.ps-on #dash .card.dk-sch{padding:0;border:0;background:transparent;border-radius:0}body.ps-on #dash .dk-schf{display:block;width:100%;height:calc(var(--app-h,100dvh) - 150px);min-height:480px;border-radius:12px}' +
+    /* Invoices and payments on the phone (same functions as desktop, laid out for a thumb) */
+    'body.ps-on #dash .bf-istrip{display:grid;grid-template-columns:1fr;gap:8px;padding:12px 14px;border:1px solid #2A2E33;border-radius:16px;background:#1F2226}body.ps-on #dash .bf-istrip>i{display:none}body.ps-on #dash .bf-istrip>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}body.ps-on #dash .bf-istrip>div small{font-size:12px;text-transform:uppercase;letter-spacing:.04em}body.ps-on #dash .bf-istrip>div b{font-size:18px}' +
+    'body.ps-on #dash table.bf-click tbody{gap:8px}body.ps-on #dash table.bf-click tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px 14px}body.ps-on #dash table.bf-click td{display:block;min-width:0}body.ps-on #dash table.bf-click td:nth-child(1),body.ps-on #dash table.bf-click td:nth-child(2){grid-column:1/-1}body.ps-on #dash table.bf-click td[data-l]:not(:nth-child(1)):not(:nth-child(2))::before{display:block;margin-bottom:1px}body.ps-on #dash table.bf-click td.r{text-align:left}body.ps-on #dash table.bf-click td:nth-child(3){grid-column:1/-1}body.ps-on #dash table.bf-click td:nth-child(3)::before{display:none!important}' +
+    'body.ps-on .bf-modal .bf-ready .bf-btn,body.ps-on .bf-modal .bf-ready button{display:block;width:100%;min-height:48px;margin-top:10px}body.ps-on .bf-modal .bf-panel>*:first-child h2,body.ps-on .bf-modal .bf-hd{flex-wrap:wrap}' +
     '#psSheet .ps-q .ps-t{text-align:center}#psSheet .ps-q{justify-content:center;color:#B4EE3A;font-size:17px;font-weight:600}' +
     '#psSheet .ps-sub{margin:-4px 0 8px 14px;display:flex;flex-direction:column;gap:6px}#psSheet .ps-subrow{min-height:48px;background:#1F2226}\n' +
     '#psSheet h3{margin:4px 0 2px;font-size:17px}' +
@@ -547,6 +551,7 @@
       if (cardObs) cardObs.disconnect();
       var qs2 = root.querySelectorAll('.bf-quick:not([data-psq])');   /* the four big "+ New" buttons on every money page become one "+ New" tap */
       for (var q = 0; q < qs2.length; q++) { qs2[q].setAttribute('data-psq', '1'); var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'ps-qtog'; tg.setAttribute('data-ps-qtog', '1'); tg.textContent = '+ New'; qs2[q].insertBefore(tg, qs2[q].firstChild); }
+      var qbp = root.querySelectorAll('details.bf-qbp:not([data-psq])'); for (var qi = 0; qi < qbp.length; qi++) { qbp[qi].setAttribute('data-psq', '1'); qbp[qi].removeAttribute('open'); }   /* QuickBooks panel starts folded on the phone; Show/Hide still works */
       var tbs = root.querySelectorAll('table');
       for (var i = 0; i < tbs.length; i++) {
         var t = tbs[i], ths = t.querySelectorAll('thead th'); if (!ths.length || t.classList.contains('bf-click')) continue;
