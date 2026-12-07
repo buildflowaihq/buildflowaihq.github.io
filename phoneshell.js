@@ -84,6 +84,32 @@
   var listJump = false;   /* keep the List pinned on today until the person touches it (the full items arrive a moment after the first draw) */
   ['touchstart', 'wheel', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { listJump = false; }, { capture: true, passive: true }); });
   function setView(v) { if (v === 'sched') listJump = true; view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
+  /* + sheet rows open the app's own manual forms (form first); Say it instead is the chip on each form */
+  var FORMS = { co: { pg: 'co', sel: '[data-bf-new="co"]', say: 'sayj:Change order on| ' }, msg: { pg: 'msgs', sel: '[data-mnew]', say: 'sayj:Email| about' }, bill: { pg: 'fbills', sel: '[data-bf-bnew]', say: 'sayj:Record a bill| on ' } };
+  function openForm(k) {
+    var F = FORMS[k], go = function () {
+      dashTo(F.pg); var n = 0, t = setInterval(function () { n++; var b = document.querySelector('#dash ' + F.sel); if (b) { clearInterval(t); b.click(); } else if (n > 40) { clearInterval(t); act(F.say); } }, 200);
+    };
+    if (curJob() === 'all') { pending = go; openSheet('job'); } else { closeAll(); go(); }
+  }
+  function closeForms() { var x = document.querySelector('.bf-modal [data-bf-close],.bf-modal [data-x]'); if (x) x.click(); var c = document.querySelector('.dk-mc [data-mcancel]'); if (c) c.click(); }
+  /* give the forms the dash and finance draw themselves the same title row: Close top left, Say it instead top right */
+  function decorateForms() {
+    if (!document.body.classList.contains('ps-on')) return;
+    var hs = document.querySelectorAll('.bf-modal .bf-head'), i, h, t, say;
+    for (i = 0; i < hs.length; i++) {
+      h = hs[i]; if (h.querySelector('.ps-bk')) continue; t = (h.textContent || '').trim();
+      say = /^Bill/.test(t) ? 'Record a bill on ' : /^Change order/.test(t) ? 'Change order on ' : /^(Purchase order|PO)/.test(t) ? 'PO on ' : '';
+      h.insertAdjacentHTML('afterbegin', '<button type="button" class="ps-bk" data-ps-act="formclose">&lsaquo; Close</button>');
+      if (say) h.insertAdjacentHTML('beforeend', sayChip('saym:' + say + (curJob() === 'all' ? '' : jobName()) + ': '));
+    }
+    var ms = document.querySelectorAll('#dash .dk-mc'), f;
+    for (i = 0; i < ms.length; i++) {
+      f = ms[i]; if (f.querySelector('.ps-fh')) continue; var ji = window.bfJobInfo ? window.bfJobInfo() : null;
+      f.insertAdjacentHTML('afterbegin', '<div class="ps-fh"><button type="button" class="ps-bk" data-ps-act="formclose">&lsaquo; Close</button><b>New message</b>' + sayChip('saym:Email ' + (ji && ji.first ? ji.first + ' ' : '') + 'about') + '</div>');
+    }
+  }
+  try { new MutationObserver(function () { decorateForms(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { }
   function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
 
@@ -178,6 +204,7 @@
     '.psp-ta{width:100%;box-sizing:border-box;min-height:150px;background:#1F2226;border:1px solid #33373D;border-radius:16px;padding:14px;color:#F1EEE6;font:inherit;font-size:16px;line-height:1.4;resize:vertical;margin-bottom:12px}' +
     '.psp-chips{display:flex;gap:8px;margin:12px 0}.psp-chips button{flex:1;min-height:48px;border-radius:999px;border:1px solid #33373D;background:#1F2226;color:#A9A79F;font:inherit;font-size:14px;cursor:pointer}.psp-chips button.on{background:#F1EEE6;color:#16181B;font-weight:600}' +
     '.psp-save{width:100%;min-height:56px;border-radius:16px;border:0;background:#F1EEE6;color:#16181B;font:inherit;font-weight:700;font-size:16px;cursor:pointer}' +
+    '.ps-say{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.ps-say svg{width:18px;height:18px;stroke:#B4EE3A;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ps-fh{display:flex;align-items:center;gap:8px;margin:0 0 10px}.ps-fh b{flex:1;font-size:17px;min-width:0}.ps-bk{flex:none;min-height:40px;padding:0 6px;background:none;border:0;color:#B4EE3A;font:inherit;font-size:15px;font-weight:600;cursor:pointer}body.ps-on .bf-head .bf-x{display:none}body.ps-on .bf-head{gap:8px}body.ps-on .dk-mc [data-mmic]{display:none}' +
     '.psp-talk{width:100%;min-height:64px;border-radius:16px;border:0;background:#B4EE3A;color:#15180F;font:inherit;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;cursor:pointer}.psp-talk svg{width:26px;height:26px}' +
     '#psSheet{position:fixed;inset:0;z-index:70;display:none}#psSheet.open{display:block}' +
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
@@ -247,6 +274,7 @@
   function closeAll() { sheet = ''; more = ''; pending = null; mv = null; var s = $('psSheet'); if (s) { s.classList.remove('open'); s.classList.remove('full'); } }
   function ensureDash() { if (jobs().length || !window.showTab) return; var ask = document.body.classList.contains('ps-ask'); window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (jobs().length || n > 30) { clearInterval(t); if (ask && window.showTab) window.showTab('chat'); if (jobs().length) openSheet('job'); } }, 200); }   /* the job list only exists once the Dash has started, so start it quietly */
   function openSheet(kind, full) { if (kind === 'job') ensureDash(); sheet = kind; var s = $('psSheet'); render(); s.classList.toggle('full', !!full); s.classList.add('open'); }
+  var sayChip = function (act) { return '<button type="button" class="ps-say" data-ps-act="' + esc(act) + '" aria-label="Say it instead">' + svg('mic') + '<span>Say it instead</span></button>'; };   /* the one shared "Say it instead" chip: top right of every form's title row, opens Ask BF on this item */
   var row = function (ic, t, sub, act) { return '<button type="button" class="ps-row" data-ps-act="' + esc(act) + '">' + svg(ic) + '<span class="ps-t">' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>'; };
   var nav = function (t, sub, act) { return '<button type="button" class="ps-row" data-ps-act="' + esc(act) + '"><span class="ps-t">' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><span class="ps-ch">›</span></button>'; };
   var bt = function (act, cls, ic, label) { return '<button type="button" class="' + cls + '" data-ps-act="' + esc(act) + '">' + svg(ic) + label + '</button>'; };
@@ -377,8 +405,7 @@
   }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName();
-    return '<div class="psp-h"><b>Add Daily Log</b></div><input class="psp-ti" id="psLogTitle" placeholder="Title (optional)" value="' + esc(logTitle) + '"><textarea class="psp-ta" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>' +
-      '<button type="button" class="psp-talk" data-ps-act="talklog">' + svg('mic') + 'Say it instead</button>' +
+    return '<div class="ps-fh"><button type="button" class="ps-bk" data-ps-act="view:logs">&lsaquo; Close</button><b>Add Daily Log</b>' + sayChip('talklog') + '</div><input class="psp-ti" id="psLogTitle" placeholder="Title (optional)" value="' + esc(logTitle) + '"><textarea class="psp-ta" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>' +
       '<div class="psp-muted" style="display:block;margin:4px 2px 6px">Share with</div><div class="psp-chips">' + [['int', 'Internal users'], ['sub', 'Subs / vendors'], ['cli', 'Clients']].map(function (x) { return '<button type="button" class="' + (shares[x[0]] ? 'on' : '') + '" data-ps-act="vis:' + x[0] + '">' + (shares[x[0]] ? '&#10003; ' : '') + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="psp-qa" style="grid-template-columns:1fr;margin-bottom:12px">' + bt('photo', '', 'cam', '+ Photo') + '</div>' +
       '<button type="button" class="psp-save" data-ps-act="savelog">' + (j ? 'Save to ' + esc(j) : 'Pick a job, then save') + '</button>';
@@ -413,18 +440,18 @@
       var pgs = pages(), ji = window.bfJobInfo ? window.bfJobInfo() : null;
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
         row('logs', '+ Note', '', 'sayj:Add a site note to| ') +
-        row('logs', '+ Log', '', 'sayj:Add a daily log to| ') +
+        row('logs', '+ Log', '', 'compose') +
         row('todo', 'To-do', '', 'todonew') +
-        (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
-        row('msg', 'Message' + (ji && ji.first ? ' ' + ji.first : ''), '', 'sayj:Email| about') +
+        (pgs.co ? row('co', 'Change order', '', 'form:co') : '') +
+        row('msg', 'Message' + (ji && ji.first ? ' ' + ji.first : ''), '', 'form:msg') +
         (ji && ji.lead ? row('msg', 'View as client', '', 'jobact:view') + row('cam', 'Web meeting', '', 'jobact:meet') : '') +
         (ji ? row('dot', 'Directions', '', 'jobact:dir') : '') +
         row('cam', 'Photos or files', '', 'photosfiles') +
-        row('bill', 'Bill or receipt', '', 'billrcpt') +
+        row('bill', 'Bill or receipt', '', 'form:bill') +
         row('mic', 'Record a meeting', '', 'rec');
     } else if (sheet === 'todo') {
       /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
-      h = '<h3>To-do</h3><div class="ps-f"><label for="psTd">New to-do</label><input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or just say it…" autocomplete="off"></div>' + row('todo', 'Add', '', 'tdadd') + row('mic', 'Say it instead', 'Opens Ask BF: talk or type it', 'tdsay');
+      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>To-do</h3>' + sayChip('tdsay') + '</div><div class="ps-f"><label for="psTd">New to-do</label><input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or just say it…" autocomplete="off"></div>' + row('todo', 'Add', '', 'tdadd');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -432,7 +459,7 @@
     } else if (sheet === 'item' && mv) {
       /* same Edit item form as the desktop Schedule, full screen */
       var n0 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1), rel = mv.rel || [];
-      h = '<div class="ps-eh">' + (cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>') + '<h3>Edit item</h3></div><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
+      h = '<div class="ps-eh">' + (cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>') + '<h3>Edit item</h3>' + (cdProp ? '' : sayChip('sayit')) + '</div><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
         '<div class="ps-f"><label for="psEt">Title</label><input type="text" id="psEt" class="psp-ti" value="' + esc(mv.title) + '"></div>' +
         '<div class="ps-f"><label for="psEs">Start date</label><input type="date" id="psEs" class="ps-date" value="' + esc(cdDate || mv.date) + '"></div>' +
         '<div class="ps-f"><label for="psEw">Work days</label><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + n0 + '"></div>' +
@@ -442,7 +469,6 @@
         (cdProp ? (function () { var ch = cdProp.changes || []; return '<div class="ps-f"><label>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + '</label>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') + ((cdProp.needsApproval || []).length ? '<div class="ps-note">A weekend date from the system needs owner approval.</div>' : '') + '</div>'; })() : '') +
         (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') +
         (cdProp ? row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') + row('dot', 'Back to edit', 'Change the form or cancel the move', 'cdback') : row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'esave') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Preview move to start date', 'See what shifts before it changes', 'cdrev')) +
-        row('mic', 'Say it instead', 'Opens Ask BF: talk or type the change', 'sayit') +
         '<button type="button" class="ps-row" data-ps="close"><span class="ps-t">Cancel</span></button>' +
         row('todo', 'Remove', '', 'edel');
     } else if (sheet === 'cdate' && mv) {
@@ -488,6 +514,9 @@
   function act(a) {
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
+    else if ((m = a.match(/^form:(co|msg|bill)$/))) { openForm(m[1]); }
+    else if ((m = a.match(/^saym:(.*)$/))) { closeForms(); say(m[1]); }
+    else if (a === 'formclose') { closeForms(); }
     else if (a === 'todonew') { openSheet('todo', true); }
     else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) say('Add to my to-do: ' + tdv); }   /* same words the desktop To-Do box sends to Ask BF */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
@@ -502,7 +531,7 @@
     else if (a === 'settings') { more = 'settings'; render(); }
     else if (a === 'back') { more = ''; render(); }
     else if (a === 'compose') { closeAll(); setView('compose'); }
-    else if (a === 'talklog') { var jj = curJob() === 'all' ? '' : ' to ' + jobName(); say('Add a daily log' + jj + ': '); click('mic'); }
+    else if (a === 'talklog') { var jj = curJob() === 'all' ? '' : ' to ' + jobName(); say('Add a daily log' + jj + ': '); }
     else if (a === 'savelog') {
       var t = ($('psLogText') && $('psLogText').value || logDraft).trim();
       if (!t) { var ta = $('psLogText'); if (ta) ta.focus(); return; }

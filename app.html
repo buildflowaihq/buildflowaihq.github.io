@@ -582,6 +582,7 @@ body.ps-on #dash .dk-top.dk-jobtop{display:none!important}
 .dk-bt-r:first-of-type{border-top:0}
 .dk-bt-r small{font-size:13px;color:var(--muted)}.dk-bt-r b{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}.dk-bt-r span{font-size:13px;color:var(--muted)}.dk-bt-r span.late{color:#F6B3AA}
 .dk-bt-e{margin:6px 0 4px;font-size:14px;color:var(--muted)}
+.dash .dk-bt .dk-bt-c{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dash .dk-bt .dk-bt-v{color:var(--accent)!important;text-decoration:underline;text-underline-offset:3px}
 .dk-bt-v{display:block;width:100%;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--accent);background:none;border:0;border-top:1px solid var(--line2);padding:12px 0 2px;margin-top:6px;min-height:44px}
 .dk-bt-d{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 2px 8px}
@@ -1478,15 +1479,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function btSummary(j, acts) {
     var d = window.dashPhoneData(), td = d.today, n = function (x) { return String(x == null ? '' : x); };
-    var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
+    var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).slice(0, 3).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
     var fs = window.bfFullSched ? window.bfFullSched() : null, SC = fs && fs.full ? fs.sched.filter(function (e) { return e.jobName === d.jobName; }) : d.sched;   /* the full items (real start and end), like the Schedule's Agenda; the per-day list until they load */
     var wdays = function (a, z) { var n = 0, c = new Date(a + 'T12:00'), e = new Date(z + 'T12:00'); for (; c <= e; c = new Date(c.getTime() + 864e5)) { var g = c.getDay(); if (g !== 0 && g !== 6) n++; } return n; };
     var up = SC.filter(function (e) { return !e.done && (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
       var len = wdays(e.date, e.end), k = wdays(e.date, td < e.date ? e.date : td), when = e.end !== e.date ? btRange(e.date, e.end) + (len > 1 ? ' (Day ' + Math.min(k, len) + ' of ' + len + ')' : '') : btRange(e.date) + (e.time ? ' · ' + e.time : '');
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
-    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
-    var msg = d.msgs.map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span>' + esc(m.text) + '</span></div>'; });
+    var docs = d.files.slice(0, 2).map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
+    var msg = d.msgs.slice(0, 2).map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span class="dk-bt-c">' + esc(m.text) + '</span></div>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
     var ph = d.counts.photos;
@@ -1544,11 +1545,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (p === 'war') b = '<section class="card"><div class="ch"><h2>Warranties</h2></div><p class="dk-src">None logged for this job. Say or send “warranty item on ' + esc(j.name) + ': …” and it is filed here.</p></section>';
     else if (NS[p]) b = '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Not set up yet.</p></section>';
     else if (p === 'upd') b = '<section class="card"><div class="ch"><h2>Client Updates</h2></div><p class="dk-src">Weekly client updates are being automated: a voice memo or photo becomes a daily log, and the week’s logs become a draft update for you to approve. Nothing goes to a client until you say so.</p></section>' + updatesHtml();
-    else if (p === 'det') b = '<div class="cols"><div>' + jobInfoHtml(j) + peopleHtml(j) + whereC + '</div><div>' + contC + '</div></div>';
+    else if (p === 'det') b = '<div class="cols"><div>' + jobInfoHtml(j) + peopleHtml(j) + whereC + '</div><div>' + contC + (document.body.classList.contains('ps-on') ? remindersHtml(rem) : '') + '</div></div>';
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
-    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + rcptCard() + whereC + btSummary(j, acts) + siteNotesHtml([v]) + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
+    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + rcptCard() + btSummary(j, acts) + newHtml(v) + contractsHtml(v);   /* Site notes, Where it stands, Contacts, Updates, Reminders stay off the phone Home (BT's Home is short); they are on More: Site notes, Job details (also holds Where it stands, Contacts, Reminders), Client updates */   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? phoneFeed(act) : b);
     return jobHead(j) + b;
