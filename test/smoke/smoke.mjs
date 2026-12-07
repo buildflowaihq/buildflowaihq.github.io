@@ -34,7 +34,7 @@ const chatReply = (last) => /meet|invite|call/i.test(last) ? "Here's the invite.
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 860 }, permissions: ['microphone'] });
 await ctx.addInitScript(({ key, saved }) => {
-  try { localStorage.setItem('abf_k', key); localStorage.setItem('abf_chat_' + key.slice(0, 6), JSON.stringify(saved)); } catch (e) {}
+  try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('abf_chat_' + key.slice(0, 6), JSON.stringify(saved)); } catch (e) {}
   // fake dictation: starts, "hears" words, ends
   class FakeSR { start() { window.__srStarted = (window.__srStarted || 0) + 1; setTimeout(() => { this.onresult && this.onresult({ results: [Object.assign([{ transcript: 'hello from the mic' }], { isFinal: true })] }); }, 30); } stop() { setTimeout(() => this.onend && this.onend(), 10); } abort() {} }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
