@@ -104,13 +104,13 @@
     '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
     '.psp-task{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2A2E33;padding:10px 0;color:#F1EEE6;font:inherit;cursor:pointer;min-height:44px}.psp-task:first-of-type{margin-top:8px}.psp-task small{display:block;font-size:12px;color:#A9A79F}.psp-task b{font-size:16px;display:block;overflow-wrap:anywhere}' +
     '.psp-dh{font-size:17px;font-weight:700;margin:16px 2px 8px}' +
-    '.psp-sc{display:flex;gap:10px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}.psp-sc.done b{text-decoration:line-through;opacity:.6}' +
-    '.psp-sc>.m{flex:1;min-width:0;display:block}.psp-sc>.m>*{display:block}.psp-sc small{display:block;font-size:12px;color:#A9A79F}.psp-sc b{font-size:16px;display:block;overflow-wrap:anywhere}' +
+    '.psp-sc{display:flex;gap:10px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:14px;padding:8px 10px 8px 14px;margin-bottom:8px}.psp-sc.done b{text-decoration:line-through;opacity:.6}' +
+    '.psp-sc>.m{flex:1;min-width:0;display:block}.psp-sc>.m>*{display:block}.psp-sc small{display:block;font-size:12px;color:#A9A79F}.psp-sc b{font-size:15px;line-height:1.25;display:block;overflow-wrap:anywhere}' +
     '.psp-ck{flex:none;width:28px;height:28px;margin:8px;border-radius:8px;border:2px solid #4A4F57;background:none;color:#15180F;font-size:16px;line-height:1;padding:0;cursor:pointer}.psp-ck.on{background:#B4EE3A;border-color:#B4EE3A}' +
     '.psp-row{display:flex;gap:12px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}' +
     '.psp-row .d{width:48px;flex:none;text-align:center}.psp-row .d small{display:block;font-size:12px;color:#A9A79F}.psp-row .d b{font-size:22px}' +
     '.psp-row .m{flex:1;min-width:0}.psp-row .m b{font-size:15px;overflow-wrap:anywhere}' +
-    '.psp-mv{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+    '.psp-mv{flex:none;min-height:36px;padding:0 10px;border-radius:12px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     '.psp-log{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}.psp-log b{font-size:15px}.psp-log p{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}' +
     '.psp-day{color:#A9A79F;font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin:12px 2px 6px}' +
     '.psp-ta{width:100%;box-sizing:border-box;min-height:150px;background:#1F2226;border:1px solid #33373D;border-radius:16px;padding:14px;color:#F1EEE6;font:inherit;font-size:16px;line-height:1.4;resize:vertical;margin-bottom:12px}' +
@@ -204,7 +204,7 @@
       if (sMode !== 'list' && day !== last) { last = day; out += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>'; }
       var n = Math.round((parse(e.end || e.date) - parse(e.date)) / 864e5) + 1, k = Math.round((parse(d.today) - parse(e.date)) / 864e5) + 1;
       var span = (e.end && e.end !== e.date) ? fmt(e.date, { month: 'short', day: 'numeric' }) + ' - ' + fmt(e.end, { month: 'short', day: 'numeric' }) + (k > 0 && k <= n ? ' (Day ' + k + ' of ' + n + ')' : ' (' + n + ' days)') : fmt(e.date, { month: 'short', day: 'numeric' }) + (e.time ? ' · ' + e.time : '');
-      out += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><small>' + esc(e.jobName && !d.jobName ? e.jobName : (e.jobName || '')) + '</small><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(span) + '</div><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div>' +
+      out += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '">' + (d.jobName ? '' : '<small>' + esc(e.jobName || '') + '</small>') + '<b>' + esc(e.title) + '</b>' + ((e.end && e.end !== e.date) || e.time ? '<div class="psp-muted" style="display:block">' + esc(span) + '</div>' : '') + '<div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div>' +
         '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button><button type="button" class="psp-mv" data-ps-act="move:' + i + '">Move</button></div>';
     });
     return h + out;
@@ -248,19 +248,20 @@
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
-        row('cam', 'Photo', 'Or say: "photo of the north wall"', 'photo') +
-        row('logs', 'Daily log', 'Or say: "log: framing done today"', 'compose') +
-        row('todo', 'To-do', 'Or say: "to-do for the foreman, order windows"', 'say:Remind me to ') +
-        row('sched', 'Schedule item', 'Or say: "add inspection Tuesday 1 PM"', 'sayj:Add to the schedule| on ') +
+        '<p class="ps-note">Tap one, then type it or tap the mic and say it.</p>' +
+        row('cam', 'Photo', 'Example: "photo of the north wall"', 'photo') +
+        row('logs', 'Daily log', 'Example: "log: framing done today"', 'compose') +
+        row('todo', 'To-do', 'Example: "to-do for the foreman, order windows"', 'say:Remind me to ') +
+        row('sched', 'Schedule item', 'Example: "add inspection Tuesday 1 PM"', 'sayj:Add to the schedule| on ') +
         row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') +
-        row('po', 'Issue a PO', 'Or say: "PO to the framer, $12,000"', 'sayj:PO| on ') +
-        row('co', 'Change order', 'Or say: "CO for the client: add fireplace"', 'sayj:Change order| on ') +
-        row('file', 'File or document', 'Or say: "file this under contracts"', 'photo') +
-        row('msg', 'Message', 'Or say: "message the homeowner, tile is Monday"', 'pg:msgs') +
+        row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') +
+        row('co', 'Change order', 'Example: "CO for the client: add fireplace"', 'sayj:Change order| on ') +
+        row('file', 'File or document', 'Example: "file this under contracts"', 'photo') +
+        row('msg', 'Message', 'Example: "message the homeowner, tile is Monday"', 'pg:msgs') +
         row('mic', 'Record a meeting', 'Saved to the job folder', 'rec') +
         row('ask', 'Ask BF (voice)', 'Say anything, it files it', 'mic');
     } else if (sheet === 'billpo') {
-      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Or say: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
+      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
       h = '<h3>' + (pending ? 'Which job is this for?' : 'Pick a job') + '</h3>' + (pending ? '' : row('dot', 'All jobs', '', 'job:all')) + jobs().map(function (x) { return row('dot', x.name, x.presale ? 'Pre-sale' : '', 'job:' + x.id); }).join('');
     } else if (sheet === 'item' && mv) {
