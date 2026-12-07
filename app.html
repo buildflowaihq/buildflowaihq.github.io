@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071630', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071632', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -892,7 +892,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071630";
+(function(){var BUILD="202612071632";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2214,17 +2214,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071630">
-<script src="auth.js?v=202612071630"></script>
-<script src="bell.js?v=202612071630"></script>
+<link rel="stylesheet" href="finance.css?v=202612071632">
+<script src="auth.js?v=202612071632"></script>
+<script src="bell.js?v=202612071632"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071630"></script>
-<script src="phonemoney.js?v=202612071630"></script>
-<script src="phonebills.js?v=202612071630"></script>
+<script src="phoneshell.js?v=202612071632"></script>
+<script src="phonemoney.js?v=202612071632"></script>
+<script src="phonebills.js?v=202612071632"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071630"></script>
-<script src="budgetcard.js?v=202612071630"></script>
-<script src="reports.js?v=202612071630"></script>
+<script src="finance.js?v=202612071632"></script>
+<script src="budgetcard.js?v=202612071632"></script>
+<script src="reports.js?v=202612071632"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3234,11 +3234,28 @@ window.dashJobMounted = function (el, job) {
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
     }
+    window.bfSeeFlash = window.bfSeeFlash || function (needle) {   // "See it": once the page is drawn, scroll to the record whose text has these words and outline it for a few seconds
+      var want = String(needle || '').trim().toLowerCase(); if (!want) return;
+      if (!document.getElementById('bf-seeflash-css')) { var st = document.createElement('style'); st.id = 'bf-seeflash-css'; st.textContent = '.bf-seeflash{outline:3px solid #c8f542!important;outline-offset:2px;border-radius:8px;transition:outline-color .4s}'; document.head.appendChild(st); }
+      var tries = 0, t = setInterval(function () {
+        tries++; var root = document.querySelector('#todo:not([hidden])') || document.querySelector('#dash:not([hidden])') || document.body, hit = null;
+        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        while (w.nextNode()) { var n = w.currentNode; if (n.nodeValue && n.nodeValue.toLowerCase().indexOf(want) >= 0 && n.parentElement && n.parentElement.offsetParent !== null && !n.parentElement.closest('.bf-see, #chat')) { hit = n.parentElement; break; } }
+        if (hit) { clearInterval(t); var el = hit, k = 0; while (el.parentElement && k < 5 && (el.offsetHeight < 48 || el.offsetWidth < 200)) { el = el.parentElement; k++; } try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } el.classList.add('bf-seeflash'); setTimeout(function () { el.classList.remove('bf-seeflash'); }, 5000); }
+        else if (tries > 24) clearInterval(t);
+      }, 300);
+    };
     var SEE = { schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';
-      sb.onclick = function () { var pg = SEE[c.type], iid = c.type === 'schedmove' ? c.id : c.type === 'schedadd' ? c.itemId : ''; if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { window.bfPhoneShell.see(c.job, pg, iid); return; } try { if (pg === 'todo') { showTab('todo'); return; } showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashSeeItem(pg, iid); } catch (e) { } };
+      sb.onclick = function () {
+        var pg = SEE[c.type], iid = c.type === 'schedmove' ? c.id : c.type === 'schedadd' ? c.itemId : '', v = msg.edits || c;
+        // the words that find THIS record on the page it lands on (the schedule opens by id; the rest are found by their own title/notes and flashed)
+        var needle = c.type === 'todo' ? v.title : c.type === 'dailylog' ? String(v.notes || '').slice(0, 30) : c.type === 'changeorder' ? v.title : c.type === 'bill' ? (v.note || (v.vendor ? 'Bill from ' + v.vendor : '')) : '';
+        if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(c.job, pg, iid); } catch (e) { console.warn('See it (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
+        try { if (c.job && window.dashSetJob) window.dashSetJob(c.job); if (pg === 'todo') { showTab('todo'); } else { showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashSeeItem(pg, iid); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('See it', e); }
+      };
       host.appendChild(sb);
     };
     setTimeout(addSee, 0);
