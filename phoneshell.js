@@ -563,7 +563,7 @@
         var rows = t.querySelectorAll(':scope > tbody > tr'), estGrp = !t.querySelector('[data-bf-grp]') && t.querySelector(':scope > tbody > tr.grp') && rows.length > 6, gi = -1;
         for (var r = 0; r < rows.length; r++) {
           var tr = rows[r]; if (tr.getAttribute('data-psc') === '1') continue; tr.setAttribute('data-psc', '1');
-          if (estGrp) { if (tr.classList.contains('grp') && tr.children.length <= 3 && rows[r + 1] && rows[r + 1].children.length >= 6) { gi++; tr.classList.add('ps-gh'); tr.setAttribute('data-psgh', gi); } else if (gi >= 0 && tr.children.length >= 6) tr.setAttribute('data-psg', gi); else gi = -1; }   /* estimate groups: tap a group to open its lines */
+          if (estGrp) { if (tr.classList.contains('grp') && tr.children.length <= 4 && rows[r + 1] && rows[r + 1].children.length >= 6) { gi++; tr.classList.add('ps-gh'); tr.setAttribute('data-psgh', gi); } else if (gi >= 0 && tr.children.length >= 6) tr.setAttribute('data-psg', gi); else gi = -1; }   /* estimate groups: tap a group to open its lines */
           var tds = tr.children, shown = 0, aligned = tds.length === labs.length, gotTotal = false;
           for (var c = 0; c < tds.length; c++) {
             var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
