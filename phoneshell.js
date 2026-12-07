@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -100,6 +100,8 @@
     '#psPn .ps-f{margin:0 0 12px}#psPn .ps-f label{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#A9A79F;margin-bottom:6px}#psPn .ps-f input{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px}#psPn .ps-fv{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:600}' +
     '.psp-h2{font-weight:700;font-size:17px;margin:14px 2px 10px}.psp-lnk2{margin:-2px 0 6px}#psPage .item .t{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#psTodoHost .item{padding:10px 12px 8px;margin-bottom:8px}#psTodoHost .item .meta{font-size:12px;margin-top:2px}#psTodoHost .item .d,#psTodoHost .item .auto{display:none}#psTodoHost .item .q{font-size:13px;margin-top:6px;line-height:1.3}#psTodoHost .item .mi{width:16px;height:16px;line-height:16px;font-size:11px}#psTodoHost .item .acts{margin-top:8px;gap:6px;flex-wrap:nowrap}#psTodoHost .item .acts button{min-height:36px;padding:4px 12px;font-size:13px;border-radius:10px;white-space:nowrap}#psTodoHost .item .acts button:nth-child(n+3){display:none}#psPage .item .meta{font-size:12px}' +
     '.psp-clamp{-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.psp-mh{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px}.psp-mh b{font-size:17px}.psp-mh button{width:44px;height:44px;border:0;border-radius:12px;background:#262A2F;color:#F1EEE6;font-size:24px;cursor:pointer}' +
+    '.psp-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}.psp-mg i{font-style:normal;text-align:center;font-size:12px;color:#A9A79F;padding:2px 0}.psp-mg button{min-height:46px;border:1px solid #2A2E33;border-radius:10px;background:#1F2226;color:#F1EEE6;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0}.psp-mg button u{text-decoration:none;color:#B4EE3A;font-size:10px;line-height:8px;height:8px}.psp-mg button.td{border-color:#B4EE3A}.psp-mg button.on{background:#F1EEE6;color:#16181B}.psp-mg button.on u{color:#16181B}' +
     '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chips-row{display:flex;flex-wrap:wrap;gap:8px}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
     '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
     '.psp-task{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2A2E33;padding:10px 0;color:#F1EEE6;font:inherit;cursor:pointer;min-height:44px}.psp-task:first-of-type{margin-top:8px}.psp-task small{display:block;font-size:12px;color:#A9A79F}.psp-task b{font-size:16px;display:block;overflow-wrap:anywhere}' +
@@ -190,10 +192,28 @@
     if (pg.msgs) h += card('Messages', (d.msgs && d.msgs.length) ? d.msgs.map(function (m) { return '<div style="margin-top:8px"><b style="font-size:14px">' + esc(m.from) + '</b> <span class="psp-muted">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(m.date || '')) ? fmt(m.date, { month: 'short', day: 'numeric' }) : m.date) + '</span><div class="psp-muted psp-clamp" style="display:-webkit-box">' + esc(m.text) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs');
     return h;
   }
+  function monthHtml(d) {
+    if (!mMonth) mMonth = d.today.slice(0, 7);
+    var y = +mMonth.slice(0, 4), mo = +mMonth.slice(5, 7) - 1, first = new Date(y, mo, 1), dim = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+    var by = {};
+    d.sched.forEach(function (e) { var a = parse(e.date), z = parse(e.end || e.date), n = 0; while (a <= z && n < 400) { var k = iso(a); (by[k] = by[k] || []).push(e); a.setDate(a.getDate() + 1); n++; } });
+    var h = '<div class="psp-mh"><button type="button" data-ps-act="mnav:-1" aria-label="Previous month">&lsaquo;</button><b>' + esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '</b><button type="button" data-ps-act="mnav:1" aria-label="Next month">&rsaquo;</button></div><div class="psp-mg">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (x) { return '<i>' + x + '</i>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<span></span>';
+    for (var n = 1; n <= dim; n++) { var k = mMonth + '-' + (n < 10 ? '0' : '') + n, c = (by[k] || []).length; h += '<button type="button" class="' + (k === d.today ? 'td ' : '') + (k === mDay ? 'on' : '') + '" data-ps-act="mday:' + k + '">' + n + (c ? '<u>' + (c > 3 ? '3+' : new Array(c + 1).join('&bull;')) + '</u>' : '') + '</button>'; }
+    h += '</div>';
+    var day = mDay || '', items = day ? (by[day] || []) : [];
+    window.__psItems = items;
+    if (!day) return h + '<div class="psp-muted" style="margin:6px 2px">Tap a day to see what is scheduled.</div>';
+    h += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>';
+    if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled this day.</div>';
+    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button><button type="button" class="psp-mv" data-ps-act="move:' + i + '">Move</button></div>'; });
+    return h;
+  }
   function schedHtml(d) {
     var h = '<div class="psp-h"><b>Schedule</b></div>' +
-      '<div class="psp-seg"><button type="button" data-ps-act="pg:sched">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
+      '<div class="psp-seg"><button type="button" class="' + (sMode === 'month' ? 'on' : '') + '" data-ps-act="smode:month">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
       '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">Next 7 days</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>';
+    if (sMode === 'month') return h.replace(/<div class="psp-seg"><button type="button" class="(?:on)?" data-ps-act="srange:week">[\s\S]*$/, '') + monthHtml(d);
     var end = sRange === 'week' ? iso(new Date(parse(d.today).getTime() + 6 * 864e5)) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
     var items = d.sched.filter(function (e) { return (e.end || e.date) >= d.today && e.date <= end; }).sort(function (a, b) { var x = a.date < d.today ? d.today : a.date, y = b.date < d.today ? d.today : b.date; return x < y ? -1 : x > y ? 1 : 0; });
     if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled in this range.</div>';
@@ -247,19 +267,14 @@
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
+      /* same short list as the desktop + button */
+      var pgs = pages();
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
-        '<p class="ps-note">Tap one, then type it or tap the mic and say it.</p>' +
-        row('cam', 'Photo', 'Example: "photo of the north wall"', 'photo') +
-        row('logs', 'Daily log', 'Example: "log: framing done today"', 'compose') +
-        row('todo', 'To-do', 'Example: "to-do for the foreman, order windows"', 'say:Remind me to ') +
-        row('sched', 'Schedule item', 'Example: "add inspection Tuesday 1 PM"', 'sayj:Add to the schedule| on ') +
-        row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') +
-        row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') +
-        row('co', 'Change order', 'Example: "CO for the client: add fireplace"', 'sayj:Change order| on ') +
-        row('file', 'File or document', 'Example: "file this under contracts"', 'photo') +
-        row('msg', 'Message', 'Example: "message the homeowner, tile is Monday"', 'pg:msgs') +
-        row('mic', 'Record a meeting', 'Saved to the job folder', 'rec') +
-        row('ask', 'Ask BF (voice)', 'Say anything, it files it', 'mic');
+        row('logs', 'Site note', '', 'sayj:Add a site note to| ') +
+        row('logs', 'Daily log', '', 'sayj:Add a daily log to| ') +
+        (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
+        row('msg', 'Message', '', 'pg:msgs') +
+        row('mic', 'Record', '', 'rec');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -323,12 +338,14 @@
     else if ((m = a.match(/^done:(\d+)$/))) { var it = (window.__psItems || [])[+m[1]]; if (it) { closeAll(); say("Mark " + it.title + " done" + (it.jobName ? " on " + it.jobName : "")); } }
     else if ((m = a.match(/^vis:(.+)$/))) { shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
     else if ((m = a.match(/^htab:(.+)$/))) { homeTab = m[1]; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^mnav:(-?\d)$/))) { var mm = new Date(+mMonth.slice(0, 4), +mMonth.slice(5, 7) - 1 + (+m[1]), 1); mMonth = mm.getFullYear() + '-' + (mm.getMonth() < 9 ? '0' : '') + (mm.getMonth() + 1); mDay = ''; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^mday:(.+)$/))) { mDay = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^smode:(.+)$/))) { sMode = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^srange:(.+)$/))) { sRange = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^view:(.+)$/))) { setView(m[1]); }
     else if ((m = a.match(/^sheet:(.+)$/))) { openSheet(m[1]); }
     else if ((m = a.match(/^say:([\s\S]*)$/))) say(m[1]);
-    else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say(pre + ' ' + mid + ' ' + jobName() + ': '); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
+    else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say((pre + ' ' + mid + ' ' + jobName() + ': ').replace(/\s+/g, ' ')); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
     else if ((m = a.match(/^pg:(.+)$/))) dashTo(m[1]);
     else if ((m = a.match(/^grp:(.+)$/))) { more = m[1]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); if (run3) setTimeout(run3, 200); }
