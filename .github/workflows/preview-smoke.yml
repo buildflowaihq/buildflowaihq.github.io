@@ -25,5 +25,6 @@ jobs:
       - run: node test/smoke/errorlog.mjs app.html
       - run: node test/smoke/signin.mjs
       - run: node test/smoke/oldkey.mjs
+      - run: node test/smoke/googlemode.mjs
       - run: node test/smoke/cocard.mjs
       - run: node test/smoke/finrefresh.mjs
