@@ -316,7 +316,7 @@
     var tp = (parse(d.today) - s0) / span * 100, tl = (tp >= 0 && tp <= 100) ? '<u class="psp-gtd" style="left:' + tp.toFixed(1) + '%"></u>' : '';
     items.slice(0, 60).forEach(function (e, i) {
       var a = Math.max(parse(e.date) - s0, 0), z = Math.min(parse(e.end || e.date) - s0 + 864e5, span), l = a / span * 100, wdt = Math.max((z - a) / span * 100, 1.5);
-      h += '<button type="button" class="psp-gr" data-ps-act="item:' + i + '">' + (d.jobName ? '' : '<small class="psp-muted" style="display:block;font-size:12px">' + esc(e.jobName || '') + '</small>') + '<b>' + esc(e.title) + '</b><div class="psp-gt"><s style="left:' + l.toFixed(1) + '%;width:' + wdt.toFixed(1) + '%;background:' + esc(e.color || '#B4EE3A') + '"></s></div></button>';
+      h += '<button type="button" class="psp-gr" data-ps-act="item:' + i + '">' + (d.jobName ? '' : '<small class="psp-muted" style="display:block;font-size:12px">' + esc(e.jobName || '') + '</small>') + '<b>' + esc(e.title) + '</b><div class="psp-gt">' + tl + '<s style="left:' + l.toFixed(1) + '%;width:' + wdt.toFixed(1) + '%;background:' + esc(e.color || '#B4EE3A') + '"></s></div></button>';
     });
     return h;
   }
