@@ -2,7 +2,7 @@
    Home, Schedule and Daily Logs are drawn here from the app's own data (window.dashPhoneData). Every other screen is the app's existing screen, opened from More or a Home tile.
    Ask BF and To-do are the app's own screens and stay one tap away. Menu names and order come from the app (window.dashNav), never from this file.
    OFF by default. Turned on per device with ?ps=1 (off with ?ps=0) or the Settings switch under More, or for everyone by phone-shell.json ({"enabled":true,"who":[]}).
-   Desktop view is a per-visit switch (sessionStorage), so a fresh open on a phone always starts in the phone view. */
+   There is no desktop view on a phone (Michael 12/7): the phone always gets the phone version, like the BT app. */
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
@@ -275,7 +275,7 @@
         var groups = (window.dashNav && window.dashNav()) || [];
         h = '<h3>More</h3>' + row('todo', 'To-do list', 'BuildFlowAI to-dos, assign to the team', 'todo') + row('ask', 'Ask BF', 'Chat, talk, send photos', 'chat') + row('logs', 'Daily Logs', '', 'view:logs') +
           groups.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
-          row('idea', 'Suggest an idea', 'Type it or say it', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings') + row('desk', 'Desktop view', 'Full desktop layout, this visit only', 'desk') +
+          row('idea', 'Suggest an idea', 'Type it or say it', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings') +
           '<p class="ps-note">Same names and order as the desktop menu.</p>';
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
@@ -297,7 +297,6 @@
     else if (a === 'idea') { closeAll(); tab('chat'); setTimeout(function () { click('ideaBtn'); click('ideaCard'); }, 200); }
     else if (a === 'settings') { more = 'settings'; render(); }
     else if (a === 'back') { more = ''; render(); }
-    else if (a === 'desk') { try { sessionStorage.setItem('dk-desk', '1'); } catch (e) { } location.reload(); }
     else if (a === 'compose') { closeAll(); setView('compose'); }
     else if (a === 'talklog') { var jj = curJob() === 'all' ? '' : ' to ' + jobName(); say('Add a daily log' + jj + ': '); click('mic'); }
     else if (a === 'savelog') {
