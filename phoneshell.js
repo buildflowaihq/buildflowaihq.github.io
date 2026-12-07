@@ -170,6 +170,9 @@
       var last = '';
       return h + d.activity.map(function (a) { var dd = a.date && a.date !== last ? '<div class="psp-day">' + esc(a.date) + '</div>' : ''; last = a.date || last; return dd + '<div class="psp-log"><span>' + (a.jobName && !d.jobName ? '<b>' + esc(a.jobName) + '</b> ' : '') + esc(a.text) + '</span></div>'; }).join('');
     }
+    var td = d.sched.filter(function (e) { return e.date === d.today; }).slice(0, 4);
+    h += '<div class="psp-card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">Today, ' + esc(fmt(d.today, { weekday: 'short', month: 'short', day: 'numeric' })) + '</b>' + (d.wx ? '<span class="psp-muted">' + esc(Math.round(d.wx.hi)) + '°</span>' : '') + '</div>' +
+      (td.length ? td.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(e.time || 'All day') + '</span><span>' + esc(e.title) + (e.jobName && !d.jobName ? ' <span class="psp-muted">· ' + esc(e.jobName) + '</span>' : '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:8px">Nothing scheduled today.</div>') + '</div>';
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
     var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
     var one = d.jobName ? d.jobName : '';
