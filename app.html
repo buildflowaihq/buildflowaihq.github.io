@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071561', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071563', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -565,9 +565,9 @@
 .dash .wxw small{font-size:12px;color:var(--faint)}
 .dash .ev.btv{background:var(--card2)}
 .dk-ptabs{display:none}
-.dk-av{display:none}
+.dash .feed .dk-av{display:none}
 body.ps-on .dash .feed li:has(.dk-av){display:flex;gap:10px;align-items:flex-start}
-body.ps-on .dash .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:13px;font-weight:700}
+body.ps-on .dash .feed .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:13px;font-weight:700}
 body.ps-on .dk-ptabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:0 0 12px}
 body.ps-on .dk-ptabs button{font:inherit;font-size:15px;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:12px 4px;min-height:44px}
 body.ps-on .dk-ptabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
@@ -575,12 +575,15 @@ body.ps-on .dash .ev,body.ps-on .dash .ev.live{background:var(--card2);border-le
 body.ps-on .dash .ev b{color:var(--ink)}
 body.ps-on .dash .wxs .rain{color:var(--muted)}
 body.ps-on .dash .lg .s{background:var(--accent)}
-body.ps-on #dash .dk-top.dk-jobtop{display:block!important;margin:0 0 12px}
-body.ps-on #dash .dk-jobtop h1{font-size:20px;line-height:1.2;margin:0 0 4px}
-body.ps-on #dash .dk-jobtop p{font-size:13px;color:var(--muted);margin:0 0 8px}
-body.ps-on #dash .dk-jobtop .dk-acts{display:flex;flex-wrap:wrap;gap:8px}
-body.ps-on #dash .dk-jobtop .dk-chip{min-height:40px;padding:8px 14px}
-body.ps-on #dash .dk-jobtop .wx,body.ps-on #dash .dk-jobtop .dk-wx,body.ps-on #dash .dk-jobtop .wxw{display:none}
+body.ps-on #dash .dk-top.dk-jobtop{display:none!important}
+.dk-curjob{display:none}
+body.ps-on .dk-curjob{display:block}
+body.ps-on .dk-curjob .dk-dot{display:inline-block;width:16px;height:16px;border-radius:5px;flex:none}
+body.ps-on .dk-cj-t{display:flex;align-items:center;gap:10px}
+body.ps-on .dk-cj-t b{font-size:18px;line-height:1.2;flex:1;min-width:0;overflow-wrap:anywhere}
+body.ps-on .dk-cj-go{flex:none;font:inherit;font-size:26px;line-height:1;color:var(--muted);background:none;border:0;min-width:44px;min-height:44px}
+body.ps-on a.dk-cj-addr{display:block;color:var(--muted);font-size:14px;text-decoration:none;margin:6px 0 8px;min-height:24px}
+body.ps-on .dk-curjob .dk-pl{margin-left:0;display:flex}
 .dash .ev.btv b{color:var(--ink)}
 .dash .lg .b{background:var(--card2);border:1px solid var(--line)}
 .dash .fin .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:4px 0 12px}
@@ -889,7 +892,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071561";
+(function(){var BUILD="202612071563";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1401,6 +1404,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       counts: { logs: jid === 'all' ? logs.length : cnt('logs'), photos: cnt('photos'), files: cnt('files'), messages: cnt('messages'), selections: cnt('selections'), comments: cnt('comments') } };
   };
   window.dashSeeItem = function (pg, item) { S.openItem = item || ''; window.dashGoPage(pg); if (item) setTimeout(function () { S.openItem = ''; }, 4000); };   // "See it" from Ask BF: S lives in this scope, so the chat code asks here (it used to touch S from outside, threw, and never left the job summary)
+  window.bfJobInfo = function () { var v = S.view; if (!v || v === 'all' || v === 'list') return null; var j = job(v); return j ? { id: j.id, name: j.name, first: String(j.client || '').split(/ & | /)[0], lead: !!S.lead, addr: j.addr } : null; };
+  window.bfJobAct = function (k) {   /* the job header's own actions, for the phone + sheet (same handlers as the desktop buttons) */
+    var i = window.bfJobInfo(); if (!i) return false;
+    if (k === 'dir') { window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(i.addr), '_blank', 'noopener'); return true; }
+    var b = document.createElement('button'); b.type = 'button'; b.hidden = true;
+    if (k === 'view') b.setAttribute('data-bfview', i.name); else if (k === 'meet') { b.setAttribute('data-act', 'meet'); b.setAttribute('data-job', i.id); } else return false;
+    root.appendChild(b); b.click(); root.removeChild(b); return true;
+  };
   window.dashGoPage = function (pg) { if (pg === 'list') S.view = 'list'; else { if (S.view === 'list') S.view = S.last || 'all'; S.page = pg; } S.menu = false; render(); try { window.scrollTo(0, 0); } catch (e) { } };
   function navHtml() {
     var cp = curPage(), sub = isSub();
@@ -1434,9 +1445,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0], jn = j.name;
     return '<div class="dk-top dk-jobtop"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
+  function curJobCard(j) {
+    return '<section class="card dk-curjob"><div class="dk-cj-t"><span class="dk-dot" style="background:' + j.color + '"></span><b>' + esc(j.name) + '</b><span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span><button type="button" class="dk-cj-go" data-pg="det" aria-label="Open job details">&rsaquo;</button></div>' +
+      '<a class="dk-cj-addr" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + esc(j.addr) + '</a>' + peopleLine(j) + (isField() || isSub() || S.ro ? '' : '<div><span id="dash-budget" style="display:contents"></span></div>') + '</section>';
+  }
   function phoneTabs() { var t = S.ptab || 'sum'; return '<div class="dk-ptabs" role="tablist">' + [['sum', 'Summary'], ['feed', 'Activity Feed']].map(function (x) { return '<button type="button" role="tab" data-ptab="' + x[0] + '" aria-selected="' + (t === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
   function allPage(p) {
     if (p === 'summary') {
@@ -1480,7 +1495,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
-    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = rcptCard() + whereC + actionsHtml(acts) + weekHtml(sch) + (histPart(v, 'docs') || '') + (histPart(v, 'photos') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'comments') || '') + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
+    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + rcptCard() + whereC + actionsHtml(acts) + weekHtml(sch) + (histPart(v, 'docs') || '') + (histPart(v, 'photos') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'comments') || '') + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? activityGrouped(act, 'Activity Feed') : b);
     return jobHead(j) + b;
@@ -2199,17 +2214,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071561">
-<script src="auth.js?v=202612071561"></script>
-<script src="bell.js?v=202612071561"></script>
+<link rel="stylesheet" href="finance.css?v=202612071563">
+<script src="auth.js?v=202612071563"></script>
+<script src="bell.js?v=202612071563"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071561"></script>
+<script src="phoneshell.js?v=202612071563"></script>
 <script src="phonemoney.js?v=202612072330"></script>
-<script src="phonebills.js?v=202612071561"></script>
+<script src="phonebills.js?v=202612071563"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071561"></script>
-<script src="budgetcard.js?v=202612071561"></script>
-<script src="reports.js?v=202612071561"></script>
+<script src="finance.js?v=202612071563"></script>
+<script src="budgetcard.js?v=202612071563"></script>
+<script src="reports.js?v=202612071563"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
