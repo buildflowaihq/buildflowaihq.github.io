@@ -15,7 +15,7 @@ await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => {
   return r.fulfill({ status: 200, json: {}, headers: cors });
 });
 await pg.goto(`http://localhost:${port}/app.html?go=dash`); await pg.waitForTimeout(1500);
-await pg.evaluate(() => window.showTab && window.showTab('dash')); await pg.waitForTimeout(4000);
+await pg.evaluate(() => window.showTab && window.showTab('dash')); await pg.waitForTimeout(9000);
 const si = await pg.$('#si'); const txt = si ? await si.innerText() : '';
 const k = await pg.evaluate(() => localStorage.getItem('abf_k'));
 console.log({ k, signIn: !!si, txt: txt.slice(0, 120) });
