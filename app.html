@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072201', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -383,6 +383,7 @@
   .dropover { position:fixed; inset:0; z-index:30; background:rgba(22,24,27,.93); border:3px dashed var(--accent); display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:600; color:var(--accent); pointer-events:none; }
   .dropover span { background:var(--card); border:1.5px solid var(--accent); border-radius:999px; padding:14px 26px; }
 .item .opts{display:grid;gap:8px;margin:10px 0}.item .opt{display:block;width:100%;text-align:left;border:1px solid var(--line,#444);background:none;border-radius:12px;padding:12px 14px;color:inherit;font:inherit;min-height:48px;cursor:pointer}.item .opt b{display:block;font-weight:700}.item .opt span{display:block;font-size:13px;opacity:.8;margin-top:2px}.item .opt em{display:block;font-size:13px;font-style:normal;margin-top:4px;opacity:.9}.item .opt.rec{border-color:var(--accent,#b6f23c);background:rgba(182,242,60,.08)}.item .opt .recb{float:right;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--accent,#b6f23c);color:#000;border-radius:999px;padding:3px 8px}
+.pk{margin:10px 0 2px;border:1px solid var(--line,#444);border-radius:10px;padding:10px 12px;font-size:14px}.pk h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.pk dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.pk dt{color:var(--muted)}.pk dd{margin:0;overflow-wrap:anywhere}.pk pre{white-space:pre-wrap;font:inherit;margin:8px 0 0;max-height:220px;overflow:auto;border-top:1px solid var(--line,#444);padding-top:8px}.pk .red{color:#e5484d;font-weight:600;margin:8px 0 0}.pk .ok{color:var(--muted);margin:8px 0 0}.pk .pa{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pk .pa button{min-height:44px}
 .todojob{margin:0 0 10px}.todojob select{width:100%;max-width:420px;background:var(--card);color:var(--ink);border:1px solid var(--line,#444);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
 .b .dq .opts{display:grid;gap:8px;margin:10px 0}.b .dq .opt{display:block;width:100%;text-align:left;border:1px solid var(--line,#444);background:none;border-radius:12px;padding:12px 14px;color:inherit;font:inherit;min-height:48px;cursor:pointer}.b .dq .opt b{display:block;font-weight:700}.b .dq .opt span{display:block;font-size:13px;opacity:.8;margin-top:2px}.b .dq .opt em{display:block;font-size:13px;font-style:normal;margin-top:4px;opacity:.9}.b .dq .opt.rec{border-color:var(--accent,#b6f23c);background:rgba(182,242,60,.08)}.b .dq .opt .recb{float:right;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--accent,#b6f23c);color:#000;border-radius:999px;padding:3px 8px}.b .dq .dqq{font-weight:700;margin:10px 0 0}.b .dq .dqd{font-size:13px;opacity:.75}
 </style>
@@ -906,7 +907,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612072200";
+(function(){var BUILD="202612072201";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2287,17 +2288,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612072200">
-<script src="auth.js?v=202612072200"></script>
-<script src="bell.js?v=202612072200"></script>
+<link rel="stylesheet" href="finance.css?v=202612072201">
+<script src="auth.js?v=202612072201"></script>
+<script src="bell.js?v=202612072201"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612072200"></script>
+<script src="phoneshell.js?v=202612072201"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612072200"></script>
+<script src="phonebills.js?v=202612072201"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612072200"></script>
-<script src="budgetcard.js?v=202612072200"></script>
-<script src="reports.js?v=202612072200"></script>
+<script src="finance.js?v=202612072201"></script>
+<script src="budgetcard.js?v=202612072201"></script>
+<script src="reports.js?v=202612072201"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3636,11 +3637,52 @@ window.dashJobMounted = function (el, job) {
       if (changed) redraw();
     }).catch(function () { });
   }
+  // Send packages: an email an owner reviews and sends from their own address (the design proposal). The server decides who may see and send it.
+  var pkgs = {}, pkgUi = { sure: '', busy: '', msg: {} };
+  function loadPkgs() {
+    if (!key) return;
+    fetch(CHAT + '/api/dash/sendpkg', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) {
+      var n = {}; (d.packages || []).forEach(function (p) { if (p.todo && p.status !== 'cancelled' && !(p.status === 'sent' && !pkgUi.msg[p.id])) n[p.todo] = p; });
+      if (JSON.stringify(n) !== JSON.stringify(pkgs)) { pkgs = n; drawTodos(); }
+    }).catch(function () { });
+  }
+  function pkgBlock(t) {
+    var p = pkgs[t.id]; if (!p) return null;
+    var el = document.createElement('div'); el.className = 'pk';
+    var who = function (l) { return (l || []).map(function (x) { return (x.name ? x.name + ' ' : '') + '<' + x.email + '>'; }).join(', '); };
+    var mine = String(p.owner || '').toLowerCase() === String(me || '').toLowerCase().split(' ')[0] || String(p.owner || '').toLowerCase() === String(me || '').toLowerCase();
+    el.innerHTML = '<h4>The email that will be sent' + (p.test ? ' (test)' : '') + '</h4><dl><dt>From</dt><dd>' + esc(p.from ? p.from.name + ' <' + p.from.email + '>' : 'not set up yet') + '</dd><dt>To</dt><dd>' + esc(who(p.to)) + '</dd>' +
+      (p.cc && p.cc.length ? '<dt>Cc</dt><dd>' + esc(who(p.cc)) + '</dd>' : '') + '<dt>Subject</dt><dd>' + esc(p.subject) + '</dd><dt>Attached</dt><dd>' + (p.attachments || []).map(function (a) { return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + '</a>'; }).join(', ') + '</dd></dl>' +
+      '<pre>' + esc(p.body) + (p.signature && p.signature.length ? '\n\n' + p.signature.join('\n') : '') + '</pre>' +
+      (p.status === 'sent' ? '<div class="ok">Sent' + (p.sent_at ? ' ' + esc(ago(p.sent_at)) : '') + ' from ' + esc(p.from ? p.from.email : 'your address') + '. A copy is in your inbox.</div>' :
+        p.open_questions > 0 ? '<div class="red">' + p.open_questions + ' red question' + (p.open_questions === 1 ? '' : 's') + ' still open in the proposal. Answer them in the document, then tap Re-submit.</div>' :
+        p.resubmit_requested ? '<div class="ok">Re-submit asked. A new version is on its way; it shows here when it is ready.</div>' : '<div class="ok">No red questions left. Look it over, then Approve and send.</div>');
+    if (pkgUi.msg[p.id]) { var m = document.createElement('div'); m.className = pkgUi.msg[p.id].err ? 'red' : 'ok'; m.textContent = pkgUi.msg[p.id].text; el.appendChild(m); }
+    if (p.status === 'sent' || p.status === 'cancelled') return el;
+    var pa = document.createElement('div'); pa.className = 'pa';
+    function pb(label, fn, pri, dis) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.disabled = !!dis || pkgUi.busy === p.id; b.onclick = fn; pa.appendChild(b); }
+    var say = function (txt, err) { pkgUi.msg[p.id] = { text: txt, err: !!err }; pkgUi.busy = ''; pkgUi.sure = ''; drawTodos(); loadPkgs(); };
+    pb('Re-submit', function () {
+      pkgUi.busy = p.id; drawTodos();
+      asgPost('sendpkg/resubmit', { id: p.id }).then(function (j) { if (!j.ok) return say(j.error || 'That didn’t save. Try again.', true); fileRequest('Re-submit the proposal "' + String(t.title).slice(0, 90) + '" (to-do ' + t.id + ', package ' + p.id + '). Re-render it from the answers in the document, register the new version for this to-do, and list any question still red.', []).catch(function () { }); say('Re-submit asked. A new version shows here when it is ready.'); }).catch(function () { say('That didn’t save. Try again.', true); });
+    }, false, p.resubmit_requested);
+    if (!mine) { var h = document.createElement('div'); h.className = 'ok'; h.textContent = 'Only ' + p.owner + ' can approve and send this.'; el.appendChild(pa); el.appendChild(h); return el; }
+    if (pkgUi.sure === p.id) {
+      pb('Yes, send it now', function () {
+        pkgUi.busy = p.id; drawTodos();
+        asgPost('sendpkg/approve', { id: p.id, version: p.version }).then(function (j) { if (j.ok) say('Sent from ' + (p.from && p.from.email) + '. A copy is in your inbox.'); else say(j.error || 'It was not sent. Try again.', true); }).catch(function () { say('It was not sent. Try again.', true); });
+      }, true);
+      pb('Not yet', function () { pkgUi.sure = ''; drawTodos(); });
+      var q = document.createElement('div'); q.className = 'ok'; q.textContent = 'This emails ' + who(p.to) + ' from ' + (p.from ? p.from.email : '') + ' with the PDF attached.'; el.appendChild(q);
+    } else pb('Approve and send', function () { pkgUi.sure = p.id; drawTodos(); }, true, !p.can_approve);
+    if (!p.can_approve && p.blockers && p.blockers.length && p.open_questions === 0) { var bl = document.createElement('div'); bl.className = 'red'; bl.textContent = p.blockers[0]; el.appendChild(bl); }
+    el.appendChild(pa); return el;
+  }
   function loadTodos() {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; window.__bfMe = String(d.me || '').toLowerCase(); if (window.bfPhoneShell) window.bfPhoneShell.apply(); admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg();
+      todos = d.items; me = d.me; window.__bfMe = String(d.me || '').toLowerCase(); if (window.bfPhoneShell) window.bfPhoneShell.apply(); admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg(); loadPkgs();
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   // The signed-in person's open to-dos for one job (or all jobs), for the phone Dash "My Tasks" card.
@@ -3705,6 +3747,7 @@ window.dashJobMounted = function (el, job) {
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
+      var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
       var a = document.createElement('div'); a.className = 'acts';
       function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
       // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
