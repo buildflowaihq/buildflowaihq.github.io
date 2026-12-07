@@ -44,7 +44,36 @@
   function jobs() { try { return (window.dashJobs && window.dashJobs()) || []; } catch (e) { return []; } }
   function curJob() { try { return window.dashJob ? window.dashJob() : 'all'; } catch (e) { return 'all'; } }
   function jobName() { var c = curJob(), j = jobs().filter(function (x) { return x.id === c; })[0]; return j ? j.name : 'All jobs'; }
-  function data() { try { return (window.dashPhoneData && window.dashPhoneData()) || null; } catch (e) { return null; } }
+  /* The Schedule uses the SAME full items the desktop Schedule shows (real start, length, links, colors, ids), loaded from the schedule service per job. The dashboard's own week list only has one row per day with no ids, so it cannot be edited or drawn as bars. */
+  var SCHED_URL = 'https://kdb-schedule.mekovacs22.workers.dev', wcache = {}, wbusy = {};
+  function wid(e) { return String(e.item || '').split(':')[0]; }
+  function wload(w) {
+    if (wcache[w] || wbusy[w]) return; wbusy[w] = 1;
+    var k = ''; try { k = localStorage.getItem('abf_k') || ''; } catch (x) { }
+    fetch(SCHED_URL + '/api/items?job=' + encodeURIComponent(w), { headers: { Authorization: 'Bearer ' + k } }).then(function (r) { return r.json(); })
+      .then(function (j) { wcache[w] = { at: Date.now(), items: j.items || [] }; }).catch(function () { wcache[w] = { at: Date.now(), items: null }; })
+      .then(function () { wbusy[w] = 0; lastHtml = ''; paint(); });
+  }
+  window.bfSchedRefresh = function () { wcache = {}; wbusy = {}; lastHtml = ''; paint(); };
+  function fullSched(d) {
+    var wj = {}; d.sched.forEach(function (e) { var w = wid(e); if (w && !wj[w]) wj[w] = e; });
+    var ws = Object.keys(wj); if (!ws.length) return d;
+    var ready = true; ws.forEach(function (w) { if (!wcache[w] || (Date.now() - wcache[w].at > 60000 && !wbusy[w] && (delete wcache[w], true))) { ready = false; wload(w); } else if (!wcache[w].items) ready = false; });
+    if (!ready) return d;
+    var out = d.sched.filter(function (e) { return !wid(e); }), g = {};
+    ws.forEach(function (w) { (wcache[w].items || []).forEach(function (i) { g[i.id] = i; }); });
+    ws.forEach(function (w) {
+      var base = wj[w], jc = base.color || '';
+      wcache[w].items.forEach(function (i) {
+        var rel = []; (i.links || []).forEach(function (l) { var q = g[l.from]; if (q) rel.push({ k: 'Starts after', title: q.titleClean || q.title }); });
+        Object.keys(g).forEach(function (id) { ((g[id] && g[id].links) || []).forEach(function (l) { if (l.from === i.id && g[id].job === i.job) rel.push({ k: 'Then', title: g[id].titleClean || g[id].title }); }); });
+        var c = String(i.color || i.displayColor || ''), sd = String(i.start || '').slice(0, 10), ed = String(i.end || sd).slice(0, 10), as = i.assignees || [];
+        out.push({ date: sd, end: ed < sd ? sd : ed, job: w, jobName: base.jobName, title: i.titleClean || i.title, time: i.timeLabel || '', note: i.note || '', who: as.map(function (a) { return a && a.name ? a.name : a; }).join(', '), done: !!(i.progress >= 100 || i.status === 'complete' || i.status === 'done'), id: i.id, wd: i.workDays || 0, prog: i.progress || 0, as: as.slice(0, 8), rel: rel.slice(0, 12), color: /^#[0-9a-f]{3,8}$/i.test(c) ? c : jc });
+      });
+    });
+    var r = {}; for (var kk in d) r[kk] = d[kk]; r.sched = out; return r;
+  }
+  function data() { try { var d = (window.dashPhoneData && window.dashPhoneData()) || null; return d ? fullSched(d) : d; } catch (e) { return null; } }
   function pages() { var o = {}; try { ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { o[p.id] = 1; }); }); } catch (e) { } return o; }
   function click(id) { var b = $(id); if (b) b.click(); }
   function tab(t) { view = ''; paint(); if (window.showTab) window.showTab(t); sync(); }
@@ -125,6 +154,8 @@
     '.psp-h2{font-weight:700;font-size:17px;margin:14px 2px 10px}.psp-lnk2{margin:-2px 0 6px}#psPage .item .t{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#psTodoHost .item{padding:10px 12px 8px;margin-bottom:8px}#psTodoHost .item .meta{font-size:12px;margin-top:2px}#psTodoHost .item .d,#psTodoHost .item .auto{display:none}#psTodoHost .item .q{font-size:13px;margin-top:6px;line-height:1.3}#psTodoHost .item .mi{width:16px;height:16px;line-height:16px;font-size:11px}#psTodoHost .item .acts{margin-top:8px;gap:6px;flex-wrap:nowrap}#psTodoHost .item .acts button{min-height:36px;padding:4px 12px;font-size:13px;border-radius:10px;white-space:nowrap}#psTodoHost .item .acts button:nth-child(n+3){display:none}#psPage .item .meta{font-size:12px}' +
     '.psp-clamp{-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.psp-mh{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px}.psp-mh b{font-size:17px}.psp-mh button{width:44px;height:44px;border:0;border-radius:12px;background:#262A2F;color:#F1EEE6;font-size:24px;cursor:pointer}' +
+    '.psp-wd{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px}.psp-wd i{font-style:normal;text-align:center;font-size:11px;color:#A9A79F}.psp-wk{border-top:1px solid #2A2E33;padding:2px 0 6px}.psp-wn{display:grid;grid-template-columns:repeat(7,1fr)}.psp-wn button{border:0;background:none;color:#F1EEE6;font-size:13px;min-height:32px;border-radius:8px;cursor:pointer}.psp-wn button.out{color:#5E6166}.psp-wn button.td{background:#B4EE3A;color:#0E1012;font-weight:700}.psp-wn button.on{outline:2px solid #B4EE3A}' +
+    '.psp-wl{display:grid;grid-template-columns:repeat(7,1fr);gap:0 2px;margin-top:3px}.psp-bar{min-height:30px;max-height:30px;padding:3px 4px;border:0;font-size:10px;line-height:1.1;font-weight:600;text-align:left;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;cursor:pointer}.psp-bar.done{opacity:.55;text-decoration:line-through}.psp-more{border:0;background:none;color:#A9A79F;font-size:12px;padding:6px 2px;cursor:pointer}' +
     '.psp-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}.psp-mg i{font-style:normal;text-align:center;font-size:12px;color:#A9A79F;padding:2px 0}.psp-mg button{min-height:46px;border:1px solid #2A2E33;border-radius:10px;background:#1F2226;color:#F1EEE6;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0}.psp-mg button{position:relative;overflow:visible;justify-content:flex-start!important;padding-top:5px!important}.psp-mg button u{position:absolute;left:0;right:0;bottom:4px;height:18px;text-decoration:none;display:block}.psp-mg button u s{position:absolute;height:4px;background:#B4EE3A;text-decoration:none;display:block}.psp-mg button u i{position:absolute;right:3px;bottom:-1px;font-style:normal;font-size:9px;color:#A9A79F;line-height:8px}.psp-gh{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:#A9A79F;margin:0 0 6px;text-align:left}.psp-gr{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:6px 0;min-height:44px}.psp-gr b{font-size:14px;line-height:1.25;display:block;overflow-wrap:anywhere}.psp-gt{position:relative;height:12px;border-radius:6px;background:#23272C;margin-top:5px;background-image:linear-gradient(90deg,#33373D 1px,transparent 1px);background-size:25% 100%}.psp-gt s{position:absolute;top:0;bottom:0;border-radius:6px;background:#B4EE3A;text-decoration:none;min-width:6px}.psp-mg button.td{border-color:#B4EE3A}.psp-mg button.on{background:#F1EEE6;color:#16181B}.psp-mg button.on u{color:#16181B}' +
     '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chips-row{display:flex;flex-wrap:wrap;gap:8px}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
     '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
@@ -232,21 +263,37 @@
     if (pg.msgs) h += card('Messages', (d.msgs && d.msgs.length) ? d.msgs.map(function (m) { return '<div style="margin-top:8px"><b style="font-size:14px">' + esc(m.from) + '</b> <span class="psp-muted">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(m.date || '')) ? fmt(m.date, { month: 'short', day: 'numeric' }) : m.date) + '</span><div class="psp-muted psp-clamp" style="display:-webkit-box">' + esc(m.text) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs');
     return h;
   }
+  function inkFor(c) { var m = /^#([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return '#0E1012'; var n = parseInt(m[1], 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); return l > 150 ? '#0E1012' : '#fff'; }
   function monthHtml(d) {
     if (!mMonth) mMonth = d.today.slice(0, 7);
     var y = +mMonth.slice(0, 4), mo = +mMonth.slice(5, 7) - 1, first = new Date(y, mo, 1), dim = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
     var by = {};
     d.sched.forEach(function (e) { var a = parse(e.date), z = parse(e.end || e.date), n = 0; while (a <= z && n < 400) { var k = iso(a); (by[k] = by[k] || []).push(e); a.setDate(a.getDate() + 1); n++; } });
-    var h = '<div class="psp-mh"><button type="button" data-ps-act="mnav:-1" aria-label="Previous month">&lsaquo;</button><b>' + esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '</b><button type="button" data-ps-act="mnav:1" aria-label="Next month">&rsaquo;</button></div><div class="psp-mg">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (x) { return '<i>' + x + '</i>'; }).join('');
-    for (var i = 0; i < lead; i++) h += '<span></span>';
-    for (var n = 1; n <= dim; n++) { var k = mMonth + '-' + (n < 10 ? '0' : '') + n, c = (by[k] || []).length; h += '<button type="button" class="' + (k === d.today ? 'td ' : '') + (k === mDay ? 'on' : '') + '" data-ps-act="mday:' + k + '">' + n + (c ? '<u>' + by[k].slice(0, 3).map(function (e, q) { var dow = (parse(k).getDay() + 6) % 7, st = e.date >= k || dow === 0, en = (e.end || e.date) <= k || dow === 6; return '<s style="bottom:' + (q * 6) + 'px;left:' + (st ? 4 : -5) + 'px;right:' + (en ? 4 : -5) + 'px;border-radius:' + (st ? 2 : 0) + 'px ' + (en ? 2 : 0) + 'px ' + (en ? 2 : 0) + 'px ' + (st ? 2 : 0) + 'px;background:' + esc(e.color || '#B4EE3A') + '"></s>'; }).join('') + (c > 3 ? '<i>+' + (c - 3) + '</i>' : '') + '</u>' : '') + '</button>'; }
-    h += '</div>';
+    var h = '<div class="psp-mh"><button type="button" data-ps-act="mnav:-1" aria-label="Previous month">&lsaquo;</button><b>' + esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '</b><button type="button" data-ps-act="mnav:1" aria-label="Next month">&rsaquo;</button></div>';
+    h += '<div class="psp-wd">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<i>' + x + '</i>'; }).join('') + '</div>';
+    var list = [], idx = function (e) { var q = list.indexOf(e); if (q < 0) { list.push(e); q = list.length - 1; } return q; };
+    var weeks = Math.ceil((lead + dim) / 7), MAXL = 6;
+    for (var w = 0; w < weeks; w++) {
+      var ws = new Date(y, mo, 1 - lead + w * 7), wk = []; for (var c0 = 0; c0 < 7; c0++) { var dd = new Date(ws.getTime()); dd.setDate(dd.getDate() + c0); wk.push(iso(dd)); }
+      h += '<div class="psp-wk"><div class="psp-wn">' + wk.map(function (k) { var inM = k.slice(0, 7) === mMonth; return '<button type="button" class="' + (k === d.today ? 'td ' : '') + (k === mDay ? 'on ' : '') + (inM ? '' : 'out') + '" data-ps-act="mday:' + k + '">' + (+k.slice(8)) + '</button>'; }).join('') + '</div>';
+      var seen = {}, its = []; wk.forEach(function (k) { (by[k] || []).forEach(function (e) { if (!seen[e.id || e.title + e.date]) { seen[e.id || e.title + e.date] = 1; its.push(e); } }); });
+      its.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : ((b.end || b.date) < (a.end || a.date) ? -1 : 1); });
+      var lanes = [];
+      its.forEach(function (e) { var s0 = Math.max(0, wk.indexOf(e.date) < 0 ? 0 : wk.indexOf(e.date)), z = (e.end || e.date), e0 = 6; for (var q = 0; q < 7; q++) if (wk[q] >= z) { e0 = q; break; } if (z > wk[6]) e0 = 6; if (e.date > wk[0]) { for (var q2 = 0; q2 < 7; q2++) if (wk[q2] >= e.date) { s0 = q2; break; } } else s0 = 0;
+        var L = 0; while (lanes[L] && lanes[L].some(function (b) { return !(e0 < b.s || s0 > b.z); })) L++; (lanes[L] = lanes[L] || []).push({ e: e, s: s0, z: e0 }); });
+      lanes.slice(0, MAXL).forEach(function (ln) {
+        h += '<div class="psp-wl">' + ln.map(function (b) { var e = b.e, col = e.color || '#B4EE3A', cl = e.date < wk[0], cr = (e.end || e.date) > wk[6]; return '<button type="button" class="psp-bar' + (e.done ? ' done' : '') + '" style="grid-column:' + (b.s + 1) + '/' + (b.z + 2) + ';background:' + esc(col) + ';color:' + inkFor(col) + ';border-radius:' + (cl ? '0' : '6px') + ' ' + (cr ? '0' : '6px') + ' ' + (cr ? '0' : '6px') + ' ' + (cl ? '0' : '6px') + '" data-ps-act="mitem:' + idx(e) + '">' + esc(e.title) + '</button>'; }).join('') + '</div>';
+      });
+      if (lanes.length > MAXL) { var hid = 0; lanes.slice(MAXL).forEach(function (l) { hid += l.length; }); h += '<button type="button" class="psp-more" data-ps-act="mday:' + wk[0] + '">+' + hid + ' more this week</button>'; }
+      h += '</div>';
+    }
+    window.__psMonthItems = list;
     var day = mDay || '', items = day ? (by[day] || []) : [];
     window.__psItems = items;
     if (!day) return h + '<div class="psp-muted" style="margin:6px 2px">Tap a day to see what is scheduled.</div>';
     h += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>';
     if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled this day.</div>';
-    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '" style="border-left:5px solid ' + esc(e.color || '#33373D') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>'; });
+    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '" style="border:0;background:' + esc(e.color || '#33373D') + ';color:' + inkFor(e.color || '#33373D') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block;color:inherit;opacity:.75">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>'; });
     return h;
   }
   function ganttHtml(d) {
@@ -432,6 +479,7 @@
     else if (a === 'idone') { if (!mv || !mv.id) { return; } var it4 = mv; closeAll(); window.bfSchedApi('/api/item', { job: it4.job, item: { id: it4.id, progress: 100 } }).then(function () { if (view === 'itemd') view = 'sched'; lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
     else if (a === 'newitem') { cdBusy = ''; closeAll(); openSheet('newitem', true); }
     else if (a === 'nisave') { var nt = ($('psNt') && $('psNt').value || '').trim(), ns = $('psNs') && $('psNs').value, nw = parseInt($('psNw') && $('psNw').value, 10) || 1, nj = curJob() === 'all' ? ($('psNj') && $('psNj').value) : curJob(); if (!nt || !/^\d{4}-\d\d-\d\d$/.test(ns || '') || !nj) { window.__psErr = 'Add a title, a start date and pick the job.'; cdBusy = 'err'; render(); return; } cdBusy = 'save'; render(); window.bfSchedApi('/api/item', { job: nj, item: { title: nt, start: ns, workDays: nw } }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if ((m = a.match(/^mitem:(\d+)$/))) { mv = (window.__psMonthItems || [])[+m[1]]; if (mv) { cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } }
     else if ((m = a.match(/^item:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) { cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } }
     else if (a === 'itemsave') { var it2 = mv, st = $('psIs') && $('psIs').value, wd = $('psIw') && $('psIw').value, pr = $('psIp') && $('psIp').value; closeAll(); if (it2) say('Change ' + it2.title + (it2.jobName ? ' on ' + it2.jobName : '') + ': start ' + st + ', ' + wd + ' work days' + (pr !== '' ? ', progress ' + pr + '%' : '')); }
     else if (a === 'mvpick') { var dv = $('psMvDate') && $('psMvDate').value; if (/^\d{4}-\d\d-\d\d$/.test(dv || '')) act('mvto:' + dv); }
