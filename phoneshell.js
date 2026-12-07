@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -123,6 +123,7 @@
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
     '#psSheet .ps-q .ps-t{text-align:center}#psSheet .ps-q{justify-content:center;color:#B4EE3A;font-size:17px;font-weight:600}' +
+    '#psSheet .ps-sub{margin:-4px 0 8px 14px;display:flex;flex-direction:column;gap:6px}#psSheet .ps-subrow{min-height:48px;background:#1F2226}\n' +
     '#psSheet h3{margin:4px 0 2px;font-size:17px}' +
     '#psSheet .ps-row{min-height:56px;flex:none;background:#262A2F;border:1px solid #33373D;border-radius:14px;color:#F1EEE6;display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left;font:inherit;font-size:16px;font-weight:600;cursor:pointer}' +
     '#psSheet .ps-row small{display:block;font-weight:400;color:#A9A79F;font-size:12px;margin-top:1px}' +
@@ -301,7 +302,7 @@
         var groups = (window.dashNav && window.dashNav()) || [];
         var gs = groups;
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
-          gs.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
+          gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + g.pages.map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
@@ -348,7 +349,7 @@
     else if ((m = a.match(/^say:([\s\S]*)$/))) say(m[1]);
     else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say((pre + ' ' + mid + ' ' + jobName() + ': ').replace(/\s+/g, ' ')); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
     else if ((m = a.match(/^pg:(.+)$/))) dashTo(m[1]);
-    else if ((m = a.match(/^grp:(.+)$/))) { more = m[1]; render(); }
+    else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); if (run3) setTimeout(run3, 200); }
   }
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });
