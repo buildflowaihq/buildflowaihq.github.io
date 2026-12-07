@@ -147,7 +147,7 @@
     'body.ps-on #dash table.bf-click td:nth-child(1),body.ps-on #dash table.bf-click td:nth-child(2){font-size:16px;font-weight:700}' +
     'body.ps-on #dash table.bf-click tfoot{display:none}' +
     'body.ps-on #dash table.bf-click td:nth-child(1)::before,body.ps-on #dash table.bf-click td:nth-child(2)::before{display:none}body.ps-on #dash table.bf-click td:nth-child(1),body.ps-on #dash table.bf-click td:nth-child(2){justify-content:flex-start}' +
-    'body.ps-on #dash .bf-btabs{display:flex;overflow-x:auto;gap:8px;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:6px}body.ps-on #dash .bf-btab{flex:none;white-space:nowrap}' +
+    'body.ps-on #dash .bf-btabs{display:flex;overflow:visible;gap:8px;flex-wrap:wrap;padding-bottom:6px}body.ps-on #dash .bf-btab{flex:none;white-space:nowrap}' +
     'body.ps-on #dash .ch .dk-src{display:none}' +
     'body.ps-on #dash .card{border-radius:16px;padding:14px}' +
     'body.ps-on #dash button,body.ps-on #dash .chip,body.ps-on #dash select,body.ps-on #dash input,body.ps-on #dash summary{min-height:44px}' +
