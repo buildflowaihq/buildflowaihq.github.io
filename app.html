@@ -565,6 +565,9 @@
 .dash .wxw small{font-size:12px;color:var(--faint)}
 .dash .ev.btv{background:var(--card2)}
 .dk-ptabs{display:none}
+.dk-av{display:none}
+body.ps-on .dash .feed li:has(.dk-av){display:flex;gap:10px;align-items:flex-start}
+body.ps-on .dash .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:13px;font-weight:700}
 body.ps-on .dk-ptabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:0 0 12px}
 body.ps-on .dk-ptabs button{font:inherit;font-size:15px;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:12px 4px;min-height:44px}
 body.ps-on .dk-ptabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
@@ -1077,11 +1080,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var tabs = [['open', 'Open'], ['pre', 'Pre-sale'], ['closed', 'Closed']].filter(function (t) { return t[0] !== 'pre' || S.presale; }).map(function (t) { return '<button role="tab" data-jf="' + t[0] + '" aria-selected="' + (f === t[0]) + '">' + t[1] + ' <span class="n">' + cnt[t[0]] + '</span></button>'; }).join('');
     return '<div class="dk-top"><div><h1>Jobs</h1><p>' + all.length + ' jobs</p></div></div><section class="card"><div class="dk-tabs" role="tablist">' + tabs + '</div><div class="dk-jcards">' + cards + '</div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Job Color</th><th>Job Name</th><th>Street Address</th><th>City</th><th>State</th><th>Zip Code</th><th>Project Manager</th><th>Clients</th><th>Client Phone</th><th>Client Email</th><th>Schedule Status</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
   }
+  function feedAv(t) {   /* initials of who did it (phone view only; hidden on desktop by CSS) */
+    t = String(t || ''); var m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/) || t.match(/^([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)?) (?=[a-z])/);
+    if (!m) return ''; var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
+  }
   function activityGrouped(list, title) {
     var seen = {}, h = '';
     list.forEach(function (a) { (seen[a.date] = seen[a.date] || []).push(a); });
     Object.keys(seen).forEach(function (d) {
-      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li><span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
+      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
     });
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Recent activity from your team') + '</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
   }
@@ -1470,6 +1477,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
+    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = rcptCard() + whereC + actionsHtml(acts) + weekHtml(sch) + (histPart(v, 'docs') || '') + (histPart(v, 'photos') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'comments') || '') + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? activityGrouped(act, 'Activity Feed') : b);
     return jobHead(j) + b;
