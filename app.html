@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072033', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072034', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -149,6 +149,9 @@
   /* The page itself never scrolls: header stays at the top, the chat box at the bottom, and only the
      conversation (or the To-do / Dashboard list) scrolls in between. Height follows the visible area, so the
      iPhone keyboard pushes the box up instead of covering it (see fitToScreen). */
+  body.kb-open .app { transform:translateY(var(--app-top,0px)); }
+  body.ps-on.kb-open .app { height:var(--app-h)!important; padding-bottom:0!important; padding-top:calc(52px + env(safe-area-inset-top,0px)); }
+  body.ps-on.kb-open #psBar { display:none!important; }
   .app { max-width:640px; margin:0 auto; height:var(--app-h, 100dvh); display:flex; flex-direction:column; overflow:hidden;
          padding:max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
   .app.wide { max-width:none; }
@@ -865,7 +868,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612072033";
+(function(){var BUILD="202612072034";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2154,15 +2157,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612072033">
-<script src="auth.js?v=202612072033"></script>
-<script src="bell.js?v=202612072033"></script>
+<link rel="stylesheet" href="finance.css?v=202612072034">
+<script src="auth.js?v=202612072034"></script>
+<script src="bell.js?v=202612072034"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612072033"></script>
+<script src="phoneshell.js?v=202612072034"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612072033"></script>
-<script src="budgetcard.js?v=202612072033"></script>
-<script src="reports.js?v=202612072033"></script>
+<script src="finance.js?v=202612072034"></script>
+<script src="budgetcard.js?v=202612072034"></script>
+<script src="reports.js?v=202612072034"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3848,7 +3851,7 @@ window.dashJobMounted = function (el, job) {
   // Keep the app exactly as tall as what's visible, so the iPhone keyboard never hides the box or scrolls the header away.
   (function fitToScreen() {
     var vv = window.visualViewport, app = document.querySelector('.app');
-    function fit() { var h = vv ? vv.height : window.innerHeight; app.style.setProperty('--app-h', Math.round(h) + 'px'); if (window.scrollY) window.scrollTo(0, 0); }
+    function fit() { var h = vv ? vv.height : window.innerHeight; app.style.setProperty('--app-h', Math.round(h) + 'px'); var kb = !!vv && (window.innerHeight - vv.height > 120); document.body.classList.toggle('kb-open', kb); app.style.setProperty('--app-top', kb ? Math.round(vv.offsetTop) + 'px' : '0px'); if (window.scrollY) window.scrollTo(0, 0); }   /* keyboard open (iPhone): the whole app is exactly the visible part above the keyboard, the bottom tab bar steps aside, and the app follows the visible area if iOS pans the page */
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } window.addEventListener('resize', fit); fit();
   })();
 
