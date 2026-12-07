@@ -475,7 +475,7 @@
   }
   function sync() {
     if (!on) return;
-    var cj0 = curJob(); if (cj0 !== 'all') { restored = true; store('bf-lastjob', cj0); } else if (!restored && jobs().length) { restored = true; var lj = store('bf-lastjob'); if (lj && jobs().some(function (x) { return x.id === lj; }) && window.dashSetJob) { window.dashSetJob(lj); lastHtml = ''; setTimeout(sync, 300); } }   /* open on the job you were last working on */
+    /* the last job is remembered by the app itself (dash code in app.html), same for desktop and phone */
     var n = $('psJobName'); if (n) n.textContent = jobName();
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
     if (lb) lb.textContent = (view === 'sched' || view === 'itemd') ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
