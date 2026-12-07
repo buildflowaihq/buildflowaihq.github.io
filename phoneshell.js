@@ -63,8 +63,8 @@
     '#psBar .ps-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E8796E;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
     '.psp-card{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px 16px;margin-bottom:12px}' +
     '.psp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px}.psp-h b{font-size:20px}' +
-    '.psp-seg{display:flex;background:#1F2226;border:1px solid #33373D;border-radius:999px;padding:3px;margin-bottom:12px}' +
-    '.psp-seg button{flex:1;border:0;background:none;color:#A9A79F;border-radius:999px;padding:10px 4px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}' +
+    '.psp-seg{display:flex;background:#1F2226;border:1px solid #33373D;border-radius:999px;padding:2px;margin-bottom:10px}' +
+    '.psp-seg button{flex:1;border:0;background:none;color:#A9A79F;border-radius:999px;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:34px}' +
     '.psp-seg button.on{background:#F1EEE6;color:#16181B;font-weight:600}' +
     '.psp-btn{min-height:44px;padding:0 16px;border-radius:12px;background:#B4EE3A;color:#15180F;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer}' +
     '.psp-nudge{display:block;width:100%;text-align:left;background:#1F2226;border:1px dashed #5E7A2A;border-radius:14px;padding:12px 14px;margin-bottom:12px;font:inherit;font-size:14px;color:#B4EE3A;min-height:48px;cursor:pointer}' +
@@ -173,7 +173,7 @@
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
     var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
     var one = d.jobName ? d.jobName : '';
-    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chips-row">' + String(d.jinfo.client).split(/\s*(?:,| & | and )\s*/).filter(Boolean).map(function (c) { return '<span class="psp-chip">' + esc(c) + '</span>'; }).join('') + '</div>' : ''), 'Job details', 'pg:det');
+    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.pm ? '<div class="psp-muted" style="display:block">Project manager: ' + esc(d.jinfo.pm) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chips-row">' + String(d.jinfo.client).split(/\s*(?:,| & | and )\s*/).filter(Boolean).map(function (c) { return '<span class="psp-chip">' + esc(c) + '</span>'; }).join('') + '</div>' : ''), 'Job details', 'pg:det');
     else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
     var mt = (window.bfMyTodos ? window.bfMyTodos(curJob()) : []).slice(0, 4);
     h += card('My To-dos', mt.length ? mt.map(function (t) { return '<button type="button" class="psp-task" data-ps-act="todo"><small>' + esc(t.jobName || 'Not tied to a job') + '</small><b>' + esc(t.title) + '</b><span class="psp-muted" style="display:block">' + esc((t.due ? 'Due ' + fmt(t.due, { month: 'short', day: 'numeric' }) : 'No deadline') + (t.from ? ' · from ' + t.from : '')) + '</span></button>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
