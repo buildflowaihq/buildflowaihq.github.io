@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072030', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072031', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612072030";
+(function(){var BUILD="202612072031";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2154,15 +2154,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612072030">
-<script src="auth.js?v=202612072030"></script>
-<script src="bell.js?v=202612072030"></script>
+<link rel="stylesheet" href="finance.css?v=202612072031">
+<script src="auth.js?v=202612072031"></script>
+<script src="bell.js?v=202612072031"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612072030"></script>
+<script src="phoneshell.js?v=202612072031"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612072030"></script>
-<script src="budgetcard.js?v=202612072030"></script>
-<script src="reports.js?v=202612072030"></script>
+<script src="finance.js?v=202612072031"></script>
+<script src="budgetcard.js?v=202612072031"></script>
+<script src="reports.js?v=202612072031"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2611,23 +2611,23 @@ window.dashJobMounted = function (el, job) {
 
     // ----- engine 1: the phone's live speech recognition (interim words as you speak) -----
     function srEngine(my, onDead) {
-      var rec = null, alive = false, base = box.value.trim() ? box.value.trim() + ' ' : '', said = '', timer = 0, dead = false, closing = false;
+      var rec = null, alive = false, gotText = false, base = box.value.trim() ? box.value.trim() + ' ' : '', said = '', timer = 0, dead = false, closing = false;
       function listen() {
         if (my !== gen || dead) return;
         var r = new SR(); rec = r; r.lang = 'en-US'; r.continuous = false; r.interimResults = true; said = '';
-        var sign = function () { alive = true; clearTimeout(timer); };
+        var sign = function () { alive = true; };
         r.onaudiostart = sign; r.onspeechstart = sign;
         r.onresult = function (e) {
           if (my !== gen && !closing) return; sign();
           var fin = '', mid = ''; for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else mid += e.results[i][0].transcript; }
-          said = (fin + mid).trim(); put(base, said);
+          said = (fin + mid).trim(); if (said) { gotText = true; clearTimeout(timer); } put(base, said);
         };
         r.onerror = function (e) { if (my !== gen || dead) return; if (e.error === 'no-speech' || e.error === 'aborted') return; kill(); onDead(e.error); };
         r.onend = function () { if (my !== gen || dead) return; if (said) base = join(base, said) + ' '; said = ''; if (on) setTimeout(listen, 120); };
         try { r.start(); } catch (x) { kill(); onDead('start'); }
       }
       function kill() { dead = true; clearTimeout(timer); var r = rec; rec = null; if (r) { try { r.abort(); } catch (x) { } } }
-      timer = setTimeout(function () { if (!alive && !dead && my === gen) { kill(); onDead('silent'); } }, 3500);   // no sign of life: hand over to the recorder
+      timer = setTimeout(function () { if (!gotText && !dead && my === gen) { kill(); onDead('silent'); } }, 6000);   // no words typed yet (iPad/iPhone Safari can say it is listening and never deliver words): hand over to the recorder
       listen();
       return { stop: function () { closing = true; dead = true; clearTimeout(timer); var r = rec; rec = null; if (r) { try { r.stop(); } catch (x) { } } }, cancel: kill };
     }
@@ -2682,10 +2682,11 @@ window.dashJobMounted = function (el, job) {
         if (!canRec) { setOn(false); engine = null; note('Talking to type isn\'t available here. Try Safari or Chrome.'); return; }
         engine = recEngine(my, function (w) { if (my !== gen) return; setOn(false); engine = null; note(w === 'not-allowed' ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
       }
-      if (SR && !/[?&]servervoice=1/.test(location.search)) engine = srEngine(my, recorderFallback); else recorderFallback('none');
+      var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // Apple's live speech recognition is unreliable (esp. inside the phone frame): iPhone/iPad go straight to server typing
+      if (SR && !ios && !/[?&]servervoice=1/.test(location.search)) engine = srEngine(my, recorderFallback); else recorderFallback('none');
     }
     function end() { var e = engine; engine = null; setOn(false); if (e) { try { e.stop(); } catch (x) { } } var g = gen; setTimeout(function () { if (gen === g) gen++; }, 2500); }
-    mic.onclick = function () { if (on) end(); else begin(); };
+    mic.onclick = function () { if (on || engine) end(); else begin(); };   // a tap always stops a mic that looks pressed
     return function () { gen++; var e = engine; engine = null; setOn(false); if (e) { try { e.cancel(); } catch (x) { } } note(''); };
   }
   stopMic = dictate($('mic'), box, $('hint'));
