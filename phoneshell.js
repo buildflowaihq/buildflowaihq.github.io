@@ -190,8 +190,7 @@
   function schedHtml(d) {
     var h = '<div class="psp-h"><b>Schedule</b><button type="button" class="psp-btn" data-ps-act="sayj:Add to the schedule| on ">+ Add item</button></div>' +
       '<div class="psp-seg"><button type="button" data-ps-act="pg:sched">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
-      '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">This week</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>' +
-      '<button type="button" class="psp-nudge" data-ps-act="say:Move ">Faster: tap the mic and say "move framing to Thursday".</button>';
+      '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">This week</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>';
     var end = sRange === 'week' ? weekEnd(d.today) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
     var items = d.sched.filter(function (e) { return (e.end || e.date) >= d.today && e.date <= end; }).sort(function (a, b) { var x = a.date < d.today ? d.today : a.date, y = b.date < d.today ? d.today : b.date; return x < y ? -1 : x > y ? 1 : 0; });
     if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled in this range.</div>';
