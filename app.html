@@ -40,7 +40,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612070300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612070305', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -274,8 +274,8 @@
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
   .ideamod .err { color:#b00020; font-size:14px; }
   @media (max-height:520px) { .ideamod textarea { min-height:90px; } .ideamod .box { padding:10px 14px 12px; } .ideamod p { display:none; } }
-  .newchat { display:none; flex:none; width:40px; height:40px; border-radius:50%; background:var(--card); border:1.5px solid var(--line); color:var(--muted); cursor:pointer; align-items:center; justify-content:center; }
-  .app:has(.chat.talking:not([hidden])) .newchat { display:flex; }   /* New chat sits in the header, only once a chat has started */
+  .chatbar { display:none; justify-content:flex-end; gap:8px; padding:2px 0 4px; } .ocrow { display:block; width:100%; text-align:left; padding:10px 4px; border:0; border-top:1px solid var(--line); background:transparent; color:inherit; font:inherit; cursor:pointer; } .ocrow b { display:block; font-weight:600; font-size:16px; } .ocrow small { color:var(--muted); font-size:13px; } .chat.talking .chatbar { display:flex; }
+  .newchat { display:flex; align-items:center; gap:6px; height:36px; padding:0 14px 0 11px; border-radius:999px; background:var(--card); border:1.5px solid var(--line); color:var(--ink); font-size:15px; cursor:pointer; }   /* a labeled button above the conversation, once a chat has started (a bare icon in the header was not recognizable) */
 
   /* the box (composer) */
   .dock { padding:6px 0 max(12px, env(safe-area-inset-bottom)); background:var(--bg); }
@@ -759,7 +759,6 @@
       <a id="tabOwner" class="ownerTab" href="https://claude.ai/artifact/DP2UrvnCcBbyLDq4NuEPYz" target="_blank" rel="noopener" hidden>Desk</a>
     </div>
     <span class="spacer"></span>
-    <button class="newchat" id="newchat" type="button" aria-label="New chat" title="New chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
     <button class="call" id="call" type="button" aria-label="Switch view"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="lbl">Phone</span></button>
   </div>
   <div class="alertcard" id="alerts" hidden>
@@ -776,6 +775,7 @@
       <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
       <button type="button" class="recA ideaCard" id="ideaCard" hidden><span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span><b>Suggest an idea</b><small id="ideaCardSub">How could BuildFlowAI work better for you?</small></span></button>
     </div>
+    <div class="chatbar"><button class="newchat oldchats" id="oldchats" type="button" aria-label="Earlier chats"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Earlier</button><button class="newchat" id="newchat" type="button" aria-label="Start a new chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button></div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
       <form id="f" novalidate>
@@ -866,7 +866,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612070300";
+(function(){var BUILD="202612070305";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2134,15 +2134,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612070300">
-<script src="auth.js?v=202612070300"></script>
-<script src="bell.js?v=202612070300"></script>
+<link rel="stylesheet" href="finance.css?v=202612070305">
+<script src="auth.js?v=202612070305"></script>
+<script src="bell.js?v=202612070305"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612070300"></script>
+<script src="phoneshell.js?v=202612070305"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612070300"></script>
-<script src="budgetcard.js?v=202612070300"></script>
-<script src="reports.js?v=202612070300"></script>
+<script src="finance.js?v=202612070305"></script>
+<script src="budgetcard.js?v=202612070305"></script>
+<script src="reports.js?v=202612070305"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2197,7 +2197,7 @@ window.dashJobMounted = function (el, job) {
   // ---------- chat history (kept on this device) ----------
   var hist = []; try { hist = JSON.parse(store(HKEY) || '[]'); } catch (e) { hist = []; }
   var reqState = {}; try { reqState = JSON.parse(localStorage.getItem('abf_reqstate') || '{}'); } catch (e) { reqState = {}; }
-  function save() { store(HKEY, JSON.stringify(hist.slice(-60))); }
+  var save = function () { store(HKEY, JSON.stringify(hist.slice(-60))); };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fileIcon(kind) { var d = document.createElement('div'); d.className = 'ficon'; d.textContent = kind === 'pdf' ? 'PDF' : 'IMAGE'; return d; }
   function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : ''; }
@@ -2365,7 +2365,51 @@ window.dashJobMounted = function (el, job) {
     $('msgs').scrollTop = $('msgs').scrollHeight; window.scrollTo(0, document.body.scrollHeight);
   }
   redraw();
-  $('newchat').onclick = function () { hist = []; save(); redraw(); $('what').focus(); };
+  // ---------- chats follow the person to any device (the server copy is private to this one signed-in person) ----------
+  var CID_K = HKEY + '_id', ST_K = HKEY + '_sync', cid = store(CID_K) || '', syncT = store(ST_K) || '', dirty = false, pushT = 0, pulling = false, past = [];
+  var myH = function () { return { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }; };
+  function setSync(id, t) { if (id) { cid = id; store(CID_K, id); } if (t) { syncT = t; store(ST_K, t); } }
+  function push() {
+    clearTimeout(pushT); if (!key) return Promise.resolve();
+    if (!hist.length && !cid) { dirty = false; return Promise.resolve(); }
+    dirty = false;
+    return fetch(CHAT + '/api/mychat', { method: 'POST', headers: myH(), body: JSON.stringify({ id: cid, hist: hist.slice(-60) }) })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.ok) { setSync(d.id, d.updated); past = d.convs || past; } else dirty = true; }).catch(function () { dirty = true; });
+  }
+  function pullChat(force) {
+    if (!key || pulling || busy) return Promise.resolve(); pulling = true;
+    return fetch(CHAT + '/api/mychat', { headers: myH(), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      pulling = false; if (!d) return; past = d.convs || [];
+      if (dirty) { return push(); }   // changes made here and not yet sent win
+      if (d.conv && d.conv.hist && d.conv.hist.length && (d.conv.id !== cid || (d.conv.updated || '') > syncT)) {
+        if (busy) return; hist = d.conv.hist; setSync(d.conv.id, d.conv.updated); store(HKEY, JSON.stringify(hist.slice(-60))); redraw();
+      } else if (!d.conv && hist.length) { return push(); }   // first time: upload what this device has
+    }).catch(function () { pulling = false; });
+  }
+  var _save = save; save = function () { _save(); dirty = true; clearTimeout(pushT); pushT = setTimeout(push, 1200); };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (dirty) push(); } else pullChat(); }); window.addEventListener('focus', function () { pullChat(); });
+  pullChat();
+  $('newchat').onclick = function () {
+    var done = dirty || hist.length ? push() : Promise.resolve();
+    hist = []; store(HKEY, '[]'); redraw(); $('what').focus();
+    done.then(function () { return fetch(CHAT + '/api/mychat/new', { method: 'POST', headers: myH(), body: '{}' }); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.id) { setSync(d.id, ''); past = d.convs || past; } else cid = ''; }).catch(function () { cid = ''; });
+  };
+  $('oldchats').onclick = function () {
+    var o = document.createElement('div'); o.className = 'ideamod'; o.setAttribute('role', 'dialog');
+    function draw(list) {
+      o.innerHTML = '<div class="box"><h2>Earlier chats</h2><p>Only you can see these. They follow you to your other devices.</p>' +
+        (list.filter(function (c) { return c.n > 0; }).length ? list.filter(function (c) { return c.n > 0; }).map(function (c) { return '<button type="button" class="ocrow" data-id="' + esc(c.id) + '"><b>' + esc(c.title || 'Chat') + '</b><small>' + esc(new Date(c.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</small></button>'; }).join('') : '<p>No earlier chats yet.</p>') +
+        '<div class="acts"><button type="button" data-x="1">Close</button></div></div>';
+    }
+    draw(past); document.body.appendChild(o);
+    fetch(CHAT + '/api/mychat', { headers: myH(), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.convs) { past = d.convs; draw(past); } }).catch(function () { });
+    o.onclick = function (e) {
+      if (e.target === o || e.target.closest('[data-x]')) { o.remove(); return; }
+      var b = e.target.closest('[data-id]'); if (!b || busy) return;
+      push().then(function () { return fetch(CHAT + '/api/mychat?id=' + encodeURIComponent(b.getAttribute('data-id')), { headers: myH(), cache: 'no-store' }); }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d && d.conv) { hist = d.conv.hist || []; setSync(d.conv.id, ''); store(HKEY, JSON.stringify(hist.slice(-60))); redraw(); dirty = true; push(); } o.remove(); }).catch(function () { o.remove(); });
+    };
+  };
 
   // ---------- files ----------
   var picked = [];
