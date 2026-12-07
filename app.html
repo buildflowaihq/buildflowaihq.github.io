@@ -201,10 +201,10 @@
   /* ---------- Chat ---------- */
   .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
   .hello { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px 0 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }   /* scrolls when the keyboard shrinks the screen, so the Ask box is always reachable */
-  .hello { justify-content:safe center; }
+  .hello > :first-child { margin-top:auto; } .hello > :last-child { margin-bottom:auto; }
   @media (max-height:640px) { .hello img { display:none; } .hello h1 { font-size:22px; margin-bottom:8px; } }
-  .hello img { width:min(200px, 54vw); height:auto; display:block; margin:0 auto 14px; }
-  .hello h1 { font-size:26px; font-weight:600; margin:0 0 6px; text-align:center; } .hello .hsub { margin:0; text-align:center; color:var(--muted); font-size:15px; }
+  .hello img { width:min(230px, 62vw); height:auto; display:block; margin:0 auto 18px; }
+  .hello h1 { font-size:28px; font-weight:600; margin:0 0 14px; }
   .chat.talking .hello { display:none; }
   .msgs { display:none; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:6px 0 12px; }
   .chat.talking .msgs { display:block; }
@@ -772,7 +772,7 @@
     <div class="hello">
       <img src="icons/logo.png" alt="BuildFlowAI, AI Business Builder">
       <h1>Ask BuildFlowAI</h1>
-      <p class="hsub">Type a question, or tap the mic and talk.</p>
+      <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
@@ -793,7 +793,6 @@
         </div>
         <button class="newchat" id="newchat" type="button">Clear chat</button>
         <div class="plusmenu" id="plusMenu" hidden>
-          <a class="pmrec" href="#record" data-rec><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Record a meeting</a>
           <button type="button" class="pmrec" id="oldchats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Earlier chats</button>
           <button type="button" id="camBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
           <button type="button" id="addBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Photos or files</button>
