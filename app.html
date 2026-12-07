@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612070605', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612070615', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -201,10 +201,10 @@
   /* ---------- Chat ---------- */
   .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
   .hello { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px 0 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }   /* scrolls when the keyboard shrinks the screen, so the Ask box is always reachable */
-  .hello { justify-content:safe center; }
+  .hello > :first-child { margin-top:auto; } .hello > :last-child { margin-bottom:auto; }
   @media (max-height:640px) { .hello img { display:none; } .hello h1 { font-size:22px; margin-bottom:8px; } }
-  .hello img { width:min(200px, 54vw); height:auto; display:block; margin:0 auto 14px; }
-  .hello h1 { font-size:26px; font-weight:600; margin:0 0 6px; text-align:center; } .hello .hsub { margin:0; text-align:center; color:var(--muted); font-size:15px; }
+  .hello img { width:min(230px, 62vw); height:auto; display:block; margin:0 auto 18px; }
+  .hello h1 { font-size:28px; font-weight:600; margin:0 0 14px; }
   .chat.talking .hello { display:none; }
   .msgs { display:none; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:6px 0 12px; }
   .chat.talking .msgs { display:block; }
@@ -772,7 +772,7 @@
     <div class="hello">
       <img src="icons/logo.png" alt="BuildFlowAI, AI Business Builder">
       <h1>Ask BuildFlowAI</h1>
-      <p class="hsub">Type a question, or tap the mic and talk.</p>
+      <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
@@ -793,7 +793,6 @@
         </div>
         <button class="newchat" id="newchat" type="button">Clear chat</button>
         <div class="plusmenu" id="plusMenu" hidden>
-          <a class="pmrec" href="#record" data-rec><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Record a meeting</a>
           <button type="button" class="pmrec" id="oldchats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Earlier chats</button>
           <button type="button" id="camBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
           <button type="button" id="addBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Photos or files</button>
@@ -866,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612070605";
+(function(){var BUILD="202612070615";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2134,15 +2133,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612070605">
-<script src="auth.js?v=202612070605"></script>
-<script src="bell.js?v=202612070605"></script>
+<link rel="stylesheet" href="finance.css?v=202612070615">
+<script src="auth.js?v=202612070615"></script>
+<script src="bell.js?v=202612070615"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612070605"></script>
+<script src="phoneshell.js?v=202612070615"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612070605"></script>
-<script src="budgetcard.js?v=202612070605"></script>
-<script src="reports.js?v=202612070605"></script>
+<script src="finance.js?v=202612070615"></script>
+<script src="budgetcard.js?v=202612070615"></script>
+<script src="reports.js?v=202612070615"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
