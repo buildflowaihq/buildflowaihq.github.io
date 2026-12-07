@@ -225,11 +225,13 @@
     return '';   /* Home and Schedule are on the bottom bar now; Daily Logs has its card, the + sheet and More */
     return '<div class="psp-seg psp-dt">' + [['home', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs']].map(function (x) { return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-ps-act="view:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
+  var tdAsked = false;
   function paint() {
     document.body.classList.toggle('ps-view', !!view && on);
     var pg = $('psPage'); if (!pg || !on) return;
     if (!view) { lastHtml = ''; return; }
     var d = data(); if (!d) { if (lastHtml !== 'x') { pg.innerHTML = '<div class="psp-card psp-muted">Loading…</div>'; lastHtml = 'x'; } return; }
+    if (view === 'home' && !tdAsked && window.bfLoadTodos) { tdAsked = true; try { var pr = window.bfLoadTodos(); if (pr && pr.then) pr.then(function () { lastHtml = ''; paint(); }); } catch (e) { } }   // My Tasks needs the to-do list; load it once instead of waiting for the To-do tab
     var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
     html = dashTabs() + html;
     var key = view + '|' + html;

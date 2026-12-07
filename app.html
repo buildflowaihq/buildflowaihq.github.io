@@ -3464,6 +3464,7 @@ window.dashJobMounted = function (el, job) {
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   // The signed-in person's open to-dos for one job (or all jobs), for the phone Dash "My Tasks" card.
+  window.bfLoadTodos = function () { return loadTodos(); };   // lets the phone Home load the list without opening the To-do tab
   window.bfMyTodos = function (jb) {
     var jobs = (window.dashJobs && window.dashJobs()) || [], strip = function (x) { return String(x || '').toLowerCase().replace(/\b(ave|st|rd|dr|blvd|ln|w|e|n|s)\b\.?/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
     var jobOf = function (t) { var txt = ' ' + strip((t.job || '') + ' ' + (t.title || '')) + ' ', hit = jobs.filter(function (j) { var k = strip(j.name); return k && txt.indexOf(' ' + k + ' ') >= 0; })[0]; return hit ? { id: hit.id, name: hit.name } : { id: '', name: String(t.job || '') }; };
