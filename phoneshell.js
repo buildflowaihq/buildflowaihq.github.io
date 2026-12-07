@@ -188,6 +188,8 @@
     'body.ps-on #dash table.ps-cards td:first-child{font-size:16px;font-weight:700;justify-content:flex-start;text-align:left}' +
     'body.ps-on #dash table.ps-cards td.ps-nil,body.ps-on #dash table.ps-cards td:empty{display:none}' +
     'body.ps-on #dash table.ps-cards tr:not(.ps-open) td.ps-extra{display:none}' +
+    'body.ps-on #dash table.ps-cards tr[hidden]{display:none!important}body.ps-on #dash table.ps-cards tr[data-psg]:not(.ps-gshow){display:none}' +
+    'body.ps-on #dash table.ps-cards tr.ps-gh{cursor:pointer;flex-direction:row;justify-content:space-between;align-items:center}body.ps-on #dash table.ps-cards tr.ps-gh td:first-child::after{content:"  \u25B8";color:#B5F03A}body.ps-on #dash table.ps-cards tr.ps-gh.ps-gopen td:first-child::after{content:"  \u25BE"}' +
     'body.ps-on #dash .ps-morebtn{align-self:flex-start;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #33373D;background:none;color:#B4EE3A;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     'body.ps-on .app{padding-bottom:0!important}body.ps-on #dash-main{padding:8px 4px 24px}body.ps-on #dash .card.dk-sch{padding:0;border:0;background:transparent;border-radius:0}body.ps-on #dash .dk-schf{display:block;width:100%;height:calc(var(--app-h,100dvh) - 150px);min-height:480px;border-radius:12px}' +
     /* Invoices and payments on the phone (same functions as desktop, laid out for a thumb) */
@@ -554,12 +556,13 @@
       var qbp = root.querySelectorAll('details.bf-qbp:not([data-psq])'); for (var qi = 0; qi < qbp.length; qi++) { qbp[qi].setAttribute('data-psq', '1'); qbp[qi].removeAttribute('open'); }   /* QuickBooks panel starts folded on the phone; Show/Hide still works */
       var tbs = root.querySelectorAll('table');
       for (var i = 0; i < tbs.length; i++) {
-        var t = tbs[i], ths = t.querySelectorAll('thead th'); if (!ths.length || t.classList.contains('bf-click')) continue;
+        var t = tbs[i], ths = t.querySelectorAll(':scope > thead > tr > th'); if (!ths.length || t.classList.contains('bf-click')) continue;   /* direct children only: a table nested in a row (estimate items under a cost code) must not add its headers to the outer table */
         var labs = []; for (var k = 0; k < ths.length; k++) labs.push((ths[k].textContent || '').trim());
         t.classList.add('ps-cards');
-        var rows = t.querySelectorAll('tbody tr');
+        var rows = t.querySelectorAll(':scope > tbody > tr'), estGrp = !t.querySelector('[data-bf-grp]') && t.querySelector(':scope > tbody > tr.grp') && rows.length > 6, gi = -1;
         for (var r = 0; r < rows.length; r++) {
           var tr = rows[r]; if (tr.getAttribute('data-psc') === '1') continue; tr.setAttribute('data-psc', '1');
+          if (estGrp) { if (tr.classList.contains('grp') && tr.children.length <= 3 && rows[r + 1] && rows[r + 1].children.length >= 6) { gi++; tr.classList.add('ps-gh'); tr.setAttribute('data-psgh', gi); } else if (gi >= 0 && tr.children.length >= 6) tr.setAttribute('data-psg', gi); else gi = -1; }   /* estimate groups: tap a group to open its lines */
           var tds = tr.children, shown = 0, aligned = tds.length === labs.length, gotTotal = false;
           for (var c = 0; c < tds.length; c++) {
             var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
@@ -579,6 +582,7 @@
     cardObs = new MutationObserver(function () { clearTimeout(cardT); cardT = setTimeout(cardify, 120); });
     cardObs.observe(root, { childList: true, subtree: true }); cardify();
   }
+  document.addEventListener('click', function (e) { var h = e.target && e.target.closest && e.target.closest('tr.ps-gh'); if (!h) return; var n = h.getAttribute('data-psgh'), tb = h.parentNode, open = !h.classList.contains('ps-gopen'); h.classList.toggle('ps-gopen', open); var ls = tb.querySelectorAll('tr[data-psg="' + n + '"]'); for (var i = 0; i < ls.length; i++) ls[i].classList.toggle('ps-gshow', open); }, true);
   document.addEventListener('click', function (e) { var g = e.target && e.target.closest && e.target.closest('[data-ps-qtog]'); if (!g) return; e.preventDefault(); e.stopPropagation(); var q = g.parentElement; q.classList.toggle('ps-open'); g.textContent = q.classList.contains('ps-open') ? 'Close' : '+ New'; }, true);
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-ps-more]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var tr = b.closest('tr'); if (tr) { tr.classList.toggle('ps-open'); b.textContent = tr.classList.contains('ps-open') ? 'Less' : 'More'; } }, true);
   function apply() {
