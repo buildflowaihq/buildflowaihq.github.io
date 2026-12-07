@@ -479,14 +479,14 @@
         var rows = t.querySelectorAll('tbody tr');
         for (var r = 0; r < rows.length; r++) {
           var tr = rows[r]; if (tr.getAttribute('data-psc') === '1') continue; tr.setAttribute('data-psc', '1');
-          var tds = tr.children, shown = 0;
+          var tds = tr.children, shown = 0, aligned = tds.length === labs.length, gotTotal = false;
           for (var c = 0; c < tds.length; c++) {
-            var td = tds[c], txt = (td.textContent || '').trim();
-            if (c > 0 && !td.hasAttribute('data-l') && labs[c]) td.setAttribute('data-l', labs[c]);
-            if (c > 0 && (!txt || /^[-\u2013\u2014]{1,2}$/.test(txt)) && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
-            else if (c > 0) { shown++; if (shown > 4) td.classList.add('ps-extra'); }
+            var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
+            if (c > 0 && !td.hasAttribute('data-l')) { if (aligned && labs[c]) td.setAttribute('data-l', labs[c]); else if (!nil && !gotTotal) { td.setAttribute('data-l', 'Total'); gotTotal = true; } }
+            if (c > 0 && nil && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
+            else if (c > 0) { if (/^(cost code|code)$/i.test(td.getAttribute('data-l') || '')) { td.classList.add('ps-extra'); continue; } shown++; if (shown > 4) td.classList.add('ps-extra'); }
           }
-          if (shown > 4) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
+          if (tr.querySelector('td.ps-extra') && !tr.querySelector('.ps-morebtn')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
         }
       }
     } catch (e) { }
