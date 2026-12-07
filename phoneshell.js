@@ -16,7 +16,7 @@
   if (qs) { if (qs[1] === '1') { store(KEY, '1'); sess(KEY, null); } else sess(KEY, '0'); }
   if (store(KEY) === '0') store(KEY, null);   /* an old saved off flag from earlier builds is dropped */
 
-  function narrow() { return window.innerWidth <= 720; }
+  function narrow() { if (window.innerWidth <= 720) return true; try { return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500; } catch (e) { return false; } }   /* a real phone is a phone even when its browser asks for the desktop site (same test as the app's realPhone) */
   function me() { var m = String(window.__bfMe || '').toLowerCase(); if (m) return m; try { var c = JSON.parse(localStorage.getItem('abf_me') || 'null'); return String((c && c.me) || '').toLowerCase(); } catch (e) { return ''; } }
   function wanted() {
     if (sess(KEY) === '0') return false; var o = store(KEY); if (o === '1') return true;
