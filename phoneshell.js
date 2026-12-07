@@ -39,7 +39,7 @@
   function weekEnd(s) { var d = parse(s), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return iso(d); }
 
   var CSS = '' +
-    'body.ps-on .app>.top,body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #plus{display:none!important}body.ps-on.ps-ask #psMic{display:none}' +
+    'body.ps-on:not(.ps-ask) .app>.top,body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on:not(.ps-ask) #plus{display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop,body.ps-on.ps-ask .top .tabs,body.ps-on.ps-ask #call{display:none!important}body.ps-on.ps-ask #psBar .ps-plus{visibility:hidden}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
     '#psTop,#psBar,#psPage{display:none}' +
