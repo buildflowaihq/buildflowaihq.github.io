@@ -98,15 +98,20 @@
     o.innerHTML = '<div class="c">' + inner + '</div>'; return o;
   }
   function setMsg(t, bad) { var m = document.querySelector('#si .msg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); location.replace(u.pathname + (u.search || '') + u.hash); }
+  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); u.searchParams.delete('gmode'); u.searchParams.delete('gerr'); location.replace(u.pathname + (u.search || '') + u.hash); }
 
   function loadGsi(cid, cb) {
     if (window.google && google.accounts && google.accounts.id) return cb();
     var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = cb; s.onerror = function () { }; document.head.appendChild(s);
   }
+    // Where Google's pop-up sign-in does not work (Chrome and other browsers on iPhone, in-app browsers such as a link opened from another app), use Google's full-page sign-in instead. Only offered once the server says its address is registered with Google.
+  function needsFullPage() { var ua = navigator.userAgent || ''; return (/iPhone|iPad|iPod/.test(ua) && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) || /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(ua); }
+  function gMode() { return q.get('gmode') || (needsFullPage() ? 'redirect' : 'popup'); }
+  function randNonce() { try { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); } }
   function showSignIn(note) {
+    if (!note && q.get('gerr')) note = q.get('gerr') === 'notset' ? 'This Google account is not set up yet. Ask the company owner to add you.' : 'Google sign-in did not check out. Try again, or use the email link below.';
     try { var sn = sessionStorage.getItem('abf_note'); if (sn) { sessionStorage.removeItem('abf_note'); note = note || sn; } } catch (e) { }
-    overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or</div>' +
+    overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or get a sign-in link by email</div>' +
       '<input id="si-e" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"><button class="go" id="si-b" type="button">Email me a link</button><div class="msg" role="status"></div>');
     var email = document.getElementById('si-e');
     document.getElementById('si-b').onclick = function () {
@@ -119,11 +124,15 @@
       if (!c.google_client_id) return;
       loadGsi(c.google_client_id, function () {
         try {
-          google.accounts.id.initialize({ client_id: c.google_client_id, callback: function (resp) {
+          var full = c.google_redirect_uri && gMode() === 'redirect';
+          var init = { client_id: c.google_client_id, callback: function (resp) {
             setMsg('Checking…');
             fetch(CHAT + '/api/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) })
               .then(function (r) { return r.json(); }).then(function (d) { if (d.token) done(d.token); else setMsg(d.error || 'Sign-in did not work.', true); }).catch(function () { setMsg('Could not reach the server.', true); });
-          } });
+          } };
+          if (full) { var rn = randNonce(); st('abf_rn', rn); init.ux_mode = 'redirect'; init.login_uri = c.google_redirect_uri; init.nonce = rn; delete init.callback; }
+          google.accounts.id.initialize(init);
+          if (c.google_redirect_uri) { var alt = document.createElement('p'); alt.className = 'note'; alt.style.cssText = 'text-align:center;font-size:13px;margin:8px 0 0'; var al = document.createElement('a'); al.href = '#'; al.textContent = full ? 'Google pop-up instead' : 'Google not working? Try the full-page way'; al.onclick = function (ev) { ev.preventDefault(); var u = new URL(location.href); u.searchParams.set('gmode', full ? 'popup' : 'redirect'); u.searchParams.delete('gerr'); location.href = u.pathname + u.search + u.hash; }; alt.appendChild(al); var g = document.getElementById('si-g'); g.parentNode.insertBefore(alt, g.nextSibling); }
           google.accounts.id.renderButton(document.getElementById('si-g'), { theme: 'filled_black', size: 'large', text: 'signin_with', width: 280 });
           if (c.email_link) document.getElementById('si-or').hidden = false;
         } catch (e) { }
@@ -139,8 +148,8 @@
   if (code) {
     document.addEventListener('DOMContentLoaded', function () {
       overlay('<h1>Signing you in…</h1><div class="msg" role="status"></div>');
-      fetch(CHAT + '/api/auth/link/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code }) })
-        .then(function (r) { return r.json(); }).then(function (d) { if (d.token) done(d.token); else { var u = new URL(location.href); u.searchParams.delete('login'); history.replaceState(null, '', u.pathname + u.search); showSignIn(d.error || 'That link has expired or was already used.'); } })
+      fetch(CHAT + '/api/auth/link/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code, nonce: st('abf_rn') || '' }) })
+        .then(function (r) { return r.json(); }).then(function (d) { st('abf_rn', null); if (d.token) done(d.token); else { var u = new URL(location.href); u.searchParams.delete('login'); history.replaceState(null, '', u.pathname + u.search); showSignIn(d.error || 'That link has expired or was already used.'); } })
         .catch(function () { showSignIn('Could not reach the server. Try again.'); });
     });
   } else if (!tok()) {
