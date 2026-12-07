@@ -1466,7 +1466,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function btCard(title, rows, empty, link, attr) {   /* phone Home card in BT's structure: bold title, plain rows, empty line, "View ..." link */
     return '<section class="card dk-bt"><h3>' + esc(title) + '</h3>' + (rows.length ? rows.join('') : '<p class="dk-bt-e">' + esc(empty) + '</p>') + (link ? '<button type="button" class="dk-bt-v" ' + attr + '>' + esc(link) + '</button>' : '') + '</section>';
   }
-  function btDate(a, z) {   /* "Dec 2 - 11" in one month, "Dec 30 - Jan 2" across months */
+  function btRange(a, z) {   /* "Dec 2 - 11" in one month, "Dec 30 - Jan 2" across months */
     var f = function (x) { return dayName(x, { month: 'short', day: 'numeric' }); };
     if (!z || z === a) return f(a);
     return a.slice(0, 7) === z.slice(0, 7) ? f(a) + ' - ' + z.slice(8).replace(/^0/, '') : f(a) + ' - ' + f(z);
@@ -1476,10 +1476,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
     var up = d.sched.filter(function (e) { return (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
       var len = Math.round((new Date(e.end + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1, k = Math.round((new Date(td + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1;
-      var when = e.end !== e.date ? btDate(e.date, e.end) + (k > 0 && k <= len ? ' (Day ' + k + ' of ' + len + ')' : '') : btDate(e.date) + (e.time ? ' · ' + e.time : '');
+      var when = e.end !== e.date ? btRange(e.date, e.end) + (k > 0 && k <= len ? ' (Day ' + k + ' of ' + len + ')' : '') : btRange(e.date) + (e.time ? ' · ' + e.time : '');
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
-    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + (f.by ? 'Uploaded by ' + esc(f.by) + ' ' : '') + (f.date ? 'on ' + esc(btDate(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
+    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + (f.by ? 'Uploaded by ' + esc(f.by) + ' ' : '') + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
     var msg = d.msgs.map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span>' + esc(m.text) + '</span></div>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
