@@ -189,7 +189,7 @@
     return h;
   }
   function schedHtml(d) {
-    var h = '<div class="psp-h"><b>Schedule</b><button type="button" class="psp-btn" data-ps-act="sayj:Add to the schedule| on ">+ Add item</button></div>' +
+    var h = '<div class="psp-h"><b>Schedule</b></div>' +
       '<div class="psp-seg"><button type="button" data-ps-act="pg:sched">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
       '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">This week</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>';
     var end = sRange === 'week' ? weekEnd(d.today) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
@@ -208,8 +208,8 @@
     return h + out;
   }
   function logsHtml(d) {
-    var h = '<div class="psp-h"><b>Daily Logs</b><button type="button" class="psp-btn" data-ps-act="compose">+ New log</button></div>';
-    if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap + New log, or say it to Ask BF.</div>';
+    var h = '<div class="psp-h"><b>Daily Logs</b></div>';
+    if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap +, or say it to Ask BF.</div>';
     return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(String(l.date || '').replace(/, \d{4}$/, '')) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   function composeHtml() {
@@ -341,7 +341,7 @@
     e.preventDefault(); e.stopPropagation();
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
-    else if (k === 'add') openSheet('add');
+    else if (k === 'add') { if (view === 'sched') act('sayj:Add to the schedule| on '); else if (view === 'logs') act('compose'); else openSheet('add'); }   // like BT: on Schedule and Daily Logs the + goes straight to adding one
     else if (k === 'dash') setView('home');
     else if (k === 'sched') setView('sched');
     else if (k === 'more') { more = ''; openSheet('more', true); }
