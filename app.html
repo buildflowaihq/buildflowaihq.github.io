@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071559', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071605', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -565,6 +565,9 @@
 .dash .wxw small{font-size:12px;color:var(--faint)}
 .dash .ev.btv{background:var(--card2)}
 .dk-ptabs{display:none}
+.dk-av{display:none}
+body.ps-on .dash .feed li:has(.dk-av){display:flex;gap:10px;align-items:flex-start}
+body.ps-on .dash .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:13px;font-weight:700}
 body.ps-on .dk-ptabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:0 0 12px}
 body.ps-on .dk-ptabs button{font:inherit;font-size:15px;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:12px 4px;min-height:44px}
 body.ps-on .dk-ptabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
@@ -641,6 +644,7 @@ body.ps-on #dash .dk-jobtop .wx,body.ps-on #dash .dk-jobtop .dk-wx,body.ps-on #d
 .dash .dk-cu{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.dash .dk-cu b{font-size:28px}.dash .dk-cu span{flex:1;min-width:140px;font-size:13px;opacity:.8}.dash .dk-cu .dk-acts{width:100%;margin:0}
 .dash .dk-week{list-style:none;margin:0;padding:0}.dash .dk-week li{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}.dash .dk-week li.wk{opacity:.65}
 .dash .dk-wd{display:flex;gap:8px;align-items:flex-start}.dash .dk-wd b{font-size:20px;min-width:28px}.dash .dk-wd span{font-size:12px;font-weight:600}.dash .dk-wd small{display:block;font-weight:400;opacity:.7}
+body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .dk-wd span{overflow-wrap:normal;word-break:normal;font-size:13px}
 .dash .dk-week li.now .dk-wd b{background:var(--accent,#c6f04a);color:#101;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;min-width:30px;font-size:15px}
 .dash .dk-wev{font-size:12px}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
 .dash .dk-fd .dk-ad{font-size:15px;font-weight:700;padding:12px 0 4px;border:0}
@@ -885,7 +889,7 @@ body.ps-on #dash .dk-jobtop .wx,body.ps-on #dash .dk-jobtop .dk-wx,body.ps-on #d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071559";
+(function(){var BUILD="202612071605";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1077,11 +1081,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var tabs = [['open', 'Open'], ['pre', 'Pre-sale'], ['closed', 'Closed']].filter(function (t) { return t[0] !== 'pre' || S.presale; }).map(function (t) { return '<button role="tab" data-jf="' + t[0] + '" aria-selected="' + (f === t[0]) + '">' + t[1] + ' <span class="n">' + cnt[t[0]] + '</span></button>'; }).join('');
     return '<div class="dk-top"><div><h1>Jobs</h1><p>' + all.length + ' jobs</p></div></div><section class="card"><div class="dk-tabs" role="tablist">' + tabs + '</div><div class="dk-jcards">' + cards + '</div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Job Color</th><th>Job Name</th><th>Street Address</th><th>City</th><th>State</th><th>Zip Code</th><th>Project Manager</th><th>Clients</th><th>Client Phone</th><th>Client Email</th><th>Schedule Status</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
   }
+  function feedAv(t) {   /* initials of who did it (phone view only; hidden on desktop by CSS) */
+    t = String(t || ''); var m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/) || t.match(/^([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)?) (?=[a-z])/);
+    if (!m) return '';
+    if (!feedAv.n) { feedAv.n = {}; var add = function (x) { String(x || '').split(/[\s,&]+/).forEach(function (w) { if (w.length > 1) feedAv.n[w.toLowerCase()] = 1; }); }; (DATA.jobs || []).forEach(function (j) { add(j.client); (j.contacts || []).forEach(function (c) { add(c[1]); }); }); Object.keys(typeof PEOPLE === 'object' && PEOPLE || {}).forEach(add); add(DATA.me && DATA.me.name); }
+    if (!feedAv.n[m[1].split(' ')[0].toLowerCase()]) return '';   /* only a real person's name, never "Roofing deposit..." */ var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
+  }
   function activityGrouped(list, title) {
     var seen = {}, h = '';
     list.forEach(function (a) { (seen[a.date] = seen[a.date] || []).push(a); });
     Object.keys(seen).forEach(function (d) {
-      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li><span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
+      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
     });
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Recent activity from your team') + '</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
   }
@@ -1470,6 +1480,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
+    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = rcptCard() + whereC + actionsHtml(acts) + weekHtml(sch) + (histPart(v, 'docs') || '') + (histPart(v, 'photos') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'comments') || '') + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
     if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? activityGrouped(act, 'Activity Feed') : b);
     return jobHead(j) + b;
@@ -2188,17 +2199,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071559">
-<script src="auth.js?v=202612071559"></script>
-<script src="bell.js?v=202612071559"></script>
+<link rel="stylesheet" href="finance.css?v=202612071605">
+<script src="auth.js?v=202612071605"></script>
+<script src="bell.js?v=202612071605"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071559"></script>
+<script src="phoneshell.js?v=202612071605"></script>
 <script src="phonemoney.js?v=202612072330"></script>
-<script src="phonebills.js?v=202612071559"></script>
+<script src="phonebills.js?v=202612071605"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071559"></script>
-<script src="budgetcard.js?v=202612071559"></script>
-<script src="reports.js?v=202612071559"></script>
+<script src="finance.js?v=202612071605"></script>
+<script src="budgetcard.js?v=202612071605"></script>
+<script src="reports.js?v=202612071605"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
