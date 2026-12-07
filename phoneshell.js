@@ -10,12 +10,16 @@
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var qs = location.search.match(/[?&]ps=([01])/); if (qs) store(KEY, qs[1]);
+  /* A phone is never left on the old layout by a saved flag (Michael 12/7: no desktop view on a phone). ?ps=1 turns the phone view on for good; ?ps=0 and the Settings switch only turn it off for this visit (session), so a device cannot get stuck off. */
+  var qs = location.search.match(/[?&]ps=([01])/);
+  function sess(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
+  if (qs) { if (qs[1] === '1') { store(KEY, '1'); sess(KEY, null); } else sess(KEY, '0'); }
+  if (store(KEY) === '0') store(KEY, null);   /* an old saved off flag from earlier builds is dropped */
 
-  function narrow() { return window.innerWidth <= 720; }
+  function narrow() { if (window.innerWidth <= 720) return true; try { return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) <= 500; } catch (e) { return false; } }   /* a real phone is a phone even when its browser asks for the desktop site (same test as the app's realPhone) */
   function me() { var m = String(window.__bfMe || '').toLowerCase(); if (m) return m; try { var c = JSON.parse(localStorage.getItem('abf_me') || 'null'); return String((c && c.me) || '').toLowerCase(); } catch (e) { return ''; } }
   function wanted() {
-    var o = store(KEY); if (o === '0') return false; if (o === '1') return true;
+    if (sess(KEY) === '0') return false; var o = store(KEY); if (o === '1') return true;
     if (!cfg.enabled) return false;
     if (!cfg.who || !cfg.who.length) return true;
     var m = me(); if (!m) return false;
@@ -517,7 +521,7 @@
           gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + g.pages.map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
-        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
+        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
       } else {
         var g = ((window.dashNav && window.dashNav()) || []).filter(function (x) { return x.name === more; })[0];
         h = '<h3>' + esc(more) + '</h3>' + (g ? g.pages.map(function (p) { return nav(p.label, '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
@@ -591,7 +595,7 @@
     var t = e.target; if (!t.closest) return;
     setTimeout(sync, 250);
     var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
-    if (t.id === 'psSw') { store(KEY, t.checked ? '1' : '0'); setTimeout(apply, 50); return; }
+    if (t.id === 'psSw') { if (t.checked) { sess(KEY, null); store(KEY, '1'); } else sess(KEY, '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
     if (t.closest('#psMic')) { e.preventDefault(); act('mic'); return; }
     if (t.closest('#psMenu')) { e.preventDefault(); more = ''; openSheet('more', true); return; }
@@ -671,9 +675,10 @@
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
     else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
   }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-phoneview]'); if (!b) return; e.preventDefault(); e.stopPropagation(); sess(KEY, null); store(KEY, '1'); apply(); }, true);   /* the old layout's visible way back */
   function start() {
     fetch('phone-shell.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) cfg = j; }).catch(function () { }).then(function () {
-      apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 30) clearInterval(t); }, 500);   // the person's name arrives a moment after load
+      apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 240) clearInterval(t); }, 500);   // the person's name arrives a moment after load
     });
   }
   /* Every route into Schedule (More, View schedule, deep links) lands on the one phone Schedule, never the old desktop page. */
