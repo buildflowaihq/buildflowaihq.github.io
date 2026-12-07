@@ -117,7 +117,7 @@
     document.getElementById('si-b').onclick = function () {
       var v = (email.value || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { setMsg('Type your email address first.', true); return; }
       setMsg('Sending…'); fetch(CHAT + '/api/auth/link/request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: v, return_to: location.origin + location.pathname }) })
-        .then(function (r) { return r.json(); }).then(function () { setMsg('If that email is set up, a sign-in link is on its way. It works once, for 15 minutes.'); }).catch(function () { setMsg('Could not reach the server. Try again.', true); });
+        .then(function (r) { return r.json(); }).then(function () { setMsg('If that email is set up for email links, one is on its way (it works once, for 15 minutes). If you sign in with Google, use the Google button instead.'); }).catch(function () { setMsg('Could not reach the server. Try again.', true); });
     };
     fetch(CHAT + '/api/auth/config').then(function (r) { return r.json(); }).then(function (c) {
       if (!c.email_link) { document.getElementById('si-b').hidden = true; email.hidden = true; }
