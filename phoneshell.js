@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -17,7 +17,29 @@
   function wanted() {
     var o = store(KEY); if (o === '0') return false; if (o === '1') return true;
     if (!cfg.enabled) return false;
-    return !cfg.who || !cfg.who.length || cfg.who.map(function (w) { return String(w).toLowerCase(); }).indexOf(me()) >= 0;
+    if (!cfg.who || !cfg.who.length) return true;
+    var m = me(); if (!m) return false;
+    return cfg.who.some(function (w) { w = String(w).toLowerCase(); return w === m || w === 'sha256:' + sha256(m); });   /* a person can be listed by the SHA-256 of their sign-in, so this public file holds no email */
+  }
+  function sha256(str) {
+    var K = [], P = [], i, j, c = 0, h = [], u = unescape(encodeURIComponent(str)), w = [], l = u.length * 8;
+    function r(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (i = 2; c < 64; i++) { for (j = 2; j * j <= i && i % j; j++); if (j * j > i) { h[c] = (Math.pow(i, .5) * 4294967296) | 0; K[c++] = (Math.pow(i, 1 / 3) * 4294967296) | 0; } }
+    h = h.slice(0, 8); u += '\x80'; while (u.length % 64 - 56) u += '\x00';
+    for (i = 0; i < u.length; i++) w[i >> 2] |= u.charCodeAt(i) << ((3 - i) % 4) * 8;
+    w[w.length] = (l / 4294967296) | 0; w[w.length] = l | 0;
+    for (j = 0; j < w.length;) {
+      var a = w.slice(j, j += 16), o = h.slice(0), t;
+      for (i = 0; i < 64; i++) {
+        var w15 = a[i - 15], w2 = a[i - 2], a0 = o[0], e0 = o[4];
+        var t1 = o[7] + (r(e0, 6) ^ r(e0, 11) ^ r(e0, 25)) + ((e0 & o[5]) ^ (~e0 & o[6])) + K[i] + (a[i] = i < 16 ? a[i] : (a[i - 16] + (r(w15, 7) ^ r(w15, 18) ^ (w15 >>> 3)) + a[i - 7] + (r(w2, 17) ^ r(w2, 19) ^ (w2 >>> 10))) | 0);
+        t = (r(a0, 2) ^ r(a0, 13) ^ r(a0, 22)) + ((a0 & o[1]) ^ (a0 & o[2]) ^ (o[1] & o[2]));
+        o = [(t1 + t) | 0].concat(o); o[4] = (o[4] + t1) | 0; o.length = 8;
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
   }
   function jobs() { try { return (window.dashJobs && window.dashJobs()) || []; } catch (e) { return []; } }
   function curJob() { try { return window.dashJob ? window.dashJob() : 'all'; } catch (e) { return 'all'; } }
@@ -26,6 +48,8 @@
   function pages() { var o = {}; try { ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { o[p.id] = 1; }); }); } catch (e) { } return o; }
   function click(id) { var b = $(id); if (b) b.click(); }
   function tab(t) { view = ''; paint(); if (window.showTab) window.showTab(t); sync(); }
+  function fillTodos() { var h = $('psTodoHost'); if (!h || !window.bfMyTodoItems || !window.bfTodoCardFor) return; try { window.bfMyTodoItems(curJob()).slice(0, 3).forEach(function (t) { var c = window.bfTodoCardFor(t); if (c) h.appendChild(c); }); } catch (e) { } }
+  window.bfTodosChanged = function () { if (view === 'home') { lastHtml = ''; paint(); } };
   function setView(v) { view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
@@ -39,8 +63,9 @@
   function weekEnd(s) { var d = parse(s), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return iso(d); }
 
   var CSS = '' +
-    'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-right:56px!important}body.ps-on .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
+    'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-left:56px!important}body.ps-on:not(.ps-ask) .app>.top{left:10px!important;right:auto!important}body.ps-on.ps-ask .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
+    'body.ps-on.ps-view .app{padding-bottom:0!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
     '#psTop,#psBar,#psPage{display:none}' +
     'body.ps-on #psTop{display:flex;align-items:center;gap:8px;padding:2px 0 10px;flex:none}' +
@@ -50,6 +75,7 @@
     '#psTop .ps-job.all{border-style:dashed}#psTop .ps-job.one{border-color:var(--accent,#B4EE3A)}' +
     '#psTop .ps-logo{flex:none;width:44px;height:44px;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;cursor:pointer}#psTop .ps-logo img{display:block;width:44px;height:44px}' +
     '#psTop .ps-sq{flex:none;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line,#33373D);background:var(--card,#1F2226);color:var(--ink,#F1EEE6)}' +
+    '#psTop .ps-more{flex:none;width:56px;min-height:56px;padding:0;border:0;background:none;color:var(--ink,#F1EEE6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}#psTop .ps-more svg{width:32px;height:32px;stroke-width:2.4}' +
     '#psTop .ps-sq.mic{background:var(--accent,#B4EE3A);color:#15180F;border:0}#psTop .ps-sq svg{width:26px;height:26px}' +
     'body.ps-on #psPage{display:block;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 0 24px;color:#F1EEE6}' +
     'body.ps-on:not(.ps-view) #psPage{display:none}' +
@@ -59,10 +85,11 @@
     '#psBar .ps-plus{margin-top:-26px;width:64px;height:64px;min-height:0;justify-self:center;border-radius:50%;background:var(--accent,#B4EE3A);color:#15180F;border:5px solid #16181B;box-shadow:0 6px 18px rgba(0,0,0,.5)}' +
     '#psBar .ps-plus svg{width:30px;height:30px}' +
     '#psBar .ps-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E8796E;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
+    '.psp-fr{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #2A2E33}.psp-fr:last-child{border-bottom:0}.psp-fr span{color:#A9A79F;font-size:13px;flex:none}.psp-fr b{font-size:15px;text-align:right;overflow-wrap:anywhere}.psp-back{background:none;border:0;color:#B4EE3A;font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0;cursor:pointer}.psp-save.alt{background:#1F2226;color:#F1EEE6;border:1px solid #33373D}' +
     '.psp-card{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px 16px;margin-bottom:12px}' +
     '.psp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px}.psp-h b{font-size:20px}' +
-    '.psp-seg{display:flex;background:#1F2226;border:1px solid #33373D;border-radius:999px;padding:3px;margin-bottom:12px}' +
-    '.psp-seg button{flex:1;border:0;background:none;color:#A9A79F;border-radius:999px;padding:10px 4px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}' +
+    '.psp-seg{display:flex;background:#1F2226;border:1px solid #33373D;border-radius:999px;padding:2px;margin-bottom:10px}' +
+    '.psp-seg button{flex:1;border:0;background:none;color:#A9A79F;border-radius:999px;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:34px}' +
     '.psp-seg button.on{background:#F1EEE6;color:#16181B;font-weight:600}' +
     '.psp-btn{min-height:44px;padding:0 16px;border-radius:12px;background:#B4EE3A;color:#15180F;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer}' +
     '.psp-nudge{display:block;width:100%;text-align:left;background:#1F2226;border:1px dashed #5E7A2A;border-radius:14px;padding:12px 14px;margin-bottom:12px;font:inherit;font-size:14px;color:#B4EE3A;min-height:48px;cursor:pointer}' +
@@ -94,17 +121,21 @@
     'body.ps-on #dash button,body.ps-on #dash .chip,body.ps-on #dash select,body.ps-on #dash input,body.ps-on #dash summary{min-height:44px}' +
     'body.ps-on #dash input,body.ps-on #dash select,body.ps-on #dash textarea{font-size:16px;max-width:100%}' +
     '#psPn .ps-f{margin:0 0 12px}#psPn .ps-f label{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#A9A79F;margin-bottom:6px}#psPn .ps-f input{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px}#psPn .ps-fv{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:600}' +
-    '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
+    '.psp-h2{font-weight:700;font-size:17px;margin:14px 2px 10px}.psp-lnk2{margin:-2px 0 6px}#psPage .item .t{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#psTodoHost .item{padding:10px 12px 8px;margin-bottom:8px}#psTodoHost .item .meta{font-size:12px;margin-top:2px}#psTodoHost .item .d,#psTodoHost .item .auto{display:none}#psTodoHost .item .q{font-size:13px;margin-top:6px;line-height:1.3}#psTodoHost .item .mi{width:16px;height:16px;line-height:16px;font-size:11px}#psTodoHost .item .acts{margin-top:8px;gap:6px;flex-wrap:nowrap}#psTodoHost .item .acts button{min-height:36px;padding:4px 12px;font-size:13px;border-radius:10px;white-space:nowrap}#psTodoHost .item .acts button:nth-child(n+3){display:none}#psPage .item .meta{font-size:12px}' +
+    '.psp-clamp{-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.psp-mh{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px}.psp-mh b{font-size:17px}.psp-mh button{width:44px;height:44px;border:0;border-radius:12px;background:#262A2F;color:#F1EEE6;font-size:24px;cursor:pointer}' +
+    '.psp-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}.psp-mg i{font-style:normal;text-align:center;font-size:12px;color:#A9A79F;padding:2px 0}.psp-mg button{min-height:46px;border:1px solid #2A2E33;border-radius:10px;background:#1F2226;color:#F1EEE6;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0}.psp-mg button u{text-decoration:none;color:#B4EE3A;font-size:10px;line-height:8px;height:8px}.psp-mg button.td{border-color:#B4EE3A}.psp-mg button.on{background:#F1EEE6;color:#16181B}.psp-mg button.on u{color:#16181B}' +
+    '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chips-row{display:flex;flex-wrap:wrap;gap:8px}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
     '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
     '.psp-task{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2A2E33;padding:10px 0;color:#F1EEE6;font:inherit;cursor:pointer;min-height:44px}.psp-task:first-of-type{margin-top:8px}.psp-task small{display:block;font-size:12px;color:#A9A79F}.psp-task b{font-size:16px;display:block;overflow-wrap:anywhere}' +
     '.psp-dh{font-size:17px;font-weight:700;margin:16px 2px 8px}' +
-    '.psp-sc{display:flex;gap:10px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}.psp-sc.done b{text-decoration:line-through;opacity:.6}' +
-    '.psp-sc>.m{flex:1;min-width:0;display:block}.psp-sc>.m>*{display:block}.psp-sc small{display:block;font-size:12px;color:#A9A79F}.psp-sc b{font-size:16px;display:block;overflow-wrap:anywhere}' +
-    '.psp-ck{flex:none;width:44px;height:44px;border-radius:12px;border:2px solid #4A4F57;background:none;color:#15180F;font-size:22px;cursor:pointer}.psp-ck.on{background:#B4EE3A;border-color:#B4EE3A}' +
+    '.psp-sc{display:flex;gap:10px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:14px;padding:8px 10px 8px 14px;margin-bottom:8px}.psp-sc.done b{text-decoration:line-through;opacity:.6}' +
+    '.psp-sc>.m{flex:1;min-width:0;display:block}.psp-sc>.m>*{display:block}.psp-sc small{display:block;font-size:12px;color:#A9A79F}.psp-sc b{font-size:15px;line-height:1.25;display:block;overflow-wrap:anywhere}' +
+    '.psp-ck{flex:none;width:28px;height:28px;margin:8px;border-radius:8px;border:2px solid #4A4F57;background:none;color:#15180F;font-size:16px;line-height:1;padding:0;cursor:pointer}.psp-ck.on{background:#B4EE3A;border-color:#B4EE3A}' +
     '.psp-row{display:flex;gap:12px;align-items:center;background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}' +
     '.psp-row .d{width:48px;flex:none;text-align:center}.psp-row .d small{display:block;font-size:12px;color:#A9A79F}.psp-row .d b{font-size:22px}' +
     '.psp-row .m{flex:1;min-width:0}.psp-row .m b{font-size:15px;overflow-wrap:anywhere}' +
-    '.psp-mv{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+    '.psp-mv{flex:none;min-height:36px;padding:0 10px;border-radius:12px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     '.psp-log{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:12px 14px;margin-bottom:10px}.psp-log b{font-size:15px}.psp-log p{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}' +
     '.psp-day{color:#A9A79F;font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin:12px 2px 6px}' +
     '.psp-ta{width:100%;box-sizing:border-box;min-height:150px;background:#1F2226;border:1px solid #33373D;border-radius:16px;padding:14px;color:#F1EEE6;font:inherit;font-size:16px;line-height:1.4;resize:vertical;margin-bottom:12px}' +
@@ -114,6 +145,21 @@
     '#psSheet{position:fixed;inset:0;z-index:70;display:none}#psSheet.open{display:block}' +
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
+    'body.ps-on .dash .dk-nav{display:none!important}' +
+    'body.ps-on #dash td,body.ps-on #dash th,body.ps-on #dash .dk-tbl td{white-space:normal;overflow-wrap:anywhere;word-break:normal}body.ps-on #dash a{overflow-wrap:anywhere}' +
+    'body.ps-on #dash .bf-quick .ps-qtog{grid-column:1/-1;min-height:44px;border-radius:12px;border:1px solid #B4EE3A;background:#B4EE3A;color:#15180F;font:inherit;font-weight:700;font-size:15px;cursor:pointer}body.ps-on #dash .bf-quick:not(.ps-open) .bf-btn{display:none}' +
+    'body.ps-on #dash table.ps-cards,body.ps-on #dash table.ps-cards tbody{display:block;width:100%;border:0}body.ps-on #dash table.ps-cards thead,body.ps-on #dash table.ps-cards tfoot{display:none}' +
+    'body.ps-on #dash table.ps-cards tr{display:flex;flex-direction:column;gap:5px;padding:12px 14px;margin-bottom:10px;border:1px solid #2A2E33;border-radius:16px;background:#1F2226}' +
+    'body.ps-on #dash table.ps-cards tr.grp{background:#262A2F;border-color:#33373D}' +
+    'body.ps-on #dash table.ps-cards td{display:flex;justify-content:space-between;gap:12px;padding:0;border:0;font-size:14px;color:#F1EEE6;text-align:right;white-space:normal}' +
+    'body.ps-on #dash table.ps-cards td[data-l]::before{content:attr(data-l);color:#A9A79F;font-size:12px;text-transform:uppercase;letter-spacing:.04em;flex:none;align-self:center;text-align:left}' +
+    'body.ps-on #dash table.ps-cards td:first-child{font-size:16px;font-weight:700;justify-content:flex-start;text-align:left}' +
+    'body.ps-on #dash table.ps-cards td.ps-nil,body.ps-on #dash table.ps-cards td:empty{display:none}' +
+    'body.ps-on #dash table.ps-cards tr:not(.ps-open) td.ps-extra{display:none}' +
+    'body.ps-on #dash .ps-morebtn{align-self:flex-start;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #33373D;background:none;color:#B4EE3A;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+    'body.ps-on .app{padding-bottom:0!important}body.ps-on #dash-main{padding:8px 4px 24px}body.ps-on #dash .card.dk-sch{padding:0;border:0;background:transparent;border-radius:0}body.ps-on #dash .dk-schf{display:block;width:100%;height:calc(var(--app-h,100dvh) - 150px);min-height:480px;border-radius:12px}' +
+    '#psSheet .ps-q .ps-t{text-align:center}#psSheet .ps-q{justify-content:center;color:#B4EE3A;font-size:17px;font-weight:600}' +
+    '#psSheet .ps-sub{margin:-4px 0 8px 14px;display:flex;flex-direction:column;gap:6px}#psSheet .ps-subrow{min-height:48px;background:#1F2226}\n' +
     '#psSheet h3{margin:4px 0 2px;font-size:17px}' +
     '#psSheet .ps-row{min-height:56px;flex:none;background:#262A2F;border:1px solid #33373D;border-radius:14px;color:#F1EEE6;display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left;font:inherit;font-size:16px;font-weight:600;cursor:pointer}' +
     '#psSheet .ps-row small{display:block;font-weight:400;color:#A9A79F;font-size:12px;margin-top:1px}' +
@@ -138,14 +184,14 @@
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var app = document.querySelector('.app'); if (!app) return;
     var top = document.createElement('div'); top.id = 'psTop';
-    top.innerHTML = '<button type="button" class="ps-logo" data-ps="ask" aria-label="BuildFlowAI, back to Ask"><img src="icons/pwa-icon-192.png" alt="BuildFlowAI" width="44" height="44"></button><button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
-      '<button type="button" class="ps-sq mic" id="psMic" aria-label="Ask BF, talk">' + svg('mic') + '</button>';
+    top.innerHTML = '<button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      '<button type="button" class="ps-more" id="psMenu" aria-label="More">' + svg('more') + '<span>More</span></button>';
     app.insertBefore(top, app.firstChild);
-    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Dash</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
+    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Home</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
     var page = document.createElement('div'); page.id = 'psPage'; top.insertAdjacentElement('afterend', page);
     var bar = document.createElement('nav'); bar.id = 'psBar'; bar.setAttribute('aria-label', 'Main');
-    bar.innerHTML = [['ask', 'Ask BF'], ['dash', 'Dash'], ['+', ''], ['todo', 'To-do'], ['more', 'More']].map(function (x) {
-      return x[0] === '+' ? '<button type="button" class="ps-plus" data-ps="add" aria-label="Quick add">' + svg('plus') + '</button>' : '<button type="button" data-ps="' + x[0] + '">' + svg(x[0]) + x[1] + (x[0] === 'todo' ? '<span class="ps-badge" id="psTodoN" hidden></span>' : '') + '</button>';
+    bar.innerHTML = [['ask', 'Ask BF'], ['dash', 'Home'], ['+', ''], ['sched', 'Schedule'], ['todo', 'To-do']].map(function (x) {
+      return x[0] === '+' ? '<button type="button" class="ps-plus" data-ps="add" aria-label="Quick add">' + svg('plus') + '</button>' : '<button type="button" data-ps="' + x[0] + '">' + svg(x[0] === 'dash' ? 'home' : x[0]) + x[1] + (x[0] === 'todo' ? '<span class="ps-badge" id="psTodoN" hidden></span>' : '') + '</button>';
     }).join('');
     document.body.appendChild(bar);
     var sh = document.createElement('div'); sh.id = 'psSheet'; sh.innerHTML = '<div class="ps-bg" data-ps="close"></div><div class="ps-pn" role="dialog" aria-modal="true" id="psPn"></div>'; document.body.appendChild(sh);
@@ -168,32 +214,45 @@
       var last = '';
       return h + d.activity.map(function (a) { var dd = a.date && a.date !== last ? '<div class="psp-day">' + esc(a.date) + '</div>' : ''; last = a.date || last; return dd + '<div class="psp-log"><span>' + (a.jobName && !d.jobName ? '<b>' + esc(a.jobName) + '</b> ' : '') + esc(a.text) + '</span></div>'; }).join('');
     }
-    var td = d.sched.filter(function (e) { return e.date === d.today; }).slice(0, 4);
-    h += '<div class="psp-card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">Today, ' + esc(fmt(d.today, { weekday: 'short', month: 'short', day: 'numeric' })) + '</b>' + (d.wx ? '<span class="psp-muted">' + esc(Math.round(d.wx.hi)) + '°</span>' : '') + '</div>' +
-      (td.length ? td.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(e.time || 'All day') + '</span><span>' + esc(e.title) + (e.jobName && !d.jobName ? ' <span class="psp-muted">· ' + esc(e.jobName) + '</span>' : '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:8px">Nothing scheduled today.</div>') + '</div>';
-    h += '<button type="button" class="psp-nudge" data-ps-act="sayj:Add a daily log| to ">Try saying: "Daily log, framing done on the north wall" and it files it.</button>';
-    h += '<div class="psp-qa">' + bt('photo', 'pri', 'cam', 'Photo') + bt('compose', '', 'logs', 'Daily log') + bt('say:Remind me to ', '', 'todo', 'To-do') + bt('sheet:billpo', 'gold', 'bill', 'Bill / PO') + '</div>';
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
     var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
     var one = d.jobName ? d.jobName : '';
-    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chip">' + esc(d.jinfo.client) + '</div>' : ''), 'Job details', 'pg:det');
+    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.pm ? '<div class="psp-muted" style="display:block">Project manager: ' + esc(d.jinfo.pm) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chips-row">' + String(d.jinfo.client).split(/\s*(?:,| & | and )\s*/).filter(Boolean).map(function (c) { return '<span class="psp-chip">' + esc(c) + '</span>'; }).join('') + '</div>' : ''), 'Job details', 'pg:det');
     else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
-    var mt = (window.bfMyTodos ? window.bfMyTodos(curJob()) : []).slice(0, 4);
-    h += card('My Tasks', mt.length ? mt.map(function (t) { return '<button type="button" class="psp-task" data-ps-act="todo"><small>' + esc(t.jobName || 'Not tied to a job') + '</small><b>' + esc(t.title) + '</b><span class="psp-muted" style="display:block">' + esc((t.due ? 'Due ' + fmt(t.due, { month: 'short', day: 'numeric' }) : 'No deadline') + (t.from ? ' · from ' + t.from : '')) + '</span></button>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No tasks assigned to you. Tasks assigned to you will appear here.</div>', 'View My Tasks', 'todo');
+    var nT = window.bfMyTodoItems ? window.bfMyTodoItems(curJob()).slice(0, 3).length : 0;
+    var sec2 = function (title, body, link, act) { return '<div class="psp-h2">' + esc(title) + '</div>' + body + (link ? '<button type="button" class="psp-lnk psp-lnk2" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : ''); };
+    h += sec2('My To-dos', nT ? '<div id="psTodoHost"></div>' : '<div class="psp-muted" style="margin:0 2px 10px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
     var up = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
-    h += card('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' })) + '</span><span>' + esc(e.title) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
+    h += sec2('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="item"><div class="t">' + esc(e.title) + '</div><div class="meta">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' }) + ' · ' + (e.who || 'Unassigned')) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin:0 2px 10px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
     if (pg.docs) h += card('Documents', (d.files && d.files.length) ? d.files.map(function (f) { return '<div class="psp-ev"><span class="t">' + esc(f.date ? fmt(f.date, { month: 'short', day: 'numeric' }) : '') + '</span><span>' + esc(f.name) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No documents yet.</div>', 'View Documents', 'pg:docs');
-    h += card('Daily Logs', d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>', 'View Daily Logs', 'view:logs');
+    h += card('Daily Logs', d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(l.date || '')) ? fmt(l.date, { month: 'short', day: 'numeric' }) : String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>', 'View Daily Logs', 'view:logs');
     if (pg.photos) h += card('Photos', '<div class="psp-muted" style="margin-top:6px">' + (c.photos ? esc(c.photos) + ' photos' : 'No recent photos.') + '</div>', 'View Photos', 'pg:photos');
-    if (pg.msgs) h += card('Messages', (d.msgs && d.msgs.length) ? d.msgs.map(function (m) { return '<div style="margin-top:8px"><b style="font-size:14px">' + esc(m.from) + '</b> <span class="psp-muted">' + esc(m.date) + '</span><div class="psp-muted" style="display:block">' + esc(m.text) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs');
+    if (pg.msgs) h += card('Messages', (d.msgs && d.msgs.length) ? d.msgs.map(function (m) { return '<div style="margin-top:8px"><b style="font-size:14px">' + esc(m.from) + '</b> <span class="psp-muted">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(m.date || '')) ? fmt(m.date, { month: 'short', day: 'numeric' }) : m.date) + '</span><div class="psp-muted psp-clamp" style="display:-webkit-box">' + esc(m.text) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs');
+    return h;
+  }
+  function monthHtml(d) {
+    if (!mMonth) mMonth = d.today.slice(0, 7);
+    var y = +mMonth.slice(0, 4), mo = +mMonth.slice(5, 7) - 1, first = new Date(y, mo, 1), dim = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+    var by = {};
+    d.sched.forEach(function (e) { var a = parse(e.date), z = parse(e.end || e.date), n = 0; while (a <= z && n < 400) { var k = iso(a); (by[k] = by[k] || []).push(e); a.setDate(a.getDate() + 1); n++; } });
+    var h = '<div class="psp-mh"><button type="button" data-ps-act="mnav:-1" aria-label="Previous month">&lsaquo;</button><b>' + esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '</b><button type="button" data-ps-act="mnav:1" aria-label="Next month">&rsaquo;</button></div><div class="psp-mg">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (x) { return '<i>' + x + '</i>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<span></span>';
+    for (var n = 1; n <= dim; n++) { var k = mMonth + '-' + (n < 10 ? '0' : '') + n, c = (by[k] || []).length; h += '<button type="button" class="' + (k === d.today ? 'td ' : '') + (k === mDay ? 'on' : '') + '" data-ps-act="mday:' + k + '">' + n + (c ? '<u>' + (c > 3 ? '3+' : new Array(c + 1).join('&bull;')) + '</u>' : '') + '</button>'; }
+    h += '</div>';
+    var day = mDay || '', items = day ? (by[day] || []) : [];
+    window.__psItems = items;
+    if (!day) return h + '<div class="psp-muted" style="margin:6px 2px">Tap a day to see what is scheduled.</div>';
+    h += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>';
+    if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled this day.</div>';
+    items.forEach(function (e, i) { h += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div><button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>'; });
     return h;
   }
   function schedHtml(d) {
-    var h = '<div class="psp-h"><b>Schedule</b><button type="button" class="psp-btn" data-ps-act="sayj:Add to the schedule| on ">+ Add item</button></div>' +
-      '<div class="psp-seg"><button type="button" data-ps-act="pg:sched">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
-      '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">This week</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>' +
-      '<button type="button" class="psp-nudge" data-ps-act="say:Move ">Faster: tap the mic and say "move framing to Thursday".</button>';
-    var end = sRange === 'week' ? weekEnd(d.today) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
+    var h = '<div class="psp-h"><b>Schedule</b></div>' +
+      '<div class="psp-seg"><button type="button" class="' + (sMode === 'month' ? 'on' : '') + '" data-ps-act="smode:month">Month</button><button type="button" class="' + (sMode === 'agenda' ? 'on' : '') + '" data-ps-act="smode:agenda">Agenda</button><button type="button" class="' + (sMode === 'list' ? 'on' : '') + '" data-ps-act="smode:list">List</button><button type="button" data-ps-act="pg:sched">Gantt</button></div>' +
+      '<div class="psp-seg"><button type="button" class="' + (sRange === 'week' ? 'on' : '') + '" data-ps-act="srange:week">Next 7 days</button><button type="button" class="' + (sRange === '30' ? 'on' : '') + '" data-ps-act="srange:30">Next 30 days</button></div>';
+    if (sMode === 'month') return h.replace(/<div class="psp-seg"><button type="button" class="(?:on)?" data-ps-act="srange:week">[\s\S]*$/, '') + monthHtml(d);
+    var end = sRange === 'week' ? iso(new Date(parse(d.today).getTime() + 6 * 864e5)) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
     var items = d.sched.filter(function (e) { return (e.end || e.date) >= d.today && e.date <= end; }).sort(function (a, b) { var x = a.date < d.today ? d.today : a.date, y = b.date < d.today ? d.today : b.date; return x < y ? -1 : x > y ? 1 : 0; });
     if (!items.length) return h + '<div class="psp-card psp-muted">Nothing scheduled in this range.</div>';
     window.__psItems = items;
@@ -203,15 +262,26 @@
       if (sMode !== 'list' && day !== last) { last = day; out += '<div class="psp-dh">' + esc(fmt(day, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })) + '</div>'; }
       var n = Math.round((parse(e.end || e.date) - parse(e.date)) / 864e5) + 1, k = Math.round((parse(d.today) - parse(e.date)) / 864e5) + 1;
       var span = (e.end && e.end !== e.date) ? fmt(e.date, { month: 'short', day: 'numeric' }) + ' - ' + fmt(e.end, { month: 'short', day: 'numeric' }) + (k > 0 && k <= n ? ' (Day ' + k + ' of ' + n + ')' : ' (' + n + ' days)') : fmt(e.date, { month: 'short', day: 'numeric' }) + (e.time ? ' · ' + e.time : '');
-      out += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '"><small>' + esc(e.jobName && !d.jobName ? e.jobName : (e.jobName || '')) + '</small><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(span) + '</div><div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div>' +
-        '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button><button type="button" class="psp-mv" data-ps-act="move:' + i + '">Move</button></div>';
+      out += '<div class="psp-sc' + (e.done ? ' done' : '') + '"><div class="m" data-ps-act="item:' + i + '">' + (d.jobName ? '' : '<small>' + esc(e.jobName || '') + '</small>') + '<b>' + esc(e.title) + '</b>' + ((e.end && e.end !== e.date) || e.time ? '<div class="psp-muted" style="display:block">' + esc(span) + '</div>' : '') + '<div class="psp-muted" style="display:block">' + esc(e.who ? 'Assigned to ' + e.who : 'Unassigned') + '</div></div>' +
+        '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>';
     });
     return h + out;
   }
+  function itemDetailHtml(d) {
+    var e = mv; if (!e) return '<div class="psp-card psp-muted">Pick an item from the Schedule.</div>';
+    var n = e.wd || Math.max(1, Math.round((parse(e.end || e.date) - parse(e.date)) / 864e5) + 1), rel = e.rel || [];
+    var fld = function (l, v) { return '<div class="psp-fr"><span>' + l + '</span><b>' + esc(v) + '</b></div>'; };
+    return '<div class="psp-h"><button type="button" class="psp-back" data-ps-act="view:sched">&lsaquo; Schedule</button></div>' +
+      '<div class="psp-card"><b style="font-size:18px;line-height:1.25;display:block;overflow-wrap:anywhere">' + esc(e.title) + '</b>' + (e.jobName ? '<div class="psp-muted" style="display:block">' + esc(e.jobName) + '</div>' : '') + '</div>' +
+      '<div class="psp-card">' + fld('Start', fmt(e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + fld('End', fmt(e.end || e.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + fld('Work days', String(n)) + fld('Assigned to', e.who || 'Unassigned') + fld('Progress', (e.done ? 100 : (e.prog || 0)) + '%') + (e.time ? fld('Time', e.time) : '') + (e.note ? fld('Notes', e.note) : '') + '</div>' +
+      '<div class="psp-card"><b>Related items</b>' + (rel.length ? rel.map(function (r) { return '<div class="psp-fr"><span>' + esc(r.k) + '</span><b>' + esc(r.title) + '</b></div>'; }).join('') : '<div class="psp-muted" style="display:block;margin-top:6px">None linked.</div>') + '</div>' +
+      '<div class="psp-qa" style="grid-template-columns:1fr 1fr">' + '<button type="button" class="psp-save" data-ps-act="cdate">Change date</button>' + (e.done ? '' : '<button type="button" class="psp-save alt" data-ps-act="idone">Mark done</button>') + '</div>';
+  }
+  function logDate(x) { x = String(x || ''); return /^\d{4}-\d\d-\d\d$/.test(x) ? fmt(x, { weekday: 'short', month: 'short', day: 'numeric' }) : x.replace(/, \d{4}$/, ''); }
   function logsHtml(d) {
-    var h = '<div class="psp-h"><b>Daily Logs</b><button type="button" class="psp-btn" data-ps-act="compose">+ New log</button></div>';
-    if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap + New log, or say it to Ask BF.</div>';
-    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(String(l.date || '').replace(/, \d{4}$/, '')) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
+    var h = '<div class="psp-h"><b>Daily Logs</b></div>';
+    if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap +, or say it to Ask BF.</div>';
+    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName();
@@ -223,50 +293,71 @@
   }
   function dashTabs() {
     var v = view === 'compose' ? 'logs' : view;
+    return '';   /* Home and Schedule are on the bottom bar now; Daily Logs has its card, the + sheet and More */
     return '<div class="psp-seg psp-dt">' + [['home', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs']].map(function (x) { return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-ps-act="view:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
+  var tdAsked = false;
   function paint() {
     document.body.classList.toggle('ps-view', !!view && on);
     var pg = $('psPage'); if (!pg || !on) return;
     if (!view) { lastHtml = ''; return; }
     var d = data(); if (!d) { if (lastHtml !== 'x') { pg.innerHTML = '<div class="psp-card psp-muted">Loading…</div>'; lastHtml = 'x'; } return; }
-    var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
+    if (view === 'home' && !tdAsked && window.bfLoadTodos) { tdAsked = true; try { var pr = window.bfLoadTodos(); if (pr && pr.then) pr.then(function () { lastHtml = ''; paint(); }); } catch (e) { } }   // My Tasks needs the to-do list; load it once instead of waiting for the To-do tab
+    var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'itemd' ? itemDetailHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
     html = dashTabs() + html;
     var key = view + '|' + html;
     if (key === lastHtml) return;
     if (view === 'compose' && lastHtml.indexOf('compose|') === 0 && document.activeElement && document.activeElement.id === 'psLogText') return;   // never redraw under a person who is typing
-    var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st;
+    var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st; fillTodos();
   }
 
   // ---------- sheets ----------
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
+      /* same short list as the desktop + button: Site note, Daily log, Change order, Message, Record */
+      var pgs = pages();
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
-        row('cam', 'Photo', 'Or say: "photo of the north wall"', 'photo') +
-        row('logs', 'Daily log', 'Or say: "log: framing done today"', 'compose') +
-        row('todo', 'To-do', 'Or say: "to-do for Tony, order windows"', 'say:Remind me to ') +
-        row('sched', 'Schedule item', 'Or say: "add inspection Tuesday 1 PM"', 'sayj:Add to the schedule| on ') +
-        row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') +
-        row('po', 'Issue a PO', 'Or say: "PO to Test Framing, $12,000"', 'sayj:PO| on ') +
-        row('co', 'Change order', 'Or say: "CO for the client: add fireplace"', 'sayj:Change order| on ') +
-        row('file', 'File or document', 'Or say: "file this under contracts"', 'photo') +
-        row('msg', 'Message', 'Or say: "message Jaime, tile is Monday"', 'pg:msgs') +
-        row('mic', 'Record a meeting', 'Saved to the job folder', 'rec') +
-        row('ask', 'Ask BF (voice)', 'Say anything, it files it', 'mic');
+        row('logs', 'Site note', '', 'sayj:Add a site note to| ') +
+        row('logs', 'Daily log', '', 'sayj:Add a daily log to| ') +
+        (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
+        row('msg', 'Message', '', 'sayj:Email| about') +
+        row('bill', 'Bill or receipt', '', 'billrcpt') +
+        row('mic', 'Record', '', 'rec');
     } else if (sheet === 'billpo') {
-      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Or say: "PO to Test Framing, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
+      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
       h = '<h3>' + (pending ? 'Which job is this for?' : 'Pick a job') + '</h3>' + (pending ? '' : row('dot', 'All jobs', '', 'job:all')) + jobs().map(function (x) { return row('dot', x.name, x.presale ? 'Pre-sale' : '', 'job:' + x.id); }).join('');
     } else if (sheet === 'item' && mv) {
-      var wd0 = Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1);
-      h = '<h3>Schedule item</h3>' + (mv.done ? '<p class="ps-note">Marked complete.</p>' : '') +
-        '<p class="ps-note">' + esc(mv.jobName || '') + '</p><div class="ps-f"><label>Title</label><div class="ps-fv">' + esc(mv.title) + '</div></div>' +
-        '<div class="ps-f"><label for="psIs">Start date</label><input type="date" id="psIs" value="' + esc(mv.date) + '"></div>' +
-        '<div class="ps-f"><label for="psIw">Work days</label><input type="number" inputmode="numeric" min="1" id="psIw" value="' + wd0 + '"></div>' +
-        '<div class="ps-f"><label>End date</label><div class="ps-fv" id="psIe">' + esc(fmt(mv.end || mv.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</div></div>' +
-        '<div class="ps-f"><label for="psIp">Progress %</label><input type="number" inputmode="numeric" min="0" max="100" id="psIp" value="' + (mv.done ? 100 : 0) + '"></div>' +
-        '<p class="ps-note">Tap Review and you will see exactly what shifts before anything changes.</p>' + row('sched', 'Review change', 'Opens it in Ask BF to confirm', 'itemsave') + row('mic', 'Say it', '"Make framing 4 work days"', 'say:Change ');
+      /* same Edit item form as the desktop Schedule, full screen */
+      var n0 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1), rel = mv.rel || [];
+      h = '<h3>Edit item</h3><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
+        '<div class="ps-f"><label for="psEt">Title</label><input type="text" id="psEt" class="psp-ti" value="' + esc(mv.title) + '"></div>' +
+        '<div class="ps-f"><label for="psEs">Start date</label><input type="date" id="psEs" class="ps-date" value="' + esc(cdDate || mv.date) + '"></div>' +
+        '<div class="ps-f"><label for="psEw">Work days</label><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + n0 + '"></div>' +
+        '<div class="ps-f"><label for="psEa">Assigned to</label><input type="text" id="psEa" class="psp-ti" placeholder="Names, separated by commas" value="' + esc((mv.as || []).join(', ') || mv.who || '') + '"></div>' +
+        '<div class="ps-f"><label for="psEp">Progress %</label><input type="number" inputmode="numeric" min="0" max="100" id="psEp" class="psp-ti" value="' + (mv.done ? 100 : (mv.prog || 0)) + '"></div>' +
+        '<div class="ps-f"><label>Predecessors &amp; Links</label>' + (rel.length ? rel.map(function (r) { return '<div class="ps-note">' + esc(r.k) + ': <b>' + esc(r.title) + '</b></div>'; }).join('') : '<div class="ps-note">None linked.</div>') + '</div>' +
+        (cdProp ? (function () { var ch = cdProp.changes || []; return '<div class="ps-f"><label>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + '</label>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') + ((cdProp.needsApproval || []).length ? '<div class="ps-note">A weekend date from the system needs owner approval.</div>' : '') + '</div>'; })() : '') +
+        (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') +
+        (cdProp ? row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') : row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'esave') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Preview move to start date', 'See what shifts before it changes', 'cdrev')) +
+        row('todo', 'Remove', '', 'edel');
+    } else if (sheet === 'cdate' && mv) {
+      h = '<h3>Change date</h3><p class="ps-note">' + esc(mv.title) + ' now starts ' + esc(fmt(mv.date, { weekday: 'short', month: 'short', day: 'numeric' })) + '.</p>';
+      if (cdProp) {
+        var ch = cdProp.changes || [];
+        h += '<p class="ps-note"><b>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + ':</b></p>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') +
+          ((cdProp.needsApproval || []).length ? '<p class="ps-note">A weekend date from the system needs owner approval.</p>' : '') + row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', '', 'cdapply') + row('sched', 'Pick another date', '', 'cdback');
+      } else {
+        h += '<input type="date" class="ps-date" id="psCdDate" value="' + esc(cdDate || mv.date) + '" aria-label="New start date">' + (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not check that date.') + '</p>' : '') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Review move', 'See what shifts before anything changes', 'cdrev');
+      }
+    } else if (sheet === 'newitem') {
+      var jl = jobs().filter(function (x) { return !x.presale; }), cj = curJob();
+      h = '<h3>New schedule item</h3><div class="ps-f"><label for="psNt">Title</label><input type="text" id="psNt" class="ps-ti" placeholder="What is it?"></div>' +
+        (cj === 'all' ? '<div class="ps-f"><label for="psNj">Job</label><select id="psNj" class="ps-date"><option value="">Pick a job</option>' + jl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>' : '<p class="ps-note">' + esc(jobName()) + '</p>') +
+        '<div class="ps-f"><label for="psNs">Start date</label><input type="date" id="psNs" class="ps-date" value="' + esc((data() || {}).today || '') + '"></div>' +
+        '<div class="ps-f"><label for="psNw">Work days</label><input type="number" inputmode="numeric" min="1" id="psNw" class="ps-ti" value="1"></div>' +
+        (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') + row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'nisave');
     } else if (sheet === 'move' && mv) {
       var base = mv.date;
       h = '<h3>Move ' + esc(mv.title) + '</h3><p class="ps-note">Now ' + esc(fmt(base, { weekday: 'short', month: 'short', day: 'numeric' })) + '. You will see exactly what shifts before anything changes.</p>' +
@@ -277,10 +368,10 @@
     } else if (sheet === 'more') {
       if (!more) {
         var groups = (window.dashNav && window.dashNav()) || [];
-        h = '<h3>More</h3>' + row('todo', 'To-do list', 'BuildFlowAI to-dos, assign to the team', 'todo') + row('ask', 'Ask BF', 'Chat, talk, send photos', 'chat') + row('logs', 'Daily Logs', '', 'view:logs') +
-          groups.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
-          row('idea', 'Suggest an idea', 'Type it or say it', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings') +
-          '<p class="ps-note">Same names and order as the desktop menu.</p>';
+        var gs = groups;
+        h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
+          gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + g.pages.map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
+          row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
       } else {
@@ -294,6 +385,7 @@
   function act(a) {
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
+    else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
     else if (a === 'rec' || a === 'mic') { closeAll(); tab('chat'); click('mic'); }
     else if (a === 'home') { setView('home'); }
     else if (a === 'chat') { closeAll(); tab('chat'); }
@@ -309,7 +401,17 @@
       var run = function () { var who = [shares.int ? 'internal users' : '', shares.sub ? 'subs and vendors' : '', shares.cli ? 'the client' : ''].filter(Boolean), tt = ($('psLogTitle') && $('psLogTitle').value || logTitle).trim(); var txt = 'Add a daily log to ' + jobName() + (tt ? ' titled "' + tt + '"' : '') + ' (shared with ' + (who.join(', ') || 'no one') + '): ' + t; logDraft = ''; logTitle = ''; say(txt, true); };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
     }
-    else if ((m = a.match(/^item:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('item', true); }
+    else if (a === 'esave') { if (!mv || !mv.id) return; var t5 = ($('psEt') && $('psEt').value || '').trim(), st5 = $('psEs') && $('psEs').value, wd5 = parseInt($('psEw') && $('psEw').value, 10), as5 = ($('psEa') && $('psEa').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), pr5 = parseInt($('psEp') && $('psEp').value, 10); var it5 = mv, f5 = { id: it5.id, title: t5 || it5.title, assignees: as5 }; if (wd5 >= 0) f5.workDays = wd5; if (pr5 >= 0 && pr5 <= 100) f5.progress = pr5; if (st5 && st5 !== it5.date) { cdDate = st5; act('cdrev'); return; } cdBusy = 'save'; render(); window.bfSchedApi('/api/item', { job: it5.job, item: f5 }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'edel') { if (!mv || !mv.id) return; var it6 = mv; closeAll(); window.bfSchedApi('/api/delete', { job: it6.job, id: it6.id }).then(function () { lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'idet') { var keep = mv; closeAll(); mv = keep; view = 'itemd'; lastHtml = ''; if (window.showTab) window.showTab('dash'); paint(); sync(); }
+    else if (a === 'cdate') { cdProp = null; cdBusy = ''; cdDate = mv ? mv.date : ''; var kp = mv; closeAll(); mv = kp; openSheet('cdate'); }
+    else if (a === 'cdback') { cdProp = null; cdBusy = ''; render(); }
+    else if (a === 'cdrev') { var dv2 = ($('psEs') && $('psEs').value) || ($('psCdDate') && $('psCdDate').value); if (!mv || !/^\d{4}-\d\d-\d\d$/.test(dv2 || '')) return; cdDate = dv2; cdBusy = 'rev'; render(); window.bfSchedApi('/api/move', { job: mv.job, id: mv.id, start: dv2 }).then(function (r) { if (r.error || !r.proposal) { window.__psErr = r.error || 'Could not check that date.'; cdBusy = 'err'; } else { cdProp = r.proposal; cdBusy = ''; } render(); }); }
+    else if (a === 'cdapply') { if (!mv || !cdDate) return; cdBusy = 'apply'; render(); var it3 = mv; window.bfSchedApi('/api/move', { job: it3.job, id: it3.id, start: cdDate, apply: true }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; cdProp = null; render(); return; } cdBusy = ''; cdProp = null; closeAll(); mv = null; if (view === 'itemd') view = 'sched'; lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'idone') { if (!mv || !mv.id) { return; } var it4 = mv; closeAll(); window.bfSchedApi('/api/item', { job: it4.job, item: { id: it4.id, progress: 100 } }).then(function () { if (view === 'itemd') view = 'sched'; lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'newitem') { cdBusy = ''; closeAll(); openSheet('newitem', true); }
+    else if (a === 'nisave') { var nt = ($('psNt') && $('psNt').value || '').trim(), ns = $('psNs') && $('psNs').value, nw = parseInt($('psNw') && $('psNw').value, 10) || 1, nj = curJob() === 'all' ? ($('psNj') && $('psNj').value) : curJob(); if (!nt || !/^\d{4}-\d\d-\d\d$/.test(ns || '') || !nj) { window.__psErr = 'Add a title, a start date and pick the job.'; cdBusy = 'err'; render(); return; } cdBusy = 'save'; render(); window.bfSchedApi('/api/item', { job: nj, item: { title: nt, start: ns, workDays: nw } }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if ((m = a.match(/^item:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) { cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } }
     else if (a === 'itemsave') { var it2 = mv, st = $('psIs') && $('psIs').value, wd = $('psIw') && $('psIw').value, pr = $('psIp') && $('psIp').value; closeAll(); if (it2) say('Change ' + it2.title + (it2.jobName ? ' on ' + it2.jobName : '') + ': start ' + st + ', ' + wd + ' work days' + (pr !== '' ? ', progress ' + pr + '%' : '')); }
     else if (a === 'mvpick') { var dv = $('psMvDate') && $('psMvDate').value; if (/^\d{4}-\d\d-\d\d$/.test(dv || '')) act('mvto:' + dv); }
     else if ((m = a.match(/^mvto:(.+)$/))) { var it = mv; closeAll(); if (it) say('Move ' + it.title + ' to ' + m[1] + (it.jobName ? ' on ' + it.jobName : '')); }
@@ -317,14 +419,16 @@
     else if ((m = a.match(/^done:(\d+)$/))) { var it = (window.__psItems || [])[+m[1]]; if (it) { closeAll(); say("Mark " + it.title + " done" + (it.jobName ? " on " + it.jobName : "")); } }
     else if ((m = a.match(/^vis:(.+)$/))) { shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
     else if ((m = a.match(/^htab:(.+)$/))) { homeTab = m[1]; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^mnav:(-?\d)$/))) { var mm = new Date(+mMonth.slice(0, 4), +mMonth.slice(5, 7) - 1 + (+m[1]), 1); mMonth = mm.getFullYear() + '-' + (mm.getMonth() < 9 ? '0' : '') + (mm.getMonth() + 1); mDay = ''; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^mday:(.+)$/))) { mDay = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^smode:(.+)$/))) { sMode = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^srange:(.+)$/))) { sRange = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^view:(.+)$/))) { setView(m[1]); }
     else if ((m = a.match(/^sheet:(.+)$/))) { openSheet(m[1]); }
     else if ((m = a.match(/^say:([\s\S]*)$/))) say(m[1]);
-    else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say(pre + ' ' + mid + ' ' + jobName() + ': '); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
+    else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say((pre + ' ' + mid + ' ' + jobName() + ': ').replace(/\s+/g, ' ')); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
     else if ((m = a.match(/^pg:(.+)$/))) dashTo(m[1]);
-    else if ((m = a.match(/^grp:(.+)$/))) { more = m[1]; render(); }
+    else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); if (run3) setTimeout(run3, 200); }
   }
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });
@@ -339,39 +443,78 @@
     e.preventDefault(); e.stopPropagation();
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
-    else if (k === 'add') openSheet('add');
-    else if (k === 'dash') setView(view === 'sched' || view === 'logs' ? view : 'home');
+    else if (k === 'add') { if (view === 'sched' || view === 'itemd') act('newitem'); else openSheet('add'); }   // like BT: on Schedule and Daily Logs the + goes straight to adding one
+    else if (k === 'dash') { homeOn = 1; dashTo('summary'); }   /* our own desktop pages, made to fit the phone */
+    else if (k === 'sched') { homeOn = 2; setView('sched'); }
     else if (k === 'more') { more = ''; openSheet('more', true); }
-    else if (k === 'todo') act('todo');
-    else if (k === 'ask') act('chat');
+    else if (k === 'todo') { homeOn = 3; act('todo'); }
+    else if (k === 'ask') { homeOn = 0; act('chat'); }
   }
   function sync() {
     if (!on) return;
     var n = $('psJobName'); if (n) n.textContent = jobName();
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
-    if (lb) lb.textContent = all ? 'No job picked, tap to pick' : 'Working on'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
+    if (lb) lb.textContent = (view === 'sched' || view === 'itemd') ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
     var key = '';
-    if (view) key = 'dash';
+    if (view) key = (view === 'sched' || view === 'itemd') ? 'sched' : 'dash';
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
-    if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = 'dash';
+    if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = (window.dashPage && window.dashPage() === 'sched') ? 'sched' : 'dash';
     document.body.classList.toggle('ps-ask', key === 'ask' && !view);
     var bs = document.querySelectorAll('#psBar [data-ps]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-ps') === key && !sheet);
     var c = $('todoCount'), tn = $('psTodoN'); if (tn && c) { var v = c.hidden ? '' : c.textContent.trim(); tn.hidden = !v; tn.textContent = v; }
     var ph = $('psPh'); if (ph) { var inner = !view && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null, lab = ''; if (inner) { var pid = window.dashPage && window.dashPage(); ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { if (p.id === pid) lab = p.label; }); }); } ph.classList.toggle('show', !!(inner && lab && lab !== 'Summary')); var t = $('psPhT'); if (t) t.textContent = lab; }
     paint();
   }
+  /* Every desktop table with a header row becomes a stack of cards on the phone: the first cell is the title, each other cell shows its column name,
+     empty and "--" cells are dropped, the four most useful values show and the rest sit behind a "More" tap. */
+  var cardBusy = false, cardT = 0, cardObs = null;
+  function cardify() {
+    var root = $('dash'); if (!root || !on || cardBusy) return; cardBusy = true;
+    try {
+      if (cardObs) cardObs.disconnect();
+      var qs2 = root.querySelectorAll('.bf-quick:not([data-psq])');   /* the four big "+ New" buttons on every money page become one "+ New" tap */
+      for (var q = 0; q < qs2.length; q++) { qs2[q].setAttribute('data-psq', '1'); var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'ps-qtog'; tg.setAttribute('data-ps-qtog', '1'); tg.textContent = '+ New'; qs2[q].insertBefore(tg, qs2[q].firstChild); }
+      var tbs = root.querySelectorAll('table');
+      for (var i = 0; i < tbs.length; i++) {
+        var t = tbs[i], ths = t.querySelectorAll('thead th'); if (!ths.length || t.classList.contains('bf-click')) continue;
+        var labs = []; for (var k = 0; k < ths.length; k++) labs.push((ths[k].textContent || '').trim());
+        t.classList.add('ps-cards');
+        var rows = t.querySelectorAll('tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          var tr = rows[r]; if (tr.getAttribute('data-psc') === '1') continue; tr.setAttribute('data-psc', '1');
+          var tds = tr.children, shown = 0, aligned = tds.length === labs.length, gotTotal = false;
+          for (var c = 0; c < tds.length; c++) {
+            var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
+            if (c > 0 && !td.hasAttribute('data-l')) { if (aligned && labs[c]) td.setAttribute('data-l', labs[c]); else if (!nil && !gotTotal) { td.setAttribute('data-l', 'Total'); gotTotal = true; } }
+            if (c > 0 && nil && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
+            else if (c > 0) { if (/^(cost code|code)$/i.test(td.getAttribute('data-l') || '')) { td.classList.add('ps-extra'); continue; } shown++; if (shown > 4) td.classList.add('ps-extra'); }
+          }
+          if (tr.querySelector('td.ps-extra') && !tr.querySelector('.ps-morebtn')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
+        }
+      }
+    } catch (e) { }
+    cardBusy = false;
+    if (cardObs && root) cardObs.observe(root, { childList: true, subtree: true });
+  }
+  function watchCards() {
+    var root = $('dash'); if (!root || cardObs) return;
+    cardObs = new MutationObserver(function () { clearTimeout(cardT); cardT = setTimeout(cardify, 120); });
+    cardObs.observe(root, { childList: true, subtree: true }); cardify();
+  }
+  document.addEventListener('click', function (e) { var g = e.target && e.target.closest && e.target.closest('[data-ps-qtog]'); if (!g) return; e.preventDefault(); e.stopPropagation(); var q = g.parentElement; q.classList.toggle('ps-open'); g.textContent = q.classList.contains('ps-open') ? 'Close' : '+ New'; }, true);
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-ps-more]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var tr = b.closest('tr'); if (tr) { tr.classList.toggle('ps-open'); b.textContent = tr.classList.contains('ps-open') ? 'Less' : 'More'; } }, true);
   function apply() {
     var want = narrow() && wanted();
     if (want && !built) build();
     on = want && built; document.body.classList.toggle('ps-on', on);
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
-    else { sync(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
+    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
   }
   function start() {
     fetch('phone-shell.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) cfg = j; }).catch(function () { }).then(function () {
       apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 30) clearInterval(t); }, 500);   // the person's name arrives a moment after load
     });
   }
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
+  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
