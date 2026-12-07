@@ -147,6 +147,7 @@
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
     'body.ps-on .dash .dk-nav{display:none!important}' +
     'body.ps-on #dash td,body.ps-on #dash th,body.ps-on #dash .dk-tbl td{white-space:normal;overflow-wrap:anywhere;word-break:normal}body.ps-on #dash a{overflow-wrap:anywhere}' +
+    'body.ps-on #dash .bf-quick .ps-qtog{grid-column:1/-1;min-height:44px;border-radius:12px;border:1px solid #B4EE3A;background:#B4EE3A;color:#15180F;font:inherit;font-weight:700;font-size:15px;cursor:pointer}body.ps-on #dash .bf-quick:not(.ps-open) .bf-btn{display:none}' +
     'body.ps-on #dash table.ps-cards,body.ps-on #dash table.ps-cards tbody{display:block;width:100%;border:0}body.ps-on #dash table.ps-cards thead,body.ps-on #dash table.ps-cards tfoot{display:none}' +
     'body.ps-on #dash table.ps-cards tr{display:flex;flex-direction:column;gap:5px;padding:12px 14px;margin-bottom:10px;border:1px solid #2A2E33;border-radius:16px;background:#1F2226}' +
     'body.ps-on #dash table.ps-cards tr.grp{background:#262A2F;border-color:#33373D}' +
@@ -471,6 +472,8 @@
     var root = $('dash'); if (!root || !on || cardBusy) return; cardBusy = true;
     try {
       if (cardObs) cardObs.disconnect();
+      var qs2 = root.querySelectorAll('.bf-quick:not([data-psq])');   /* the four big "+ New" buttons on every money page become one "+ New" tap */
+      for (var q = 0; q < qs2.length; q++) { qs2[q].setAttribute('data-psq', '1'); var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'ps-qtog'; tg.setAttribute('data-ps-qtog', '1'); tg.textContent = '+ New'; qs2[q].insertBefore(tg, qs2[q].firstChild); }
       var tbs = root.querySelectorAll('table');
       for (var i = 0; i < tbs.length; i++) {
         var t = tbs[i], ths = t.querySelectorAll('thead th'); if (!ths.length || t.classList.contains('bf-click')) continue;
@@ -498,6 +501,7 @@
     cardObs = new MutationObserver(function () { clearTimeout(cardT); cardT = setTimeout(cardify, 120); });
     cardObs.observe(root, { childList: true, subtree: true }); cardify();
   }
+  document.addEventListener('click', function (e) { var g = e.target && e.target.closest && e.target.closest('[data-ps-qtog]'); if (!g) return; e.preventDefault(); e.stopPropagation(); var q = g.parentElement; q.classList.toggle('ps-open'); g.textContent = q.classList.contains('ps-open') ? 'Close' : '+ New'; }, true);
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-ps-more]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var tr = b.closest('tr'); if (tr) { tr.classList.toggle('ps-open'); b.textContent = tr.classList.contains('ps-open') ? 'Less' : 'More'; } }, true);
   function apply() {
     var want = narrow() && wanted();
