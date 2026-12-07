@@ -249,17 +249,17 @@
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
         row('cam', 'Photo', 'Or say: "photo of the north wall"', 'photo') +
         row('logs', 'Daily log', 'Or say: "log: framing done today"', 'compose') +
-        row('todo', 'To-do', 'Or say: "to-do for Tony, order windows"', 'say:Remind me to ') +
+        row('todo', 'To-do', 'Or say: "to-do for the foreman, order windows"', 'say:Remind me to ') +
         row('sched', 'Schedule item', 'Or say: "add inspection Tuesday 1 PM"', 'sayj:Add to the schedule| on ') +
         row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') +
-        row('po', 'Issue a PO', 'Or say: "PO to Test Framing, $12,000"', 'sayj:PO| on ') +
+        row('po', 'Issue a PO', 'Or say: "PO to the framer, $12,000"', 'sayj:PO| on ') +
         row('co', 'Change order', 'Or say: "CO for the client: add fireplace"', 'sayj:Change order| on ') +
         row('file', 'File or document', 'Or say: "file this under contracts"', 'photo') +
-        row('msg', 'Message', 'Or say: "message Jaime, tile is Monday"', 'pg:msgs') +
+        row('msg', 'Message', 'Or say: "message the homeowner, tile is Monday"', 'pg:msgs') +
         row('mic', 'Record a meeting', 'Saved to the job folder', 'rec') +
         row('ask', 'Ask BF (voice)', 'Say anything, it files it', 'mic');
     } else if (sheet === 'billpo') {
-      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Or say: "PO to Test Framing, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
+      h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Or say: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
       h = '<h3>' + (pending ? 'Which job is this for?' : 'Pick a job') + '</h3>' + (pending ? '' : row('dot', 'All jobs', '', 'job:all')) + jobs().map(function (x) { return row('dot', x.name, x.presale ? 'Pre-sale' : '', 'job:' + x.id); }).join('');
     } else if (sheet === 'item' && mv) {
