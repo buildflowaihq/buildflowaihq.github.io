@@ -79,7 +79,9 @@
   function tab(t) { view = ''; paint(); if (window.showTab) window.showTab(t); sync(); }
   function fillTodos() { var h = $('psTodoHost'); if (!h || !window.bfMyTodoItems || !window.bfTodoCardFor) return; try { window.bfMyTodoItems(curJob()).slice(0, 3).forEach(function (t) { var c = window.bfTodoCardFor(t); if (c) h.appendChild(c); }); } catch (e) { } }
   window.bfTodosChanged = function () { if (view === 'home') { lastHtml = ''; paint(); } };
-  function setView(v) { view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
+  var listJump = false;   /* keep the List pinned on today until the person touches it (the full items arrive a moment after the first draw) */
+  ['touchstart', 'wheel', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { listJump = false; }, { capture: true, passive: true }); });
+  function setView(v) { if (v === 'sched') listJump = true; view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
 
@@ -328,9 +330,10 @@
     if (sMode === 'month') return h.replace(/<div class="psp-seg"><button type="button" class="(?:on)?" data-ps-act="srange:week">[\s\S]*$/, '') + monthHtml(d);
     if (sMode === 'list') {
       h = h.replace(/<div class="psp-seg"><button type="button" class="(?:on)?" data-ps-act="srange:week">[\s\S]*$/, '');
-      var li = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      var li = d.sched.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.end || a.date) < (b.end || b.date) ? -1 : 1; });
       if (!li.length) return h + '<div class="psp-card psp-muted">Nothing scheduled.</div>';
-      window.__psItems = li; return h + li.map(function (e, i) { return cardHtml(e, i, d); }).join('');
+      var ti = -1; li.forEach(function (e, i) { if (ti < 0 && (e.end || e.date) >= d.today) ti = i; });
+      window.__psItems = li; return h + li.map(function (e, i) { return (i === ti ? '<div id="psToday"></div>' : '') + cardHtml(e, i, d); }).join('');
     }
     var end = sRange === 'week' ? iso(new Date(parse(d.today).getTime() + 6 * 864e5)) : iso(new Date(parse(d.today).getTime() + 30 * 864e5));
     var items = d.sched.filter(function (e) { return (e.end || e.date) >= d.today && e.date <= end; }).sort(function (a, b) { var x = a.date < d.today ? d.today : a.date, y = b.date < d.today ? d.today : b.date; return x < y ? -1 : x > y ? 1 : 0; });
@@ -389,6 +392,7 @@
     if (key === lastHtml) return;
     if (view === 'compose' && lastHtml.indexOf('compose|') === 0 && document.activeElement && document.activeElement.id === 'psLogText') return;   // never redraw under a person who is typing
     var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st; fillTodos();
+    if (listJump && view === 'sched' && sMode === 'list') { var tt = $('psToday'); if (tt) { pg.scrollTop = Math.max(0, tt.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop - 6); } }
   }
 
   // ---------- sheets ----------
@@ -505,7 +509,7 @@
     else if ((m = a.match(/^mnav:(-?\d)$/))) { var mm = new Date(+mMonth.slice(0, 4), +mMonth.slice(5, 7) - 1 + (+m[1]), 1); mMonth = mm.getFullYear() + '-' + (mm.getMonth() < 9 ? '0' : '') + (mm.getMonth() + 1); mDay = ''; lastHtml = ''; paint(); }
     else if ((m = a.match(/^mday:(.+)$/))) { mDay = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^gnav:(-?\d+)$/))) { var gd = parse(gStart); gd.setDate(gd.getDate() + (+m[1])); gStart = iso(gd); lastHtml = ''; paint(); }
-    else if ((m = a.match(/^smode:(.+)$/))) { sMode = m[1]; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^smode:(.+)$/))) { sMode = m[1]; if (sMode === 'list') listJump = true; lastHtml = ''; paint(); }
     else if ((m = a.match(/^srange:(.+)$/))) { sRange = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^view:(.+)$/))) { setView(m[1]); }
     else if ((m = a.match(/^sheet:(.+)$/))) { openSheet(m[1]); }
