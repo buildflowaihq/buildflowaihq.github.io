@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', gStart = '', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -472,6 +472,7 @@
   }
   function sync() {
     if (!on) return;
+    var cj0 = curJob(); if (cj0 !== 'all') { restored = true; store('bf-lastjob', cj0); } else if (!restored && jobs().length) { restored = true; var lj = store('bf-lastjob'); if (lj && jobs().some(function (x) { return x.id === lj; }) && window.dashSetJob) { window.dashSetJob(lj); lastHtml = ''; setTimeout(sync, 300); } }   /* open on the job you were last working on */
     var n = $('psJobName'); if (n) n.textContent = jobName();
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
     if (lb) lb.textContent = (view === 'sched' || view === 'itemd') ? 'Schedule' : (view === 'logs' || view === 'compose') ? 'Daily Logs' : 'Home'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
