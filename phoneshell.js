@@ -63,7 +63,7 @@
   function weekEnd(s) { var d = parse(s), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return iso(d); }
 
   var CSS = '' +
-    'body.ps-on .tools{display:flex!important;align-items:center;gap:8px}body.ps-on .tools .spacer{display:none}body.ps-on .tools .ideabulb{margin-left:auto}body.ps-on .tool.bigmic{width:44px;height:44px;box-shadow:none}body.ps-on .tool.bigmic svg{width:22px;height:22px}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-left:56px!important}body.ps-on:not(.ps-ask) .app>.top{left:10px!important;right:auto!important}body.ps-on.ps-ask .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
+    'body.ps-on .tools{display:flex!important;align-items:center;gap:8px}body.ps-on .tools .spacer{display:none}body.ps-on .tools .ideabulb{margin-left:auto}body.ps-on .tool.bigmic{width:44px;height:44px;box-shadow:none}body.ps-on .tool.bigmic svg{width:22px;height:22px}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{pointer-events:none}body.ps-on .app>.top #bellBtn{pointer-events:auto}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-left:56px!important}body.ps-on:not(.ps-ask) .app>.top{left:10px!important;right:auto!important}body.ps-on.ps-ask .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
     'body.ps-on.ps-view .app{padding-bottom:0!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
@@ -456,6 +456,7 @@
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
+    setTimeout(sync, 250);
     var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
     if (t.id === 'psSw') { store(KEY, t.checked ? '1' : '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
@@ -483,6 +484,7 @@
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
     if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = (window.dashPage && window.dashPage() === 'sched') ? 'sched' : 'dash';
     document.body.classList.toggle('ps-ask', key === 'ask' && !view);
+    document.body.classList.toggle('ps-on', on && !(key === 'ask' && !view));   /* the Ask BF page is the plain original page; the phone layout starts when you open Dash */
     var bs = document.querySelectorAll('#psBar [data-ps]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-ps') === key && !sheet);
     var c = $('todoCount'), tn = $('psTodoN'); if (tn && c) { var v = c.hidden ? '' : c.textContent.trim(); tn.hidden = !v; tn.textContent = v; }
     var ph = $('psPh'); if (ph) { var inner = !view && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null, lab = ''; if (inner) { var pid = window.dashPage && window.dashPage(); ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { if (p.id === pid) lab = p.label; }); }); } ph.classList.toggle('show', !!(inner && lab && lab !== 'Summary')); var t = $('psPhT'); if (t) t.textContent = lab; }
