@@ -444,6 +444,6 @@
       apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 30) clearInterval(t); }, 500);   // the person's name arrives a moment after load
     });
   }
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
+  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

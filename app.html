@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071545', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071545";
+(function(){var BUILD="202612071600";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1396,7 +1396,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function schedLink(id) {
     var al = { glenrose: 1, loma: 1, harriet: 1, alameda700: 1, palm1026: 1 }, vw = S.sview || 'month';
     var tabs = ['month', 'week', 'list', 'gantt'].map(function (v) { return '<button type="button" class="dk-chip' + (vw === v ? ' on' : '') + '" data-sview="' + v + '">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>'; }).join('');
-    var url = 'https://kdb-schedule.mekovacs22.workers.dev/?k=' + encodeURIComponent(S.key || '') + (id && al[id] ? '&job=' + id : '') + '&view=' + vw + '&embed=1';
+    var url = 'https://kdb-schedule.mekovacs22.workers.dev/?k=' + encodeURIComponent(S.key || '') + (id && al[id] ? '&job=' + id : '') + '&view=' + vw + '&embed=1' + (S.openItem ? '&item=' + encodeURIComponent(S.openItem) : '');
     return '<section class="card dk-sch"><iframe class="dk-schf" title="Schedule" src="' + url + '" loading="lazy"></iframe><p class="dk-src">Use Push a trade or Move a date inside the calendar: it shows what moves and asks OK first. <a target="_blank" rel="noopener" href="' + url.replace('&embed=1', '') + '">Open full screen</a></p></section>';
   }
   function jobHead(j) {
@@ -2154,15 +2154,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071545">
-<script src="auth.js?v=202612071545"></script>
-<script src="bell.js?v=202612071545"></script>
+<link rel="stylesheet" href="finance.css?v=202612071600">
+<script src="auth.js?v=202612071600"></script>
+<script src="bell.js?v=202612071600"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071545"></script>
+<script src="phoneshell.js?v=202612071600"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071545"></script>
-<script src="budgetcard.js?v=202612071545"></script>
-<script src="reports.js?v=202612071545"></script>
+<script src="finance.js?v=202612071600"></script>
+<script src="budgetcard.js?v=202612071600"></script>
+<script src="reports.js?v=202612071600"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -2776,7 +2776,7 @@ window.dashJobMounted = function (el, job) {
       send: function (v, c) {
         if (!v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start)) return Promise.reject(new Error('Add a title and a start date.'));
         return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, time: /^\d\d:\d\d$/.test(v.time || '') ? v.time : undefined, workDays: Number(v.days) || 1, notes: v.notes }) })
-          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return 'Added ' + v.title + ' on ' + v.start + ' to ' + (c.jobName || c.job) + '.'; });
+          .then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); if (r.item && r.item.id) c.itemId = r.item.id; return 'Added ' + v.title + ' on ' + v.start + ' to ' + (c.jobName || c.job) + '.'; });
       }
     },
     meeting: {
@@ -3171,7 +3171,7 @@ window.dashJobMounted = function (el, job) {
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';
-      sb.onclick = function () { var pg = SEE[c.type]; if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { window.bfPhoneShell.see(c.job, pg); return; } try { if (pg === 'todo') { showTab('todo'); return; } showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashGoPage && window.dashGoPage(pg); } catch (e) { } };
+      sb.onclick = function () { var pg = SEE[c.type], iid = c.type === 'schedmove' ? c.id : c.type === 'schedadd' ? c.itemId : ''; if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { window.bfPhoneShell.see(c.job, pg, iid); return; } try { if (pg === 'todo') { showTab('todo'); return; } showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); S.openItem = iid || ''; window.dashGoPage && window.dashGoPage(pg); if (iid) setTimeout(function () { S.openItem = ''; }, 4000); } catch (e) { } };
       host.appendChild(sb);
     };
     setTimeout(addSee, 0);
