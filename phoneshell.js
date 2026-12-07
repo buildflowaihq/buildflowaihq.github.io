@@ -369,6 +369,6 @@
       apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 30) clearInterval(t); }, 500);   // the person's name arrives a moment after load
     });
   }
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; } };
+  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
