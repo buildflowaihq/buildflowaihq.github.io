@@ -495,7 +495,7 @@
     else if (a === 'settings') { more = 'settings'; render(); }
     else if (a === 'back') { more = ''; render(); }
     else if ((m = a.match(/^swpage:(sw|inv|team)$/))) {   /* owner settings = the desktop's own pages, reached from Settings (same switches, same page) */
-      var which = m[1], goSw = function () { dashTo(which === 'team' ? 'ctint' : 'finv'); if (which === 'team') return; var n = 0, tm = setInterval(function () { n++; var d = document.querySelector(which === 'sw' ? '#dash .bf-sw' : '#dash .bf-iset:not(.bf-sw)'); if (d) { clearInterval(tm); d.open = true; d.scrollIntoView({ block: 'start' }); } else if (n > 60) clearInterval(tm); }, 250); };
+      var which = m[1], goSw = function () { dashTo(which === 'team' ? 'ctint' : 'finv'); if (which === 'team') return; var n = 0, tm = setInterval(function () { n++; var d = document.querySelector(which === 'sw' ? '#dash .bf-sw' : '#dash .bf-iset:not(.bf-sw)'); if (d) { if (!d.open) { var sm = d.querySelector('summary'); if (sm) sm.click(); if (!d.open) d.open = true; } d.scrollIntoView({ block: 'start' }); if (n > 12) clearInterval(tm); } else if (n > 60) clearInterval(tm); }, 250); };
       if (which !== 'team' && curJob() === 'all') { pending = goSw; openSheet('job'); } else { closeAll(); goSw(); }
     }
     else if (a === 'compose') { closeAll(); setView('compose'); }
