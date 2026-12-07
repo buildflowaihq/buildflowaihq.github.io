@@ -11,6 +11,7 @@
     'body.ps-on .bf-modal table.ps-cards td[data-l]::before{flex:0 0 88px}' +
     'body.ps-on .bf-modal table.ps-cards td>input:not([type=checkbox]),body.ps-on .bf-modal table.ps-cards td>select{flex:1 1 auto;min-width:0;width:100%}' +
     'body.ps-on .bf-modal .bf-chk input[type=checkbox]{width:22px;height:22px;flex:none}' +
+    'body.ps-on .bf-modal .bf-row>label.bf-chk{align-items:center;min-height:44px;margin-bottom:0}' +
     /* plain selects ("Attach as...") match the other fields instead of a white native box */
     'body.ps-on .bf-modal select{background:#1F2226;color:#F1EEE6;border:1px solid #33373D;border-radius:10px;min-height:44px;font-size:16px;padding:0 10px;max-width:100%}' +
     'body.ps-on .bf-modal .bf-bar{flex-wrap:wrap}' +
