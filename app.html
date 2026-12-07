@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072320', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612072335', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -871,7 +871,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612072320";
+(function(){var BUILD="202612072335";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -936,7 +936,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var j = wxKey() !== 'all' && job(wxKey()); return h ? '<div class="wxw"><div class="wxs" aria-label="Weather">' + h + '</div><small>' + (j ? 'Weather at ' + esc(j.addr.split(',')[0]) : 'Weather around Altadena') + '</small></div>' : '';
   }
 
-  function actionsHtml(list) {
+  function actionsHtml(list, title) {
     var groups = { over: list.filter(function (a) { return a.due === 'over'; }), today: list.filter(function (a) { return a.due === 'today'; }), up: list.filter(function (a) { return a.due === 'up'; }) };
     if (!groups[S.tab].length && groups.over.length === 0 && S.tab === 'over') S.tab = groups.today.length ? 'today' : 'up';
     var tabs = [['over', 'Overdue'], ['today', 'Due today'], ['up', 'Upcoming']].map(function (t) {
@@ -945,10 +945,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var rows = groups[S.tab].map(function (a) {
       return '<li><div><b>' + esc(a.text) + '</b><div class="dk-m">' + (S.view === 'all' ? tag(a.job) + ' · ' : '') + '<span class="' + (a.due === 'over' ? 'late' : '') + '">' + esc(a.when) + '</span></div></div><span class="dk-who">' + esc(a.who) + '</span></li>';
     }).join('') || '<li><p class="dk-empty">Nothing here.</p></li>';
-    return '<section class="card"><div class="ch"><h2>Actions</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul></section>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Actions') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul></section>';
   }
 
-  function scheduleHtml(items, days) {
+  function scheduleHtml(items, days, title, noLater) {
     var start = new Date(DATA.today + 'T12:00'), h = '';
     for (var i = 0; i < days; i++) {
       var d = new Date(start.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10);
@@ -961,18 +961,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         }).join('') : '<div class="none">Nothing scheduled</div>') + '</div></li>';
     }
     var later = items.filter(function (e) { return e.date > new Date(start.getTime() + (days - 1) * 864e5).toISOString().slice(0, 10); });
-    if (later.length) h += '<li><div class="dk-d"><b>Later</b></div><div>' + later.map(function (e) { return '<div class="ev ' + (e.auto ? 'auto' : e.bt ? 'btv' : '') + '"><span class="dk-t">' + dayName(e.date, { month: 'short', day: 'numeric' }) + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></div>'; }).join('') + '</div></li>';
-    return '<section class="card"><div class="ch"><h2>Schedule</h2><button class="link" data-add>+ Add a date</button></div>' +
+    if (later.length && !noLater) h += '<li><div class="dk-d"><b>Later</b></div><div>' + later.map(function (e) { return '<div class="ev ' + (e.auto ? 'auto' : e.bt ? 'btv' : '') + '"><span class="dk-t">' + dayName(e.date, { month: 'short', day: 'numeric' }) + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></div>'; }).join('') + '</div></li>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Schedule') + '</h2>' + (title ? '' : '<button class="link" data-add>+ Add a date</button>') + '</div>' +
       '<form class="addd" id="dash-addd" hidden><input name="title" placeholder="What is it? e.g. Tile delivery" aria-label="What" required><input name="date" type="date" aria-label="Date" required><input name="time" type="time" aria-label="Time (optional)"><button type="submit">Save</button><button type="button" data-addx>Cancel</button><p class="dk-err" id="dash-adderr" hidden></p></form><ul class="ag">' + h + '</ul><div class="lg"><span><i class="s"></i>KDB Schedule</span><span><i class="a"></i>Dates BuildFlow found in contracts and emails</span>' + (DATA.btSchedule ? '<span><i class="b"></i>Job schedule</span>' : '') + '</div><p class="dk-src">' + (S.live === false ? 'Couldn’t reach the KDB Schedule calendar just now. Showing saved dates.' : S.live ? 'Live from the KDB Schedule Google calendar. Changes there show here.' : 'Loading the KDB Schedule calendar…') + '</p></section>';
   }
 
-  function glanceHtml() {
+  function glanceHtml(title) {
     var rows = DATA.jobs.filter(shown).map(function (j) {
       return '<li><button data-view="' + j.id + '"><span><span class="nm"><i style="background:' + j.color + '"></i>' + esc(j.name) + '</span><span class="st">' + esc(j.stage) + '</span></span><span class="wo">' +
         (j.waiting || []).map(function (w) { return '<span class="x"><span class="dk-who">' + esc(w[0]) + '</span> ' + esc(w[1]) + (w[2] ? ' <span style="color:#F6B3AA;font-weight:600">· ' + esc(w[2]) + '</span>' : '') + '</span>'; }).join('') +
         '</span><span class="dk-q">' + (j.said ? 'Client said: <em>“' + esc(j.said[0]) + '”</em> · ' + esc(j.said[1]) : 'Nothing new from the client') + '</span></button></li>';
     }).join('');
-    return '<section class="card"><div class="ch"><h2>Jobs at a glance</h2><span class="dk-src" style="margin:0">Waiting on · client’s latest</span></div><ul class="gl">' + rows + '</ul></section>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Jobs at a glance') + '</h2>' + (title ? '' : '<span class="dk-src" style="margin:0">Waiting on · client’s latest</span>') + '</div><ul class="gl">' + rows + '</ul></section>';
   }
 
   function todoHtml() {
@@ -1062,13 +1062,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var tabs = [['open', 'Open'], ['pre', 'Pre-sale'], ['closed', 'Closed']].filter(function (t) { return t[0] !== 'pre' || S.presale; }).map(function (t) { return '<button role="tab" data-jf="' + t[0] + '" aria-selected="' + (f === t[0]) + '">' + t[1] + ' <span class="n">' + cnt[t[0]] + '</span></button>'; }).join('');
     return '<div class="dk-top"><div><h1>Jobs</h1><p>' + all.length + ' jobs</p></div></div><section class="card"><div class="dk-tabs" role="tablist">' + tabs + '</div><div class="dk-jcards">' + cards + '</div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Job Color</th><th>Job Name</th><th>Street Address</th><th>City</th><th>State</th><th>Zip Code</th><th>Project Manager</th><th>Clients</th><th>Client Phone</th><th>Client Email</th><th>Schedule Status</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
   }
-  function activityGrouped(list) {
+  function activityGrouped(list, title) {
     var seen = {}, h = '';
     list.forEach(function (a) { (seen[a.date] = seen[a.date] || []).push(a); });
     Object.keys(seen).forEach(function (d) {
       h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li><span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
     });
-    return '<section class="card"><div class="ch"><h2>Recent activity from your team</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Recent activity from your team') + '</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
   }
 
   // ---- Daily logs / Messages / Files from the one-time history read (DATA.history[jobId] = {logs, messages, files}). Shown only when there are rows. ----
@@ -1359,14 +1359,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // Direct schedule saves from the phone (same calls the desktop Schedule uses): /api/move previews or applies a date change with its ripple; /api/item saves other fields.
   window.bfSchedApi = function (path, body) {
     if (!S.key) return Promise.resolve({ error: 'Not signed in.' });
-    return fetch(SCHED_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) { if (r && !r.error && (body.apply || path === '/api/item')) { try { loadLive(); } catch (x) { } } return r; }).catch(function () { return { error: 'Could not reach the schedule just now.' }; });
+    return fetch(SCHED_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) { if (r && !r.error && (body.apply || path === '/api/item')) { try { loadLive(); } catch (x) { } try { window.bfSchedRefresh && window.bfSchedRefresh(); } catch (x) { } } return r; }).catch(function () { return { error: 'Could not reach the schedule just now.' }; });
   };
   // A click inside the embedded schedule never reaches this page, so an open Project Management menu stuck; close it when focus moves into a frame.
   window.addEventListener('blur', function () { setTimeout(function () { if (S.gopen && document.activeElement && document.activeElement.tagName === 'IFRAME') { S.gopen = ''; render(); } }, 0); });
   window.dashPhoneData = function () {
     var v = S.view, jid = (v && v !== 'all' && v !== 'list') ? v : 'all', J = jid === 'all' ? null : job(jid), nm = function (id) { var x = job(id); return x ? x.name : ''; };
     var ids = jid === 'all' ? (DATA.jobs || []).filter(shown).map(function (x) { return x.id; }) : [jid], H = (DATA.history || {})[jid] || {};
-    var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { var sd = String(e.date || e.start || '').slice(0, 10), ed = String(e.end || e.endDate || sd).slice(0, 10); return { date: sd, end: ed < sd ? sd : ed, job: e.job, jobName: nm(e.job), title: e.titleClean || e.title, time: e.time || e.timeLabel || '', note: e.note || '', who: e.assignee || e.assigned || e.vendor || '', done: !!(e.done || e.complete || e.status === 'done' || e.status === 'complete'), id: e.id || '', wd: e.workDays || 0, prog: e.progress || 0, as: (e.assignees || []).slice(0, 8), rel: schedRel(e), color: (function () { var c = String(e.color || e.displayColor || ''); return /^#[0-9a-f]{3,8}$/i.test(c) ? c : ((job(e.job) || {}).color || ''); })() }; });
+    var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { var sd = String(e.date || e.start || '').slice(0, 10), ed = String(e.end || e.endDate || sd).slice(0, 10); return { date: sd, end: ed < sd ? sd : ed, job: e.job, jobName: nm(e.job), title: e.titleClean || e.title, time: e.time || e.timeLabel || '', note: e.note || '', who: e.assignee || e.assigned || e.vendor || '', done: !!(e.done || e.complete || e.status === 'done' || e.status === 'complete'), id: e.id || '', item: e.item || '', wd: e.workDays || 0, prog: e.progress || 0, as: (e.assignees || []).slice(0, 8), rel: schedRel(e), color: (function () { var c = String(e.color || e.displayColor || ''); return /^#[0-9a-f]{3,8}$/i.test(c) ? c : ((job(e.job) || {}).color || ''); })() }; });
     var logs = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).logs || []).forEach(function (l) { logs.push({ job: id, jobName: nm(id), date: l.date, title: l.title || '', author: l.author || '', visibility: l.visibility || '', photos: l.photos || '', text: l.text || '' }); }); });
     logs.sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
     var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
@@ -1415,6 +1415,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'summary') {
       var h;
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      if (document.body.classList.contains('ps-on')) {   /* phone Home with no job picked: the same dashboard pieces, one column, in the order you check them */
+        var t2 = new Date(DATA.today + 'T12:00').getTime() + 864e5, d2 = new Date(t2).toISOString().slice(0, 10), two = allSched().filter(function (e) { return e.date <= d2; });
+        if (!S.psTab) { S.psTab = 1; S.tab = DATA.actions.some(function (x) { return x.due === 'over'; }) ? 'over' : 'up'; }   /* open on Overdue when anything is overdue; taps after that stick */
+        return rcptCard() + actionsHtml(DATA.actions, 'Needs you') + (isSub() ? mineHtml() : scheduleHtml(two, 2, 'Today and tomorrow', true)) + glanceHtml('Jobs') + activityGrouped((S.liveFeed || []).concat(DATA.activity).slice(0, 12), 'Recent activity');
+      }
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
         '<div class="cols"><div>' + rcptCard() + siteNotesHtml(allShownJobs().map(function (j) { return j.id; }).concat('company')) + actionsHtml(DATA.actions) + newHtml() + (isSub() ? mineHtml() : scheduleHtml(allSched(), 7)) + glanceHtml() + '</div><div>' +
         updatesHtml() + (isSub() ? '' : weekHtml(allSched())) + todoHtml() + activityGrouped((S.liveFeed || []).concat(DATA.activity)) + remindersHtml(DATA.reminders) + (noMoney() ? '' : moneyHtml(DATA.money, 'Company money')) + '</div></div>';
@@ -2160,16 +2165,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612072320">
-<script src="auth.js?v=202612072320"></script>
-<script src="bell.js?v=202612072320"></script>
+<link rel="stylesheet" href="finance.css?v=202612072335">
+<script src="auth.js?v=202612072335"></script>
+<script src="bell.js?v=202612072335"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612072320"></script>
+<script src="phoneshell.js?v=202612072335"></script>
 <script src="phonemoney.js?v=202612072330"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612072320"></script>
-<script src="budgetcard.js?v=202612072320"></script>
-<script src="reports.js?v=202612072320"></script>
+<script src="finance.js?v=202612072335"></script>
+<script src="budgetcard.js?v=202612072335"></script>
+<script src="reports.js?v=202612072335"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
