@@ -51,7 +51,7 @@
   function fillTodos() { var h = $('psTodoHost'); if (!h || !window.bfMyTodoItems || !window.bfTodoCardFor) return; try { window.bfMyTodoItems(curJob()).slice(0, 3).forEach(function (t) { var c = window.bfTodoCardFor(t); if (c) h.appendChild(c); }); } catch (e) { } }
   window.bfTodosChanged = function () { if (view === 'home') { lastHtml = ''; paint(); } };
   function setView(v) { view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
-  function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
+  function dashTo(pg) { if (pg === 'sched') { homeOn = 2; setView('sched'); return; } closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
 
   // ---------- dates ----------
@@ -457,6 +457,7 @@
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
     setTimeout(sync, 250);
+    var sl = t.closest('[data-pg="sched"]'); if (sl && on && !t.closest('#psSheet')) { e.preventDefault(); e.stopPropagation(); homeOn = 2; setView('sched'); return; }   /* every way into Schedule opens the phone Schedule */
     var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
     if (t.id === 'psSw') { store(KEY, t.checked ? '1' : '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
