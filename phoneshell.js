@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'agenda', sRange = 'week', mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -365,12 +365,12 @@
     e.preventDefault(); e.stopPropagation();
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
-    else if (k === 'add') { if (view === 'sched') act('sayj:Add to the schedule| on '); else if (view === 'logs') act('compose'); else openSheet('add'); }   // like BT: on Schedule and Daily Logs the + goes straight to adding one
-    else if (k === 'dash') setView('home');
-    else if (k === 'sched') setView('sched');
+    else if (k === 'add') openSheet('add');   // like BT: on Schedule and Daily Logs the + goes straight to adding one
+    else if (k === 'dash') { homeOn = 1; dashTo('summary'); }   /* our own desktop pages, made to fit the phone */
+    else if (k === 'sched') { homeOn = 2; dashTo('sched'); }
     else if (k === 'more') { more = ''; openSheet('more', true); }
-    else if (k === 'todo') act('todo');
-    else if (k === 'ask') act('chat');
+    else if (k === 'todo') { homeOn = 3; act('todo'); }
+    else if (k === 'ask') { homeOn = 0; act('chat'); }
   }
   function sync() {
     if (!on) return;
@@ -380,7 +380,7 @@
     var key = '';
     if (view) key = view === 'sched' ? 'sched' : 'dash';
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
-    if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = 'dash';
+    if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = (window.dashPage && window.dashPage() === 'sched') ? 'sched' : 'dash';
     document.body.classList.toggle('ps-ask', key === 'ask' && !view);
     var bs = document.querySelectorAll('#psBar [data-ps]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-ps') === key && !sheet);
     var c = $('todoCount'), tn = $('psTodoN'); if (tn && c) { var v = c.hidden ? '' : c.textContent.trim(); tn.hidden = !v; tn.textContent = v; }
