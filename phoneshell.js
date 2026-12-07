@@ -17,7 +17,29 @@
   function wanted() {
     var o = store(KEY); if (o === '0') return false; if (o === '1') return true;
     if (!cfg.enabled) return false;
-    return !cfg.who || !cfg.who.length || cfg.who.map(function (w) { return String(w).toLowerCase(); }).indexOf(me()) >= 0;
+    if (!cfg.who || !cfg.who.length) return true;
+    var m = me(); if (!m) return false;
+    return cfg.who.some(function (w) { w = String(w).toLowerCase(); return w === m || w === 'sha256:' + sha256(m); });   /* a person can be listed by the SHA-256 of their sign-in, so this public file holds no email */
+  }
+  function sha256(str) {
+    var K = [], P = [], i, j, c = 0, h = [], u = unescape(encodeURIComponent(str)), w = [], l = u.length * 8;
+    function r(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (i = 2; c < 64; i++) { for (j = 2; j * j <= i && i % j; j++); if (j * j > i) { h[c] = (Math.pow(i, .5) * 4294967296) | 0; K[c++] = (Math.pow(i, 1 / 3) * 4294967296) | 0; } }
+    h = h.slice(0, 8); u += '\x80'; while (u.length % 64 - 56) u += '\x00';
+    for (i = 0; i < u.length; i++) w[i >> 2] |= u.charCodeAt(i) << ((3 - i) % 4) * 8;
+    w[w.length] = (l / 4294967296) | 0; w[w.length] = l | 0;
+    for (j = 0; j < w.length;) {
+      var a = w.slice(j, j += 16), o = h.slice(0), t;
+      for (i = 0; i < 64; i++) {
+        var w15 = a[i - 15], w2 = a[i - 2], a0 = o[0], e0 = o[4];
+        var t1 = o[7] + (r(e0, 6) ^ r(e0, 11) ^ r(e0, 25)) + ((e0 & o[5]) ^ (~e0 & o[6])) + K[i] + (a[i] = i < 16 ? a[i] : (a[i - 16] + (r(w15, 7) ^ r(w15, 18) ^ (w15 >>> 3)) + a[i - 7] + (r(w2, 17) ^ r(w2, 19) ^ (w2 >>> 10))) | 0);
+        t = (r(a0, 2) ^ r(a0, 13) ^ r(a0, 22)) + ((a0 & o[1]) ^ (a0 & o[2]) ^ (o[1] & o[2]));
+        o = [(t1 + t) | 0].concat(o); o[4] = (o[4] + t1) | 0; o.length = 8;
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
   }
   function jobs() { try { return (window.dashJobs && window.dashJobs()) || []; } catch (e) { return []; } }
   function curJob() { try { return window.dashJob ? window.dashJob() : 'all'; } catch (e) { return 'all'; } }
