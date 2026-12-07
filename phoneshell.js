@@ -44,7 +44,36 @@
   function jobs() { try { return (window.dashJobs && window.dashJobs()) || []; } catch (e) { return []; } }
   function curJob() { try { return window.dashJob ? window.dashJob() : 'all'; } catch (e) { return 'all'; } }
   function jobName() { var c = curJob(), j = jobs().filter(function (x) { return x.id === c; })[0]; return j ? j.name : 'All jobs'; }
-  function data() { try { return (window.dashPhoneData && window.dashPhoneData()) || null; } catch (e) { return null; } }
+  /* The Schedule uses the SAME full items the desktop Schedule shows (real start, length, links, colors, ids), loaded from the schedule service per job. The dashboard's own week list only has one row per day with no ids, so it cannot be edited or drawn as bars. */
+  var SCHED_URL = 'https://kdb-schedule.mekovacs22.workers.dev', wcache = {}, wbusy = {};
+  function wid(e) { return String(e.item || '').split(':')[0]; }
+  function wload(w) {
+    if (wcache[w] || wbusy[w]) return; wbusy[w] = 1;
+    var k = ''; try { k = localStorage.getItem('abf_k') || ''; } catch (x) { }
+    fetch(SCHED_URL + '/api/items?job=' + encodeURIComponent(w), { headers: { Authorization: 'Bearer ' + k } }).then(function (r) { return r.json(); })
+      .then(function (j) { wcache[w] = { at: Date.now(), items: j.items || [] }; }).catch(function () { wcache[w] = { at: Date.now(), items: null }; })
+      .then(function () { wbusy[w] = 0; lastHtml = ''; paint(); });
+  }
+  window.bfSchedRefresh = function () { wcache = {}; wbusy = {}; lastHtml = ''; paint(); };
+  function fullSched(d) {
+    var wj = {}; d.sched.forEach(function (e) { var w = wid(e); if (w && !wj[w]) wj[w] = e; });
+    var ws = Object.keys(wj); if (!ws.length) return d;
+    var ready = true; ws.forEach(function (w) { if (!wcache[w] || (Date.now() - wcache[w].at > 60000 && !wbusy[w] && (delete wcache[w], true))) { ready = false; wload(w); } else if (!wcache[w].items) ready = false; });
+    if (!ready) return d;
+    var out = d.sched.filter(function (e) { return !wid(e); }), g = {};
+    ws.forEach(function (w) { (wcache[w].items || []).forEach(function (i) { g[i.id] = i; }); });
+    ws.forEach(function (w) {
+      var base = wj[w], jc = base.color || '';
+      wcache[w].items.forEach(function (i) {
+        var rel = []; (i.links || []).forEach(function (l) { var q = g[l.from]; if (q) rel.push({ k: 'Starts after', title: q.titleClean || q.title }); });
+        Object.keys(g).forEach(function (id) { ((g[id] && g[id].links) || []).forEach(function (l) { if (l.from === i.id && g[id].job === i.job) rel.push({ k: 'Then', title: g[id].titleClean || g[id].title }); }); });
+        var c = String(i.color || i.displayColor || ''), sd = String(i.start || '').slice(0, 10), ed = String(i.end || sd).slice(0, 10), as = i.assignees || [];
+        out.push({ date: sd, end: ed < sd ? sd : ed, job: w, jobName: base.jobName, title: i.titleClean || i.title, time: i.timeLabel || '', note: i.note || '', who: as.map(function (a) { return a && a.name ? a.name : a; }).join(', '), done: !!(i.progress >= 100 || i.status === 'complete' || i.status === 'done'), id: i.id, wd: i.workDays || 0, prog: i.progress || 0, as: as.slice(0, 8), rel: rel.slice(0, 12), color: /^#[0-9a-f]{3,8}$/i.test(c) ? c : jc });
+      });
+    });
+    var r = {}; for (var kk in d) r[kk] = d[kk]; r.sched = out; return r;
+  }
+  function data() { try { var d = (window.dashPhoneData && window.dashPhoneData()) || null; return d ? fullSched(d) : d; } catch (e) { return null; } }
   function pages() { var o = {}; try { ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { o[p.id] = 1; }); }); } catch (e) { } return o; }
   function click(id) { var b = $(id); if (b) b.click(); }
   function tab(t) { view = ''; paint(); if (window.showTab) window.showTab(t); sync(); }
