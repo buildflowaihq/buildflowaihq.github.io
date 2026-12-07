@@ -577,6 +577,17 @@ body.ps-on .dash .wxs .rain{color:var(--muted)}
 body.ps-on .dash .lg .s{background:var(--accent)}
 body.ps-on #dash .dk-top.dk-jobtop{display:none!important}
 .dk-curjob{display:none}
+.dk-bt h3{margin:0 0 6px;font-size:18px;font-weight:700;color:var(--ink)}
+.dk-bt-r{display:flex;flex-direction:column;gap:2px;padding:10px 0 10px 10px;border-top:1px solid var(--line2);border-left:4px solid var(--jc,transparent)}
+.dk-bt-r:first-of-type{border-top:0}
+.dk-bt-r small{font-size:13px;color:var(--muted)}.dk-bt-r b{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}.dk-bt-r span{font-size:13px;color:var(--muted)}.dk-bt-r span.late{color:#F6B3AA}
+.dk-bt-e{margin:6px 0 4px;font-size:14px;color:var(--muted)}
+.dk-bt-v{display:block;width:100%;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--accent);background:none;border:0;border-top:1px solid var(--line2);padding:12px 0 2px;margin-top:6px;min-height:44px}
+.dk-bt-d{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 2px 8px}
+.dk-bt-a{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.dk-bt-a small{display:block;font-size:12px;color:var(--muted)}.dk-bt-a b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:2px;overflow-wrap:anywhere}
+.dk-bt-a .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:13px;font-weight:700}
+.dk-bt-a .dk-av0{opacity:.5}
 body.ps-on .dk-curjob{display:block}
 body.ps-on .dk-curjob .dk-dot{display:inline-block;width:16px;height:16px;border-radius:5px;flex:none}
 body.ps-on .dk-cj-t{display:flex;align-items:center;gap:10px}
@@ -1450,7 +1461,43 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function curJobCard(j) {
     return '<section class="card dk-curjob"><div class="dk-cj-t"><span class="dk-dot" style="background:' + j.color + '"></span><b>' + esc(j.name) + '</b><span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span><button type="button" class="dk-cj-go" data-pg="det" aria-label="Open job details">&rsaquo;</button></div>' +
-      '<a class="dk-cj-addr" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + esc(j.addr) + '</a>' + peopleLine(j) + (isField() || isSub() || S.ro ? '' : '<div><span id="dash-budget" style="display:contents"></span></div>') + '</section>';
+      '<a class="dk-cj-addr" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + esc(j.addr) + '</a>' + peopleLine(j) + '</section>';
+  }
+  function btCard(title, rows, empty, link, attr) {   /* phone Home card in BT's structure: bold title, plain rows, empty line, "View ..." link */
+    return '<section class="card dk-bt"><h3>' + esc(title) + '</h3>' + (rows.length ? rows.join('') : '<p class="dk-bt-e">' + esc(empty) + '</p>') + (link ? '<button type="button" class="dk-bt-v" ' + attr + '>' + esc(link) + '</button>' : '') + '</section>';
+  }
+  function btDate(a, z) {   /* "Dec 2 - 11" in one month, "Dec 30 - Jan 2" across months */
+    var f = function (x) { return dayName(x, { month: 'short', day: 'numeric' }); };
+    if (!z || z === a) return f(a);
+    return a.slice(0, 7) === z.slice(0, 7) ? f(a) + ' - ' + z.slice(8).replace(/^0/, '') : f(a) + ' - ' + f(z);
+  }
+  function btSummary(j, acts) {
+    var d = window.dashPhoneData(), td = d.today, n = function (x) { return String(x == null ? '' : x); };
+    var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
+    var up = d.sched.filter(function (e) { return (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
+      var len = Math.round((new Date(e.end + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1, k = Math.round((new Date(td + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1;
+      var when = e.end !== e.date ? btDate(e.date, e.end) + (k > 0 && k <= len ? ' (Day ' + k + ' of ' + len + ')' : '') : btDate(e.date) + (e.time ? ' · ' + e.time : '');
+      return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
+    });
+    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + (f.by ? 'Uploaded by ' + esc(f.by) + ' ' : '') + (f.date ? 'on ' + esc(btDate(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
+    var msg = d.msgs.map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span>' + esc(m.text) + '</span></div>'; });
+    var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
+    var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
+    var ph = d.counts.photos;
+    return btCard('Actions', ar, 'No actions.', 'View To-do', 'data-todo="1"') + btCard('Upcoming schedule', up, 'Nothing coming up.', 'View Schedule', 'data-pg="sched"') +
+      btCard('Documents', docs, 'No documents yet.', 'View Documents', 'data-pg="docs"') + btCard('Photos', ph ? ['<div class="dk-bt-r"><b>' + esc(ph) + ' photo' + (ph === 1 ? '' : 's') + '</b></div>'] : [], 'No recent photos.', 'View Photos', 'data-pg="photos"') +
+      btCard('Messages', msg, 'No new messages.', 'View Messages', 'data-pg="msgs"') + btCard('Comments', cm, 'No recent comments.', 'View Comments', 'data-pg="comments"') + btCard('Daily Logs', lg, 'No daily logs yet.', 'View Daily Logs', 'data-pg="logs"');
+  }
+  function phoneFeed(list) {   /* BT Activity Feed: date heading, then one card per entry with initials, job, bold line */
+    var seen = {}, order = [], h = '';
+    list.forEach(function (a) { if (!seen[a.date]) { seen[a.date] = []; order.push(a.date); } seen[a.date].push(a); });
+    order.forEach(function (dt) {
+      h += '<div class="dk-bt-d">' + esc(dt) + '</div>' + seen[dt].map(function (a) {
+        var jb = job(a.job), av = feedAv(a.text) || '<i class="dk-av dk-av0"></i>';
+        return '<div class="dk-bt-a">' + av + '<div><small>' + esc(jb ? jb.name : 'KDB') + '</small><b>' + esc(a.text) + '</b></div></div>';
+      }).join('');
+    });
+    return h || '<section class="card dk-bt"><p class="dk-bt-e">No activity yet.</p></section>';
   }
   function phoneTabs() { var t = S.ptab || 'sum'; return '<div class="dk-ptabs" role="tablist">' + [['sum', 'Summary'], ['feed', 'Activity Feed']].map(function (x) { return '<button type="button" role="tab" data-ptab="' + x[0] + '" aria-selected="' + (t === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
   function allPage(p) {
@@ -1460,7 +1507,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       if (document.body.classList.contains('ps-on')) {   /* phone Home with no job picked: the same dashboard pieces, one column, in the order you check them */
         var t2 = new Date(DATA.today + 'T12:00').getTime() + 864e5, d2 = new Date(t2).toISOString().slice(0, 10), two = allSched().filter(function (e) { return e.date <= d2; });
         if (!S.tabUser) { S.tab = DATA.actions.some(function (x) { return x.due === 'over'; }) ? 'over' : 'up'; }   /* open on Overdue when anything is overdue; taps after that stick */
-        if (S.ptab === 'feed') return phoneTabs() + activityGrouped((S.liveFeed || []).concat(DATA.activity, DATA.btActivity || []), 'Activity Feed');
+        if (S.ptab === 'feed') return phoneTabs() + phoneFeed((S.liveFeed || []).concat(DATA.activity, DATA.btActivity || []));
         return phoneTabs() + rcptCard() + actionsHtml(DATA.actions, 'Needs you') + (isSub() ? mineHtml() : scheduleHtml(two, 2, 'Today and tomorrow', true)) + glanceHtml('Jobs');
       }
       h = '<div class="dk-top"><div><h1>' + greet + (DATA.me.name ? ', ' + esc(DATA.me.name) : '') + '</h1><p>' + dayName(DATA.today, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + openJobs().length + ' open jobs · ' + DATA.actions.filter(function (a) { return a.due === 'over'; }).length + ' overdue</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>' +
@@ -1495,9 +1542,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
-    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + rcptCard() + whereC + actionsHtml(acts) + weekHtml(sch) + (histPart(v, 'docs') || '') + (histPart(v, 'photos') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'comments') || '') + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
+    else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + rcptCard() + whereC + btSummary(j, acts) + siteNotesHtml([v]) + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + remindersHtml(rem);   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
-    if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? activityGrouped(act, 'Activity Feed') : b);
+    if (p === 'summary' && document.body.classList.contains('ps-on')) b = phoneTabs() + (S.ptab === 'feed' ? phoneFeed(act) : b);
     return jobHead(j) + b;
   }
   // Old-system "Job details" form fields, read-only here.
