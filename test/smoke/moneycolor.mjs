@@ -22,7 +22,7 @@ const ctx = await browser.newContext({ viewport: { width: 375, height: Number(pr
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
-  const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
+  const req = route.request(), u = new URL(req.url()); if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.pathname.includes('/api/notify/inbox')) return json(route, { items: [{ id: 'n1', ts: Date.now(), type: 'invoice.paid', cat: 'invoice', title: 'Payment recorded on invoice Glen-1058', job_name: 'Glenrose', read: false }, { id: 'n2', ts: Date.now() - 5, type: 'schedule.moved', cat: 'schedule', title: 'Framing moved', read: false }], unread: 2 });
