@@ -268,11 +268,14 @@
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
-      /* BT's Quick Add list, each row mapped to a function the app already has */
-      var pgs = pages(), q = function (label, a) { return '<button type="button" class="ps-row ps-q" data-ps-act="' + a + '"><span class="ps-t">' + esc(label) + '</span></button>'; };
-      h = '<h3 style="text-align:center;color:#A9A79F;font-weight:600;font-size:15px">Quick Add</h3>' +
-        q('Take a Photo', 'photo') + q('Choose Photos', 'photo') + q('Upload Files', 'photo') + q('Add Daily Log', 'compose') + q('Add Task', 'say:Remind me to ') + q('Compose Message', 'pg:msgs') + q('Scan Receipt/Bill', 'photo') +
-        (pgs.co ? q('Add Change Order', 'sayj:Change order on| ') : '') + q('Record a Meeting', 'rec');
+      /* same short list as the desktop + button: Site note, Daily log, Change order, Message, Record */
+      var pgs = pages();
+      h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
+        row('logs', 'Site note', '', 'sayj:Add a site note to| ') +
+        row('logs', 'Daily log', '', 'sayj:Add a daily log to| ') +
+        (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
+        row('msg', 'Message', '', 'pg:msgs') +
+        row('mic', 'Record', '', 'rec');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -298,7 +301,6 @@
         var groups = (window.dashNav && window.dashNav()) || [];
         var order = ['Project Management', 'Files', 'Messaging', 'Financial', 'Contacts', 'Jobs'], gs = groups.slice().sort(function (x, y) { var p = order.indexOf(x.name), r = order.indexOf(y.name); return (p < 0 ? 99 : p) - (r < 0 ? 99 : r); }), who = (data() || {}).me || '';
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
-          (who ? '<div class="psp-card" style="margin-bottom:10px"><b style="font-size:17px">' + esc(who) + '</b></div>' : '') +
           gs.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
