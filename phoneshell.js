@@ -48,6 +48,7 @@
     '#psTop .ps-jt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}#psTop .ps-jt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '#psTop .ps-jt small{font-size:11px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#A9A79F)}' +
     '#psTop .ps-job.all{border-style:dashed}#psTop .ps-job.one{border-color:var(--accent,#B4EE3A)}' +
+    '#psTop .ps-logo{flex:none;width:44px;height:44px;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;cursor:pointer}#psTop .ps-logo img{display:block;width:44px;height:44px}' +
     '#psTop .ps-sq{flex:none;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line,#33373D);background:var(--card,#1F2226);color:var(--ink,#F1EEE6)}' +
     '#psTop .ps-sq.mic{background:var(--accent,#B4EE3A);color:#15180F;border:0}#psTop .ps-sq svg{width:26px;height:26px}' +
     'body.ps-on #psPage{display:block;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 0 24px;color:#F1EEE6}' +
@@ -137,7 +138,7 @@
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var app = document.querySelector('.app'); if (!app) return;
     var top = document.createElement('div'); top.id = 'psTop';
-    top.innerHTML = '<button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+    top.innerHTML = '<button type="button" class="ps-logo" data-ps="ask" aria-label="BuildFlowAI, back to Ask"><img src="icons/pwa-icon-192.png" alt="BuildFlowAI" width="44" height="44"></button><button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       '<button type="button" class="ps-sq mic" id="psMic" aria-label="Ask BF, talk">' + svg('mic') + '</button>';
     app.insertBefore(top, app.firstChild);
     var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Dash</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
