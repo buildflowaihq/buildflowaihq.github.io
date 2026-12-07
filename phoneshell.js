@@ -2,7 +2,7 @@
    Home, Schedule and Daily Logs are drawn here from the app's own data (window.dashPhoneData). Every other screen is the app's existing screen, opened from More or a Home tile.
    Ask BF and To-do are the app's own screens and stay one tap away. Menu names and order come from the app (window.dashNav), never from this file.
    OFF by default. Turned on per device with ?ps=1 (off with ?ps=0) or the Settings switch under More, or for everyone by phone-shell.json ({"enabled":true,"who":[]}).
-   Desktop view is a per-visit switch (sessionStorage), so a fresh open on a phone always starts in the phone view. */
+   There is no desktop view on a phone (Michael 12/7): the phone always gets the phone version, like the BT app. */
 (function () {
   'use strict';
   var KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
@@ -39,7 +39,7 @@
   function weekEnd(s) { var d = parse(s), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (6 - dow)); return iso(d); }
 
   var CSS = '' +
-    'body.ps-on .app>.top,body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #plus,body.ps-on #mic{display:none!important}' +
+    'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-right:56px!important}body.ps-on .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
     '#psTop,#psBar,#psPage{display:none}' +
@@ -123,7 +123,7 @@
     '#psSheet .ps-date{width:100%;box-sizing:border-box;min-height:52px;border-radius:14px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:16px;padding:0 14px;color-scheme:dark}' +
     '#psSheet.full .ps-pn{top:0;max-height:none;border-radius:0;padding-top:calc(14px + env(safe-area-inset-top,0px))}';
   var IC = {
-    home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', logs: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', more: 'M4 7h16M4 12h16M4 17h16',
+    home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', dash: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', logs: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', more: 'M4 7h16M4 12h16M4 17h16',
     ask: 'M4 5h16v11H9l-5 4zM9 9h6M9 12h4', mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4', plus: 'M12 5v14M5 12h14', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
     todo: 'M5 4h14v16H5zM9 12l2.5 2.5L16 9', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', po: 'M7 3h8l4 4v14H7zM11 12h5M11 16h5', co: 'M7 3h8l4 4v14H7zM10 13h6M10 17h4M13 9v-5',
     file: 'M4 6h6l2 2h8v11H4z', msg: 'M4 5h16v11H9l-5 4z', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3',
@@ -137,12 +137,12 @@
     var app = document.querySelector('.app'); if (!app) return;
     var top = document.createElement('div'); top.id = 'psTop';
     top.innerHTML = '<button type="button" class="ps-job all" id="psJob" aria-label="Pick a job"><span class="ps-jt"><small id="psJobLab">Job</small><span id="psJobName">All jobs</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
-      '<button type="button" class="ps-sq mic" id="psMic" aria-label="Ask BF, talk">' + svg('mic') + '</button><button type="button" class="ps-sq" id="psMenu" aria-label="More">' + svg('more') + '</button>';
+      '<button type="button" class="ps-sq mic" id="psMic" aria-label="Ask BF, talk">' + svg('mic') + '</button>';
     app.insertBefore(top, app.firstChild);
-    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Home</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
+    var ph = document.createElement('div'); ph.id = 'psPh'; ph.innerHTML = '<button type="button" class="ps-back" data-ps-act="home" aria-label="Back to Home">\u2039 Dash</button><b id="psPhT"></b>'; top.insertAdjacentElement('afterend', ph);
     var page = document.createElement('div'); page.id = 'psPage'; top.insertAdjacentElement('afterend', page);
     var bar = document.createElement('nav'); bar.id = 'psBar'; bar.setAttribute('aria-label', 'Main');
-    bar.innerHTML = [['home', 'Home'], ['sched', 'Schedule'], ['+', ''], ['todo', 'To-do'], ['ask', 'Ask BF']].map(function (x) {
+    bar.innerHTML = [['ask', 'Ask BF'], ['dash', 'Dash'], ['+', ''], ['todo', 'To-do'], ['more', 'More']].map(function (x) {
       return x[0] === '+' ? '<button type="button" class="ps-plus" data-ps="add" aria-label="Quick add">' + svg('plus') + '</button>' : '<button type="button" data-ps="' + x[0] + '">' + svg(x[0]) + x[1] + (x[0] === 'todo' ? '<span class="ps-badge" id="psTodoN" hidden></span>' : '') + '</button>';
     }).join('');
     document.body.appendChild(bar);
@@ -217,12 +217,17 @@
       '<div class="psp-qa" style="grid-template-columns:1fr;margin-bottom:12px">' + bt('photo', '', 'cam', '+ Photo') + '</div>' +
       '<button type="button" class="psp-save" data-ps-act="savelog">' + (j ? 'Save to ' + esc(j) : 'Pick a job, then save') + '</button>';
   }
+  function dashTabs() {
+    var v = view === 'compose' ? 'logs' : view;
+    return '<div class="psp-seg psp-dt">' + [['home', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs']].map(function (x) { return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-ps-act="view:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
   function paint() {
     document.body.classList.toggle('ps-view', !!view && on);
     var pg = $('psPage'); if (!pg || !on) return;
     if (!view) { lastHtml = ''; return; }
     var d = data(); if (!d) { if (lastHtml !== 'x') { pg.innerHTML = '<div class="psp-card psp-muted">Loading…</div>'; lastHtml = 'x'; } return; }
     var html = view === 'home' ? homeHtml(d) : view === 'sched' ? schedHtml(d) : view === 'logs' ? logsHtml(d) : composeHtml();
+    html = dashTabs() + html;
     var key = view + '|' + html;
     if (key === lastHtml) return;
     if (view === 'compose' && lastHtml.indexOf('compose|') === 0 && document.activeElement && document.activeElement.id === 'psLogText') return;   // never redraw under a person who is typing
@@ -270,7 +275,7 @@
         var groups = (window.dashNav && window.dashNav()) || [];
         h = '<h3>More</h3>' + row('todo', 'To-do list', 'BuildFlowAI to-dos, assign to the team', 'todo') + row('ask', 'Ask BF', 'Chat, talk, send photos', 'chat') + row('logs', 'Daily Logs', '', 'view:logs') +
           groups.map(function (g) { return nav(g.name, g.pages.map(function (p) { return p.label; }).join(', '), 'grp:' + g.name); }).join('') +
-          row('idea', 'Suggest an idea', 'Type it or say it', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings') + row('desk', 'Desktop view', 'Full desktop layout, this visit only', 'desk') +
+          row('idea', 'Suggest an idea', 'Type it or say it', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings') +
           '<p class="ps-note">Same names and order as the desktop menu.</p>';
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
@@ -292,7 +297,6 @@
     else if (a === 'idea') { closeAll(); tab('chat'); setTimeout(function () { click('ideaBtn'); click('ideaCard'); }, 200); }
     else if (a === 'settings') { more = 'settings'; render(); }
     else if (a === 'back') { more = ''; render(); }
-    else if (a === 'desk') { try { sessionStorage.setItem('dk-desk', '1'); } catch (e) { } location.reload(); }
     else if (a === 'compose') { closeAll(); setView('compose'); }
     else if (a === 'talklog') { var jj = curJob() === 'all' ? '' : ' to ' + jobName(); say('Add a daily log' + jj + ': '); click('mic'); }
     else if (a === 'savelog') {
@@ -332,8 +336,8 @@
     var k = b.getAttribute('data-ps');
     if (k === 'close') closeAll();
     else if (k === 'add') openSheet('add');
-    else if (k === 'home') setView('home');
-    else if (k === 'sched') setView('sched');
+    else if (k === 'dash') setView(view === 'sched' || view === 'logs' ? view : 'home');
+    else if (k === 'more') { more = ''; openSheet('more', true); }
     else if (k === 'todo') act('todo');
     else if (k === 'ask') act('chat');
   }
@@ -343,8 +347,10 @@
     var all = curJob() === 'all', lb = $('psJobLab'), jb = $('psJob');
     if (lb) lb.textContent = all ? 'No job picked, tap to pick' : 'Working on'; if (jb) { jb.classList.toggle('all', all); jb.classList.toggle('one', !all); }
     var key = '';
-    if (view === 'home') key = 'home'; else if (view === 'sched') key = 'sched';
+    if (view) key = 'dash';
     else if (!view) { if ($('todo') && !$('todo').hidden) key = 'todo'; else if ($('chat') && !$('chat').hidden) key = 'ask'; }
+    if (!view && !key && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null) key = 'dash';
+    document.body.classList.toggle('ps-ask', key === 'ask' && !view);
     var bs = document.querySelectorAll('#psBar [data-ps]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-ps') === key && !sheet);
     var c = $('todoCount'), tn = $('psTodoN'); if (tn && c) { var v = c.hidden ? '' : c.textContent.trim(); tn.hidden = !v; tn.textContent = v; }
     var ph = $('psPh'); if (ph) { var inner = !view && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null, lab = ''; if (inner) { var pid = window.dashPage && window.dashPage(); ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { if (p.id === pid) lab = p.label; }); }); } ph.classList.toggle('show', !!(inner && lab && lab !== 'Summary')); var t = $('psPhT'); if (t) t.textContent = lab; }
@@ -355,13 +361,13 @@
     if (want && !built) build();
     on = want && built; document.body.classList.toggle('ps-on', on);
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
-    else { sync(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { setView('home'); }, 400); } }
+    else { sync(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
   }
   function start() {
     fetch('phone-shell.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) cfg = j; }).catch(function () { }).then(function () {
       apply(); var n = 0, t = setInterval(function () { apply(); if (++n > 30) clearInterval(t); }, 500);   // the person's name arrives a moment after load
     });
   }
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; } };
+  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
