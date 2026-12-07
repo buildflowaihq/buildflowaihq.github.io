@@ -2686,7 +2686,7 @@ window.dashJobMounted = function (el, job) {
       var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // Apple's live speech recognition is unreliable (esp. inside the phone frame): iPhone/iPad go straight to server typing
       if (SR && !ios && !/[?&]servervoice=1/.test(location.search)) engine = srEngine(my, recorderFallback); else recorderFallback('none');
     }
-    function end() { var e = engine; engine = null; setOn(false); if (e) { try { e.stop(); } catch (x) { } } var g = gen; setTimeout(function () { if (gen === g) gen++; }, 2500); }
+    function end() { var e = engine; engine = null; setOn(false); if (e) { try { e.stop(); } catch (x) { } } gen++; }   // gen moves on at once: a microphone that was still starting (permission prompt) must not come back on after the tap that stopped it
     var tog = function () { if (on || engine) end(); else { try { if (document.activeElement && document.activeElement !== document.body && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) document.activeElement.blur(); } catch (x) { } begin(); } }, lastDown = 0;   // a tap always stops a mic that looks pressed; starting puts the keyboard away
     mic.addEventListener('mousedown', function (e) { e.preventDefault(); });   // tapping the mic while typing must not move the keyboard/layout from under the finger (the tap was getting lost on iPad)
     mic.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; lastDown = Date.now(); tog(); });   // act on touch-down, before the keyboard closing can shift the button
