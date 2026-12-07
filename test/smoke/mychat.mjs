@@ -25,7 +25,7 @@ try {
   check(news.length === 1 && (await p.locator('#msgs').innerText()).trim() === '', 'New chat starts a new saved conversation and clears the screen');
   await p.reload(); await p.waitForTimeout(1800);
   check((await p.locator('#msgs').innerText()).trim() === '', 'after reload the new (empty) conversation is the current one');
-  await p.evaluate(() => { document.getElementById('chat').classList.add('talking'); }); await p.click('#oldchats'); await p.waitForTimeout(600);
+  await p.evaluate(() => { document.getElementById('chat').classList.add('talking'); }); await p.click('#plus'); await p.click('#oldchats'); await p.waitForTimeout(600);
   check(/Started on my phone/.test(await p.locator('.ideamod').innerText()), 'Earlier chats lists the saved conversation');
   await p.click('.ocrow'); await p.waitForTimeout(1000);
   check(/this came from the phone/.test(await p.locator('#msgs').innerText()), 'tapping an earlier chat reopens it');

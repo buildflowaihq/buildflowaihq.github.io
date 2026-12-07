@@ -273,8 +273,9 @@
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
   .ideamod .err { color:#b00020; font-size:14px; }
   @media (max-height:520px) { .ideamod textarea { min-height:90px; } .ideamod .box { padding:10px 14px 12px; } .ideamod p { display:none; } }
-  .chatbar { display:none; justify-content:flex-end; gap:8px; padding:2px 0 4px; } .ocrow { display:block; width:100%; text-align:left; padding:10px 4px; border:0; border-top:1px solid var(--line); background:transparent; color:inherit; font:inherit; cursor:pointer; } .ocrow b { display:block; font-weight:600; font-size:16px; } .ocrow small { color:var(--muted); font-size:13px; } .chat.talking .chatbar { display:flex; }
-  .newchat { display:flex; align-items:center; gap:6px; height:36px; padding:0 14px 0 11px; border-radius:999px; background:var(--card); border:1.5px solid var(--line); color:var(--ink); font-size:15px; cursor:pointer; }   /* a labeled button above the conversation, once a chat has started (a bare icon in the header was not recognizable) */
+  .ocrow { display:block; width:100%; text-align:left; padding:10px 4px; border:0; border-top:1px solid var(--line); background:transparent; color:inherit; font:inherit; cursor:pointer; } .ocrow b { display:block; font-weight:600; font-size:16px; } .ocrow small { color:var(--muted); font-size:13px; }
+  .newchat { display:none; margin:2px auto 0; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
+  .chat.talking .newchat { display:block; }   /* the small "Clear chat" link, as it always was; only once a chat has started */
 
   /* the box (composer) */
   .dock { padding:6px 0 max(12px, env(safe-area-inset-bottom)); background:var(--bg); }
@@ -296,7 +297,7 @@
   .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(180,238,58,.5); } 50% { box-shadow:0 0 0 10px rgba(180,238,58,0); } }
   .hint { font-size:14px; color:var(--muted); margin:4px 6px 0; }
-  .plusmenu { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 0; } .pmrec { flex:1 1 100%; justify-content:center; }
+  .plusmenu { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 0; } .pmrec { flex:1 1 100%; justify-content:center; font:inherit; font-size:15px; cursor:pointer; }
   .plusmenu button { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); font-size:16px; cursor:pointer; }
   .flist { list-style:none; padding:0; margin:4px 0 0; }
   .flist li { display:flex; justify-content:space-between; gap:10px; padding:6px 0; color:var(--muted); font-size:15px; border-bottom:1px solid var(--line); }
@@ -774,7 +775,6 @@
       <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
       <button type="button" class="recA ideaCard" id="ideaCard" hidden><span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span><b>Suggest an idea</b><small id="ideaCardSub">How could BuildFlowAI work better for you?</small></span></button>
     </div>
-    <div class="chatbar"><button class="newchat oldchats" id="oldchats" type="button" aria-label="Earlier chats"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Earlier</button><button class="newchat" id="newchat" type="button" aria-label="Start a new chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button></div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
       <form id="f" novalidate>
@@ -792,8 +792,10 @@
           <span class="spacer"></span>
           <button class="tool ideabulb" id="ideaBtn" type="button" aria-label="Suggest an idea" title="Suggest an idea" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="ib" id="ideaBadge" hidden></span></button>
         </div>
+        <button class="newchat" id="newchat" type="button">Clear chat</button>
         <div class="plusmenu" id="plusMenu" hidden>
           <a class="pmrec" href="#record" data-rec><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Record a meeting</a>
+          <button type="button" class="pmrec" id="oldchats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Earlier chats</button>
           <button type="button" id="camBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
           <button type="button" id="addBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Photos or files</button>
         </div>
@@ -2393,7 +2395,7 @@ window.dashJobMounted = function (el, job) {
     hist = []; store(HKEY, '[]'); redraw(); $('what').focus();
     done.then(function () { return fetch(CHAT + '/api/mychat/new', { method: 'POST', headers: myH(), body: '{}' }); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.id) { setSync(d.id, ''); past = d.convs || past; } else cid = ''; }).catch(function () { cid = ''; });
   };
-  $('oldchats').onclick = function () {
+  $('oldchats').onclick = function () { $('plusMenu').hidden = true;
     var o = document.createElement('div'); o.className = 'ideamod'; o.setAttribute('role', 'dialog');
     function draw(list) {
       o.innerHTML = '<div class="box"><h2>Earlier chats</h2><p>Only you can see these. They follow you to your other devices.</p>' +

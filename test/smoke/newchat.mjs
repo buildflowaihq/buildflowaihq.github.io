@@ -15,9 +15,9 @@ for (const w of [320, 390, 430]) {
   try {
     await p.goto(base + '/' + file); await p.waitForTimeout(1500);
     const v = await p.evaluate(() => { const e = document.getElementById('newchat'), r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { shown: cs.display !== 'none' && r.width > 40 && r.left >= 0 && r.right <= innerWidth, text: e.textContent.trim() }; });
-    check(v.shown && v.text === 'New chat', `New chat is visible and labeled at ${w}px wide once a chat has started`);
+    check(v.shown && v.text === 'Clear chat', `Clear chat is visible at ${w}px wide once a chat has started`);
     await p.click('#newchat'); await p.waitForTimeout(300);
-    check(!(await p.evaluate(() => document.getElementById('chat').classList.contains('talking'))), `New chat clears the conversation at ${w}px`);
+    check(!(await p.evaluate(() => document.getElementById('chat').classList.contains('talking'))), `Clear chat clears the conversation at ${w}px`);
   } catch (e) { fails.push('FAIL crashed: ' + e.message); }
 }
 await b.close(); srv.close(); console.log(fails.length ? fails.join('\n') + '\nNEW CHAT TEST FAILED' : 'NEW CHAT TEST PASSED'); process.exit(fails.length ? 1 : 0);
