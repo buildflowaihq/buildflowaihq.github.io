@@ -202,7 +202,7 @@
     'body.ps-on .bf-modal .bf-ready .bf-btn,body.ps-on .bf-modal .bf-ready button{display:block;width:100%;min-height:48px;margin-top:10px}body.ps-on .bf-modal .bf-panel>*:first-child h2,body.ps-on .bf-modal .bf-hd{flex-wrap:wrap}' +
     '#psSheet .ps-q .ps-t{text-align:center}#psSheet .ps-q{justify-content:center;color:#B4EE3A;font-size:17px;font-weight:600}' +
     '#psSheet .ps-sub{margin:-4px 0 8px 14px;display:flex;flex-direction:column;gap:6px}#psSheet .ps-subrow{min-height:48px;background:#1F2226}\n' +
-    '#psSheet h3{margin:4px 0 2px;font-size:17px}' +
+    '#psSheet h3{margin:4px 0 2px;font-size:17px}#psSheet .ps-eh{position:sticky;top:-14px;z-index:2;background:#1F2226;display:flex;align-items:center;gap:8px;margin:-14px -16px 0;padding:8px 16px;border-bottom:1px solid #2A2E33}#psSheet .ps-eh h3{margin:0;flex:1;text-align:center;padding-right:60px}' +
     '#psSheet .ps-row{min-height:56px;flex:none;background:#262A2F;border:1px solid #33373D;border-radius:14px;color:#F1EEE6;display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left;font:inherit;font-size:16px;font-weight:600;cursor:pointer}' +
     '#psSheet .ps-row small{display:block;font-weight:400;color:#A9A79F;font-size:12px;margin-top:1px}' +
     '#psSheet .ps-row .ps-t{flex:1;min-width:0}#psSheet .ps-row .ps-ch{color:#A9A79F;font-size:20px}' +
@@ -425,7 +425,7 @@
     } else if (sheet === 'item' && mv) {
       /* same Edit item form as the desktop Schedule, full screen */
       var n0 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1), rel = mv.rel || [];
-      h = '<h3>Edit item</h3><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
+      h = '<div class="ps-eh">' + (cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>') + '<h3>Edit item</h3></div><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
         '<div class="ps-f"><label for="psEt">Title</label><input type="text" id="psEt" class="psp-ti" value="' + esc(mv.title) + '"></div>' +
         '<div class="ps-f"><label for="psEs">Start date</label><input type="date" id="psEs" class="ps-date" value="' + esc(cdDate || mv.date) + '"></div>' +
         '<div class="ps-f"><label for="psEw">Work days</label><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + n0 + '"></div>' +
@@ -434,8 +434,9 @@
         '<div class="ps-f"><label>Predecessors &amp; Links</label>' + (rel.length ? rel.map(function (r) { return '<div class="ps-note">' + esc(r.k) + ': <b>' + esc(r.title) + '</b></div>'; }).join('') : '<div class="ps-note">None linked.</div>') + '</div>' +
         (cdProp ? (function () { var ch = cdProp.changes || []; return '<div class="ps-f"><label>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + '</label>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') + ((cdProp.needsApproval || []).length ? '<div class="ps-note">A weekend date from the system needs owner approval.</div>' : '') + '</div>'; })() : '') +
         (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') +
-        (cdProp ? row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') : row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'esave') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Preview move to start date', 'See what shifts before it changes', 'cdrev')) +
+        (cdProp ? row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') + row('todo', 'Back to edit', 'Change the form or cancel the move', 'cdback') : row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'esave') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Preview move to start date', 'See what shifts before it changes', 'cdrev')) +
         row('mic', 'Say it instead', 'Opens Ask BF: talk or type the change', 'sayit') +
+        '<button type="button" class="ps-row" data-ps="close"><span class="ps-t">Cancel</span></button>' +
         row('todo', 'Remove', '', 'edel');
     } else if (sheet === 'cdate' && mv) {
       h = '<h3>Change date</h3><p class="ps-note">' + esc(mv.title) + ' now starts ' + esc(fmt(mv.date, { weekday: 'short', month: 'short', day: 'numeric' })) + '.</p>';
