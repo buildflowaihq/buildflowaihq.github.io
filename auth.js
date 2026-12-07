@@ -53,7 +53,7 @@
   document.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-bfview]') : null; if (b) { e.preventDefault(); viewClient(b.getAttribute('data-bfview')); } });
   function portalJobFor(appJobId) {   // the app and the client portal name jobs differently; match them by address
     var mine = jobsList().filter(function (j) { return j.id === appJobId; })[0]; if (!mine) return Promise.resolve(null);
-    var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
+    var find = function (list) { return (list || []).filter(function (j) { return j.id === mine.id; })[0] || (list || []).filter(function (j) { return normName(j.name) === normName(mine.name); })[0] || null; };
     if (T.portalJobs) return Promise.resolve(find(T.portalJobs));
     return papi('jobs').then(function (d) { if (d._status !== 200) { T.portalErr = d.error || 'Could not reach the client portal.'; return null; } T.portalErr = ''; T.portalJobs = d.jobs || []; return find(T.portalJobs); });
   }
@@ -172,7 +172,7 @@
   var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
-  function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
+  function jobsList() { var zz = /[?&]zz=1\b/.test(location.search); try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return zz || !/^zz-/.test(j.id); }); } catch (e) { return []; } }   // practice jobs show only in practice mode (zz=1)
   function saying(t, bad) { T.msg = t || ''; T.msgBad = !!bad; }
 
   function load() {
