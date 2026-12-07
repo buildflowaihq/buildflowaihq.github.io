@@ -157,7 +157,7 @@
   function table(cols, rows, kind, empty, foot) {
     if (!rows.length) return '<p class="dk-empty">' + empty + '</p>';
     return '<div class="tw"><table class="bt bf-click"><thead><tr>' + cols.map(function (c) { return '<th' + cc(c) + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + '>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
+      rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + ' data-l="' + esc(String(c[0])) + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
   }
   function insBadge(v) { return v.insurance_status === 'ok' ? badge('Insured') : v.insurance_status === 'expiring' ? badge('Draft').replace('Draft', 'Expires ' + fdate(v.insurance_expires)) : v.insurance_status === 'expired' ? badge('Void').replace('Void', 'Insurance expired') : '<span class="dk-m">None on file</span>'; }
   var BILL_TABS = [['inbox', 'Inbox', function (b) { return b.display === 'Draft'; }], ['review', 'In Review', function (b) { return /review|pending/i.test(b.display); }], ['ready', 'Ready for Payment', function (b) { return b.display === 'Ready For Payment' || b.display === 'Partially paid' || b.display === 'Available'; }], ['paid', 'Paid', function (b) { return b.display === 'Paid'; }], ['all', 'All Bills', function (b) { return b.display !== 'Draft'; }]];
@@ -308,7 +308,7 @@
       '<label class="bf-chk"><input type="checkbox" data-bf-sw="money_gate"' + (w.money_gate ? ' checked' : '') + '> Owner OK required before staff money changes apply</label></details>';
   }
   function invSettings() {
-    if (!S.cfg.user || S.cfg.user.role !== 'owner') return '';
+    if (!S.cfg.user || (S.cfg.user.role !== 'owner' && S.cfg.user.login_role !== 'owner')) return '';
     var st = S.cfg.settings;
     return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<label class="bf-chk"><input type="checkbox" data-bf-igoogle' + (st.require_google ? ' checked' : '') + '> Money screens need Google sign-in (people who signed in by emailed link cannot open invoices or payments)</label>' : '') + '<button class="bf-btn alt" data-bf-isave>Save</button></details>';
   }

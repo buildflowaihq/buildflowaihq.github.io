@@ -9,7 +9,8 @@
   var NEW_APP = ['d56c76b226ee90dc', '4cb72351e3e05963', 'c3d51823bee42de8']; // Michael, Kyle, Mary (live 2026-11-21 4:40 PM CT, Michael's OK)
   try {
     var m = location.search.match(/[?&]k=([\w-]+)/), k = m ? m[1] : localStorage.getItem('abf_k');
-    if (!k || !window.crypto || !crypto.subtle) return;
+    if (!k || /^bf_/.test(k)) { try { if (m && k) localStorage.setItem('abf_k', k); } catch (e) { } location.replace('app.html' + location.search + location.hash); return; }   // a real login (bf_ key) or no saved key: the new app, which has the sign-in screen and the saved-sign-in recovery. Only old personal links fall through to the fingerprint list below.
+    if (!window.crypto || !crypto.subtle) return;
     document.documentElement.style.visibility = 'hidden';
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)).then(function (h) {
       var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 16);

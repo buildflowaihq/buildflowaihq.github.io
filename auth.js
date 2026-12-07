@@ -8,6 +8,9 @@
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tok() { return q.get('k') || st('abf_k') || ''; }
+  // Why was the person asked to sign in again? Remembered here (never the key itself), and reported once after the next sign-in so support can see it in the usage log.
+  function why(reason) { try { var seen = +st('abf_seen') || 0; st('abf_signin_why', JSON.stringify({ reason: reason, at: Date.now(), idle_h: seen ? Math.round((Date.now() - seen) / 360000) / 10 : null, standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true, build: (document.documentElement.innerHTML.match(/BUILD = '(\d+)'/) || [])[1] || '', cookie_copy: /(?:^|; )abf_k=/.test(document.cookie), idb_wait: !!window.__bfNeedIdb, ua: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop' })); } catch (e) { } }
+  (function () { try { var w = st('abf_signin_why'); if (w && tok()) { document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { try { if (window.__bfReport) { window.__bfReport('signin-asked', '', 0, w); st('abf_signin_why', null); } } catch (e) { } }, 4000); }); } st('abf_seen', String(Date.now())); } catch (e) { } })();
   function api(path, method, body) {
     return fetch(CHAT + '/api/auth/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
@@ -135,15 +138,32 @@
         .catch(function () { showSignIn('Could not reach the server. Try again.'); });
     });
   } else if (!tok()) {
+    why('no-token');
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
   } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
+      api('me').then(function (d) { if (d._status === 401 && st('abf_k_orig')) { st('abf_k', st('abf_k_orig')); st('abf_k_orig', null); st('abf_viewas', null); location.reload(); return { _status: 0 }; } if (d && d.read_only) viewBanner(d); else if (d._status === 200 && st('abf_k_orig')) { st('abf_k_orig', null); st('abf_viewas', null); } return d; }).then(function (d) { if (d._status === 401) { why('me-401'); st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
+    });
+  }
+
+  // "View as employee": an owner sees the app exactly as that person does, read-only, for one hour. Exit puts the owner's own sign-in back.
+  function viewBanner(d) {
+    if (document.getElementById('bf-viewas')) return;
+    var b = document.createElement('div'); b.id = 'bf-viewas'; b.setAttribute('style', 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#b8860b;color:#111;padding:10px 14px;font:600 14px system-ui;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap');
+    b.innerHTML = '<span>Viewing as ' + esc(d.name || d.email) + ' · read-only. Nothing can be changed or sent.</span><button type="button" id="bf-viewas-x" style="padding:6px 12px;border-radius:8px;border:0;font:inherit">Exit and go back to my own view</button>';
+    document.body.appendChild(b);
+    document.getElementById('bf-viewas-x').addEventListener('click', function () { var o = st('abf_k_orig'); if (o) { st('abf_k', o); } st('abf_k_orig', null); st('abf_viewas', null); location.reload(); });
+  }
+  function startViewAs(email) {
+    saying('Opening their view…'); draw();
+    api('view-as', 'POST', { email: email }).then(function (d) {
+      if (d._status !== 200 || !d.token) { saying(d.error || 'Could not open their view.', true); return draw(); }
+      st('abf_k_orig', tok()); st('abf_viewas', email); st('abf_k', d.token); location.href = location.origin + location.pathname;
     });
   }
 
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
@@ -196,7 +216,7 @@
       '<label class="ck"><input type="checkbox" name="invite"><span>Send a sign-in email now' + (T.data.mail ? '' : ' (email is not set up yet)') + '</span></label>' +
       '<div class="note">Nothing is emailed unless this is ticked. They can sign in later with Google or an emailed link.</div>' +
       '<div class="bar"><button type="submit" class="go">' + (isNew ? 'Add person' : 'Save') + '</button><button type="button" data-x="cancel">Cancel</button>' +
-      (!isNew && !selfEdit ? (p.disabled ? '<button type="button" data-x="on">Turn login back on</button>' : '<button type="button" data-x="off">Turn off login</button>') : '') + '</div><div class="msg' + (T.msgBad ? ' bad' : '') + '">' + esc(T.msg) + '</div></form>';
+      (!isNew && !selfEdit && !p.disabled && T.data.can_view_as && p.role !== 'admin' ? '<button type="button" data-x="viewas" data-email="' + esc(p.email) + '">View the app as ' + esc((p.name || p.email).split(' ')[0]) + ' (read-only)</button>' : '') + (!isNew && !selfEdit ? (p.disabled ? '<button type="button" data-x="on">Turn login back on</button>' : '<button type="button" data-x="off">Turn off login</button>') : '') + '</div><div class="msg' + (T.msgBad ? ' bad' : '') + '">' + esc(T.msg) + '</div></form>';
   }
 
   function visHtml() {
@@ -263,6 +283,18 @@
     fapi('contacts/save', 'POST', body).then(function (d) { if (d.ok) { C.editing = null; C.msg = 'Saved. Nothing was sent to this person.'; C.bad = false; C.list = null; } else { C.msg = d.error || 'Could not save.'; C.bad = true; } draw(); });
   });
 
+  function privHtml() {
+    if (!T.data || T.data.limited || !T.data.can_view_as) return '';
+    var on = !!(T.data.ask_privacy && T.data.ask_privacy.enabled);
+    return '<h2 style="margin-top:14px">Ask BF privacy</h2><p class="note">' + (on ? 'ON: each person reads only their own Ask BF chats, owners included. What Ask BF changes still shows in the shared activity log.' : 'OFF: owners can read everyone’s Ask BF chats.') + '</p><div class="bar"><button type="button" data-x="askpriv">' + (on ? 'Turn privacy off' : 'Turn privacy on') + '</button></div>';
+  }
+  function setAskPrivacy(on) {
+    saying('Saving…'); draw();
+    api('rights', 'POST', { ask_private: on }).then(function (d) {
+      if (d._status !== 200 || d.error) { saying(d.error || 'Could not save.', true); return draw(); }
+      T.data.ask_privacy = d.ask_privacy; saying(on ? 'Ask BF chats are now private to each person.' : 'Ask BF privacy is off.'); draw();
+    });
+  }
   function draw() {
     var el = T.el; if (!el || !document.body.contains(el)) return;
     if (!T.data) return;   // keep the plain list the dashboard drew
@@ -270,7 +302,7 @@
     el.innerHTML = '<div class="tm"><div class="row"><div class="me"><span class="who">Signed in as ' + esc(me.name || me.email || 'you') + (me.label ? ' · ' + esc(me.label) : '') + '</span>' + (/^bf_/.test(tok()) ? '<button type="button" data-x="out">Sign out</button>' : '') + '</div>' +
       (T.editing || T.data.limited ? '' : '<button type="button" class="go" data-x="add">Add person</button>') + '</div>' +
       (T.data.limited ? '<p class="note">You can look at what clients see and the contacts. Only an owner changes the client switches or the team.</p>' : '') +
-      (T.editing ? formHtml(T.editing) : (T.data.limited ? '' : listHtml()) + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : visHtml() + contactsHtml()) + '</div>';
+      (T.editing ? formHtml(T.editing) : (T.data.limited ? '' : listHtml()) + (T.msg ? '<div class="msg' + (T.msgBad ? ' bad' : ' ok') + '">' + esc(T.msg) + '</div>' : '')) + (T.editing ? '' : privHtml() + visHtml() + contactsHtml()) + '</div>';
   }
 
   function submit(f) {
@@ -303,6 +335,8 @@
       var w = window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
       return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
     }
+    if (x === 'viewas') return startViewAs(t.getAttribute('data-email'));
+    if (x === 'askpriv') return setAskPrivacy(!(T.data.ask_privacy && T.data.ask_privacy.enabled));
     if (x === 'out') return window.bfSignOut();
     if (x === 'add') { T.editing = {}; saying(''); return draw(); }
     if (x === 'cancel') { T.editing = null; saying(''); return draw(); }
