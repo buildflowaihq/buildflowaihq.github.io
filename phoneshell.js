@@ -178,7 +178,7 @@
     var mt = (window.bfMyTodos ? window.bfMyTodos(curJob()) : []).slice(0, 4);
     h += card('My To-dos', mt.length ? mt.map(function (t) { return '<button type="button" class="psp-task" data-ps-act="todo"><small>' + esc(t.jobName || 'Not tied to a job') + '</small><b>' + esc(t.title) + '</b><span class="psp-muted" style="display:block">' + esc((t.due ? 'Due ' + fmt(t.due, { month: 'short', day: 'numeric' }) : 'No deadline') + (t.from ? ' · from ' + t.from : '')) + '</span></button>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
     var up = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
-    h += card('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' })) + '</span><span>' + esc(e.title) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
+    h += card('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' })) + '</span><span>' + esc(e.title) + '<span class="psp-muted" style="display:block">' + esc(e.who || 'Unassigned') + '</span></span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
     if (pg.docs) h += card('Documents', (d.files && d.files.length) ? d.files.map(function (f) { return '<div class="psp-ev"><span class="t">' + esc(f.date ? fmt(f.date, { month: 'short', day: 'numeric' }) : '') + '</span><span>' + esc(f.name) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No documents yet.</div>', 'View Documents', 'pg:docs');
     h += card('Daily Logs', d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>', 'View Daily Logs', 'view:logs');
     if (pg.photos) h += card('Photos', '<div class="psp-muted" style="margin-top:6px">' + (c.photos ? esc(c.photos) + ' photos' : 'No recent photos.') + '</div>', 'View Photos', 'pg:photos');
@@ -204,10 +204,11 @@
     });
     return h + out;
   }
+  function logDate(x) { x = String(x || ''); return /^\d{4}-\d\d-\d\d$/.test(x) ? fmt(x, { weekday: 'short', month: 'short', day: 'numeric' }) : x.replace(/, \d{4}$/, ''); }
   function logsHtml(d) {
     var h = '<div class="psp-h"><b>Daily Logs</b></div>';
     if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap +, or say it to Ask BF.</div>';
-    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(String(l.date || '').replace(/, \d{4}$/, '')) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
+    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName();
