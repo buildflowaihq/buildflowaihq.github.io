@@ -30,7 +30,7 @@
     var tabs = document.querySelectorAll('#dash .bf-btabs');
     for (var i = 0; i < tabs.length; i++) {
       var sel = tabs[i].querySelector('[aria-selected=true]');
-      if (sel && tabs[i].getAttribute('data-psb') !== sel.getAttribute('data-bf-bt')) { tabs[i].setAttribute('data-psb', sel.getAttribute('data-bf-bt') || '1'); tabs[i].scrollLeft = Math.max(0, sel.offsetLeft - 12); }
+      if (sel && tabs[i].getAttribute('data-psb') !== sel.getAttribute('data-bf-bt')) { tabs[i].setAttribute('data-psb', sel.getAttribute('data-bf-bt') || '1'); tabs[i].scrollLeft += sel.getBoundingClientRect().left - tabs[i].getBoundingClientRect().left - 4; }
     }
     var fs = document.querySelectorAll('.bf-modal .bf-inline:not([data-psl])');
     for (var f = 0; f < fs.length; f++) {
