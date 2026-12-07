@@ -8,7 +8,7 @@ await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = `http://12
 const fails = [], log = []; const check = (ok, what) => { (ok ? log : fails).push((ok ? 'ok   ' : 'FAIL ') + what); };
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
-await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 let answered = null, open = true;
 await ctx.route('**/*', async (route) => {

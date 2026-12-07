@@ -20,7 +20,7 @@ const preview = { ok: true, source: 'csv', mode: 'bank', header: 'Date,Descripti
 let applied = null, undone = null;
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
-await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
   const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();

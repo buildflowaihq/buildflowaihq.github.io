@@ -8,7 +8,7 @@ const KEY = 'bf_abcdefghijklmnopqrstuvwxyz123456';
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 for (const w of [320, 390, 430]) {
   const p = await (await b.newContext({ viewport: { width: w, height: 800 }, hasTouch: true, isMobile: true })).newPage();
-  await p.addInitScript((k) => { localStorage.setItem('abf_k', k); localStorage.setItem('abf_chat_' + k.slice(0, 6), JSON.stringify([{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }])); }, KEY);
+  await p.addInitScript((k) => { localStorage.setItem('abf_k', k); localStorage.setItem('bf-ps', '0'); localStorage.setItem('abf_chat_' + k.slice(0, 6), JSON.stringify([{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }])); }, KEY);
   await p.route('**/*', async (r) => { const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (u.startsWith(base)) return r.continue(); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     if (u.includes('workers.dev') || u.includes('script.google')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: '{}' }); return r.abort(); });

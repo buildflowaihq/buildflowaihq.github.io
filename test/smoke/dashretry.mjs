@@ -11,7 +11,7 @@ const DASH = { jobs: [{ id: 'glenrose', name: '3501 Glenrose Ave.', client: 'Jai
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 async function run(failsBeforeOk) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
   let calls = 0; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   await ctx.route('**/*', async (route) => {
     const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
