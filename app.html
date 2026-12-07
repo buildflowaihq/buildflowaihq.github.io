@@ -3881,7 +3881,7 @@ window.dashJobMounted = function (el, job) {
   })();
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
-  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; if (d.name === 'Michael') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } } }).catch(function () {});
+  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; var showDesk = function (n) { if (String(window.__bfRole || '').toLowerCase() === 'admin') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } else if (n < 24) setTimeout(function () { showDesk(n + 1); }, 500); }; showDesk(0); /* the Desk tab is for the platform admin role, not a person name */ } }).catch(function () {});
 
   // ---------- app alerts (web push; same service worker and server as before) ----------
   (function () {
