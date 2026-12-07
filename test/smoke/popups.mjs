@@ -34,7 +34,7 @@ const cards = {
 const chatReply = (last) => { const k = /ponoemail2/i.test(last) ? 'ponoemail2' : /ponoemail/i.test(last) ? 'ponoemail' : /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
-await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 let owner = true, dupBill = false;
 await ctx.route('**/*', async (route) => {

@@ -11,7 +11,7 @@ const rd = (f) => JSON.parse(fs.readFileSync(path.join(MOCK, f), 'utf8'));
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 async function open(jobId, mockFile, shot) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 2600 }, hasTouch: true, isMobile: true });
-  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const DASH = { jobs: [{ id: jobId, name: 'ZZ test job (not real)', client: 'Test', stage: 'Building', build: true }] }; const saved = [];
   await ctx.route('**/*', async (route) => {

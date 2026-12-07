@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pat
 const port = srv.address().port, KEY = 'bf_0123456789abcdef0123456789abcdef';
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
 const card = { type: 'changeorder', job: 'glenrose', jobName: '3501 Glenrose Ave.', title: 'Pot filler rough plumbing', description: 'Add rough plumbing for a pot filler', lines: [{ desc: 'Rough plumbing for pot filler', price: 0, cost: 800 }], days_impact: 0 };
-await ctx.addInitScript(([k, c]) => { localStorage.setItem('abf_k', k); localStorage.setItem('abf_chat_' + k.slice(0, 6), JSON.stringify([{ role: 'user', text: 'make a change order' }, { role: 'assistant', text: 'Here is the draft.', card: c }])); }, [KEY, card]);
+await ctx.addInitScript(([k, c]) => { localStorage.setItem('abf_k', k); localStorage.setItem('bf-ps', '0'); localStorage.setItem('abf_chat_' + k.slice(0, 6), JSON.stringify([{ role: 'user', text: 'make a change order' }, { role: 'assistant', text: 'Here is the draft.', card: c }])); }, [KEY, card]);
 const pg = await ctx.newPage(); let saved = null; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => {
   const q = r.request(), u = q.url();
