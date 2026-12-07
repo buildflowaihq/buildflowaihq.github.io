@@ -1434,7 +1434,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var hr = hourIn(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       if (document.body.classList.contains('ps-on')) {   /* phone Home with no job picked: the same dashboard pieces, one column, in the order you check them */
         var t2 = new Date(DATA.today + 'T12:00').getTime() + 864e5, d2 = new Date(t2).toISOString().slice(0, 10), two = allSched().filter(function (e) { return e.date <= d2; });
-        if (!S.psTab) { S.psTab = 1; S.tab = DATA.actions.some(function (x) { return x.due === 'over'; }) ? 'over' : 'up'; }   /* open on Overdue when anything is overdue; taps after that stick */
+        if (!S.tabUser) { S.tab = DATA.actions.some(function (x) { return x.due === 'over'; }) ? 'over' : 'up'; }   /* open on Overdue when anything is overdue; taps after that stick */
         if (S.ptab === 'feed') return phoneTabs() + activityGrouped((S.liveFeed || []).concat(DATA.activity, DATA.btActivity || []), 'Activity Feed');
         return phoneTabs() + rcptCard() + actionsHtml(DATA.actions, 'Needs you') + (isSub() ? mineHtml() : scheduleHtml(two, 2, 'Today and tomorrow', true)) + glanceHtml('Jobs');
       }
@@ -1640,7 +1640,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-logf]'))) { S.logf = b.getAttribute('data-logf'); render(); return; }
     if ((b = e.target.closest('[data-jf]'))) { S.jf = b.getAttribute('data-jf'); render(); return; }
     if ((b = e.target.closest('[data-ptab]'))) { S.ptab = b.getAttribute('data-ptab'); render(); return; }
-    if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); render(); return; }
+    if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); S.tabUser = 1; render(); return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-maud]'))) { S.maud = b.getAttribute('data-maud'); render(); return; }
     if ((b = e.target.closest('[data-mnew]'))) { var mj = job(S.view); if (!mj) return; var a0 = S.maud && S.maud !== 'all' ? S.maud : 'client'; S.mc = { a: a0, to: msgDefaultTo(a0, mj), subject: '', body: '' }; render(); return; }
