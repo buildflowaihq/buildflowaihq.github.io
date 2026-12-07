@@ -87,11 +87,11 @@ try {
   check(await page.locator('#send').isEnabled(), 'send button is enabled after load');
   await box.fill('hello there'); check((await box.inputValue()) === 'hello there', 'can type in the box');
   // 3. mic
-  await box.fill(''); await page.click('#mic'); await page.waitForFunction(() => (window.__recStarted || 0) > 0, null, T).catch(() => {});
-  check((await page.evaluate(() => window.__recStarted || 0)) > 0, 'mic starts recording');
+  await box.fill(''); await page.click('#mic'); await page.waitForFunction(() => (window.__srStarted || 0) > 0, null, T).catch(() => {});
+  check((await page.evaluate(() => window.__srStarted || 0)) > 0, 'mic starts live listening');
   check(await page.locator('#mic.on').count() === 1, 'mic shows listening state'); await page.click('#mic');
   await page.waitForFunction(() => document.getElementById('what').value.includes('hello from the mic'), null, T).catch(() => {});
-  check((await box.inputValue()).includes('hello from the mic') && rec.tx === 1, 'mic words (typed out by the server) land in the box');
+  check((await box.inputValue()).includes('hello from the mic'), 'mic words (live speech) land in the box');
   check(await page.locator('#mic.on').count() === 0, 'mic stops when tapped again');
   // 4. send a message
   await box.fill('how is the weather today'); await page.click('#send');

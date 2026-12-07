@@ -201,10 +201,10 @@
   /* ---------- Chat ---------- */
   .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
   .hello { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px 0 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }   /* scrolls when the keyboard shrinks the screen, so the Ask box is always reachable */
-  .hello > :first-child { margin-top:auto; } .hello > :last-child { margin-bottom:auto; }
+  .hello { justify-content:safe center; }
   @media (max-height:640px) { .hello img { display:none; } .hello h1 { font-size:22px; margin-bottom:8px; } }
-  .hello img { width:min(230px, 62vw); height:auto; display:block; margin:0 auto 18px; }
-  .hello h1 { font-size:28px; font-weight:600; margin:0 0 14px; }
+  .hello img { width:min(200px, 54vw); height:auto; display:block; margin:0 auto 14px; }
+  .hello h1 { font-size:26px; font-weight:600; margin:0 0 6px; text-align:center; } .hello .hsub { margin:0; text-align:center; color:var(--muted); font-size:15px; }
   .chat.talking .hello { display:none; }
   .msgs { display:none; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:6px 0 12px; }
   .chat.talking .msgs { display:block; }
@@ -297,7 +297,7 @@
   .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(180,238,58,.5); } 50% { box-shadow:0 0 0 10px rgba(180,238,58,0); } }
   .hint { font-size:14px; color:var(--muted); margin:4px 6px 0; }
-  .plusmenu { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 0; } .pmrec { flex:1 1 100%; justify-content:center; font:inherit; font-size:15px; cursor:pointer; }
+  .plusmenu { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 0; } .plusmenu .pmrec { flex:1 1 100%; justify-content:center; font:inherit; font-size:15px; cursor:pointer; }
   .plusmenu button { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); font-size:16px; cursor:pointer; }
   .flist { list-style:none; padding:0; margin:4px 0 0; }
   .flist li { display:flex; justify-content:space-between; gap:10px; padding:6px 0; color:var(--muted); font-size:15px; border-bottom:1px solid var(--line); }
@@ -772,8 +772,7 @@
     <div class="hello">
       <img src="icons/logo.png" alt="BuildFlowAI, AI Business Builder">
       <h1>Ask BuildFlowAI</h1>
-      <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
-      <button type="button" class="recA ideaCard" id="ideaCard" hidden><span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span><b>Suggest an idea</b><small id="ideaCardSub">How could BuildFlowAI work better for you?</small></span></button>
+      <p class="hsub">Type a question, or tap the mic and talk.</p>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
@@ -2581,103 +2580,93 @@ window.dashJobMounted = function (el, job) {
   // after each pause while the mic is on. Sending stops the mic, so old words never come back.
   var stopMic = function () {};
   function dictate(mic, box, hint, sendWord) {
-    // Preferred: record in short pieces and have BuildFlowAI's server type each piece out (works the same on every phone; the phone's own speech feature is unreliable on iPhone).
-    // A piece ends at each pause in your speech (or after 10 seconds), so the words appear in the box a second or two after you pause, while you keep talking.
-    if (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !/[?&]nativevoice=1/.test(location.search)) {
-      var rc = null, chunks = [], stream = null, actx = null, an = null, buf8 = null, poll = 0, gen = 0, live = false, pend = 0, chain = Promise.resolve(), spoke = false, lastVoice = 0, segAt = 0, segType = '';
-      var pickType = function () { var L = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']; for (var i = 0; i < L.length; i++) { try { if (MediaRecorder.isTypeSupported(L[i])) return L[i]; } catch (e) { } } return ''; };
-      var say = function (t) { hint.hidden = !t; hint.textContent = t || ''; };
-      var tail = ' Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.';
-      var release = function () { clearInterval(poll); poll = 0; if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } stream = null; } if (actx) { try { actx.close(); } catch (e) { } actx = null; } an = null; };
-      var append = function (txt) { var v = box.value.trim(); box.value = (v ? v + ' ' : '') + txt; box.dispatchEvent(new Event('input')); try { box.scrollTop = box.scrollHeight; } catch (e) { } };
-      var settle = function (my) { if (my !== gen) return; if (live) say('Listening.' + tail); else if (pend > 0) say('Typing out what you said…'); else say('Tap the mic to add more, then ' + (sendWord || 'the arrow to send') + '.'); };
-      var send = function (my, blob) {   // pieces are typed out one at a time, in order
-        pend++; if (!live) say('Typing out what you said…');
-        chain = chain.then(function () {
-          if (my !== gen) { pend--; return; }
-          return fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || segType || 'audio/mp4').split(';')[0] }, body: blob })
-            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
-            .then(function (d) { pend--; if (my !== gen) return; if (d._s === 200 && d.text) { append(d.text); settle(my); } else if (d._s === 200) settle(my); else { say(d.error || 'Could not turn that into text. Try again or type it.'); } })
-            .catch(function () { pend--; if (my === gen) say('No connection. Try again or type it.'); });
-        });
-      };
-      var startSeg = function (my) {
-        if (!stream || my !== gen) return;
-        chunks = []; spoke = false; segAt = Date.now(); lastVoice = segAt;
-        var r; try { r = segType ? new MediaRecorder(stream, { mimeType: segType }) : new MediaRecorder(stream); } catch (e) { release(); live = false; mic.classList.remove('on'); say('Talking to type isn\'t available here.'); return; }
-        rc = r; var mine = chunks, heard = false;
-        r.ondataavailable = function (e) { if (e.data && e.data.size) mine.push(e.data); };
-        r.onstop = function () { var b = new Blob(mine, { type: r.mimeType || segType || 'audio/mp4' }); if (my === gen && heard && b.size >= 1500) send(my, b); else if (my === gen && heard) say('Didn\'t catch that. Tap the mic and try again.'); settle(my); };
-        r._said = function () { heard = true; };
-        r.start();
-      };
-      var cut = function (my, more) {   // end this piece (it is typed out), and start the next one while still listening
-        var r = rc; if (!r || r.state === 'inactive') return; if (spoke && r._said) r._said(); spoke = false;
-        try { r.stop(); } catch (e) { }
-        if (more) startSeg(my);
-      };
-      var cancel = function () { gen++; live = false; pend = 0; chain = Promise.resolve(); if (rc && rc.state !== 'inactive') { try { rc.onstop = null; rc.stop(); } catch (e) { } } rc = null; chunks = []; release(); mic.classList.remove('on'); };
-      var watch = function (my) {   // every 100 ms: is someone talking? a pause after speech ends the piece
-        var now = Date.now();
-        if (an) { try { an.getByteTimeDomainData(buf8); var m = 0; for (var i = 0; i < buf8.length; i++) { var d = Math.abs(buf8[i] - 128); if (d > m) m = d; } if (m > 9) { spoke = true; lastVoice = now; } } catch (e) { } }
-        else if (now - segAt > 5000) { spoke = true; lastVoice = 0; }   // no level meter on this phone: cut every 5 seconds
-        if (rc && rc.state === 'recording' && ((spoke && now - lastVoice > 700 && now - segAt > 1200) || now - segAt > 10000)) { if (now - segAt > 10000) spoke = true; cut(my, true); }
-      };
-      mic.onclick = function () {
-        if (live) {   // finish: the last piece is typed out and the mic is released
-          live = false; var my0 = gen; mic.classList.remove('on'); clearInterval(poll); poll = 0;
-          var r = rc; if (r && r.state === 'recording') { if (spoke || Date.now() - lastVoice < 1500) { if (r._said) r._said(); } var st = stream, ac = actx; var prev = r.onstop; r.onstop = function () { try { prev && prev(); } catch (e) { } try { st && st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } try { ac && ac.close(); } catch (e) { } }; stream = null; actx = null; try { r.stop(); } catch (e) { release(); } } else release();
-          rc = null; settle(my0); return;
-        }
-        if (pend > 0) return;
-        var my = ++gen; segType = pickType();
-        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
-          if (my !== gen) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } return; }
-          stream = st; live = true; mic.classList.add('on'); say('Listening.' + tail);
-          try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { actx = new AC(); if (actx.state === 'suspended') actx.resume(); var src = actx.createMediaStreamSource(st); an = actx.createAnalyser(); an.fftSize = 512; buf8 = new Uint8Array(an.fftSize); src.connect(an); } } catch (e) { an = null; }
-          startSeg(my); if (!live) return;
-          poll = setInterval(function () { watch(my); }, 100);
-        }).catch(function (e) { live = false; say(e && /NotAllowed|Permission/i.test(e.name + e.message) ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
-      };
-      return function () { cancel(); say(''); };
-    }
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, on = false, base = '', run = 0;
-    function listen(id) {
-      if (!on || id !== run) return;
-      var r = new SR(); rec = r; r.lang = 'en-US'; r.continuous = false; r.interimResults = true;
-      var said = '';
-      r.onresult = function (e) {
-        if (id !== run) return;
-        var fin = '', mid = '';
-        for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else mid += e.results[i][0].transcript; }
-        said = (fin + mid).trim();
-        box.value = (base + said).replace(/^\s+/, ''); box.dispatchEvent(new Event('input'));
-      };
-      r.onerror = function (e) {
-        if (id !== run || e.error === 'no-speech' || e.error === 'aborted') return;
-        hint.hidden = false; hint.textContent = e.error === 'not-allowed' ? 'Allow the microphone to talk instead of typing.' : 'Didn\'t catch that. Tap the mic and try again.';
-        end();
-      };
-      r.onend = function () {
-        if (id !== run) return;
-        if (said) base = base + said + ' ';
-        if (on) setTimeout(function () { listen(id); }, 150); // keep listening until they tap the mic or send
-      };
-      try { r.start(); } catch (x) { end(); }
-    }
-    function end() { on = false; run++; mic.classList.remove('on'); if (rec) { try { rec.abort(); } catch (x) {} rec = null; } if (!/Allow|catch/.test(hint.textContent)) hint.hidden = true; }
-    var stop = function () { if (on) end(); base = ''; };
-    mic.onclick = function () {
-      if (!SR) { hint.hidden = false; hint.textContent = 'Talking to type isn\'t available in this browser. Try Safari or Chrome.'; return; }
-      if (on) { // finish: keep what was heard
-        var r = rec; on = false; run++; mic.classList.remove('on'); hint.hidden = true;
-        if (r) { try { r.stop(); } catch (x) {} } rec = null; return;
+    // ONE tap starts, ONE tap stops, like every phone dictation. While listening the words stream into the box (the box never moves). The phone's own live speech recognition is tried first;
+    // if it gives no sign of life within 3.5 seconds (iPhone Home Screen apps often don't run it) we switch by ourselves to recording short pieces that the server types out after each pause.
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, canRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    var engine = null, on = false, ph0 = '', errT = 0, gen = 0;
+    function note(t) { clearTimeout(errT); if (!t) { hint.hidden = true; return; } hint.hidden = false; hint.textContent = t; errT = setTimeout(function () { hint.hidden = true; }, 5000); }
+    function setOn(v) { on = v; mic.classList.toggle('on', v); if (v) { if (box.placeholder !== 'Listening…') ph0 = box.placeholder; box.placeholder = 'Listening…'; } else if (ph0) { box.placeholder = ph0; } }
+    function put(base, said) { box.value = (base + said).replace(/^\s+/, ''); box.dispatchEvent(new Event('input')); try { box.scrollTop = box.scrollHeight; } catch (e) { } }
+    var join = function (a, b) { a = a.replace(/\s+$/, ''); return a ? a + ' ' + b : b; };
+
+    // ----- engine 1: the phone's live speech recognition (interim words as you speak) -----
+    function srEngine(my, onDead) {
+      var rec = null, alive = false, base = box.value.trim() ? box.value.trim() + ' ' : '', said = '', timer = 0, dead = false, closing = false;
+      function listen() {
+        if (my !== gen || dead) return;
+        var r = new SR(); rec = r; r.lang = 'en-US'; r.continuous = false; r.interimResults = true; said = '';
+        var sign = function () { alive = true; clearTimeout(timer); };
+        r.onaudiostart = sign; r.onspeechstart = sign;
+        r.onresult = function (e) {
+          if (my !== gen && !closing) return; sign();
+          var fin = '', mid = ''; for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else mid += e.results[i][0].transcript; }
+          said = (fin + mid).trim(); put(base, said);
+        };
+        r.onerror = function (e) { if (my !== gen || dead) return; if (e.error === 'no-speech' || e.error === 'aborted') return; kill(); onDead(e.error); };
+        r.onend = function () { if (my !== gen || dead) return; if (said) base = join(base, said) + ' '; said = ''; if (on) setTimeout(listen, 120); };
+        try { r.start(); } catch (x) { kill(); onDead('start'); }
       }
-      base = box.value.trim() ? box.value.trim() + ' ' : '';
-      on = true; run++; mic.classList.add('on'); hint.hidden = false; hint.textContent = 'Listening. Tap the mic again when you\'re done, then ' + (sendWord || 'the arrow to send') + '.';
-      listen(run);
-    };
-    return stop;
+      function kill() { dead = true; clearTimeout(timer); var r = rec; rec = null; if (r) { try { r.abort(); } catch (x) { } } }
+      timer = setTimeout(function () { if (!alive && !dead && my === gen) { kill(); onDead('silent'); } }, 3500);   // no sign of life: hand over to the recorder
+      listen();
+      return { stop: function () { closing = true; dead = true; clearTimeout(timer); var r = rec; rec = null; if (r) { try { r.stop(); } catch (x) { } } }, cancel: kill };
+    }
+
+    // ----- engine 2: record short pieces; each one is typed out by the server after a pause in your speech (or every 6 seconds) -----
+    function recEngine(my, onDead) {
+      var rc = null, stream = null, actx = null, an = null, buf8 = null, poll = 0, pend = 0, chain = Promise.resolve(), spoke = false, lastVoice = 0, segAt = 0, segType = '', closing = false;
+      var type = (function () { var L = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']; for (var i = 0; i < L.length; i++) { try { if (MediaRecorder.isTypeSupported(L[i])) return L[i]; } catch (e) { } } return ''; })();
+      segType = type;
+      function free() { clearInterval(poll); poll = 0; if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } stream = null; } if (actx) { try { actx.close(); } catch (e) { } actx = null; } an = null; }
+      function send(blob) {
+        pend++;
+        chain = chain.then(function () {
+          if (my !== gen && !closing) { pend--; return; }
+          return fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || type || 'audio/mp4').split(';')[0] }, body: blob })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
+            .then(function (d) { pend--; if (d._s === 200 && d.text) put(box.value.trim() ? box.value.trim() + ' ' : '', d.text); else if (d._s !== 200) note(d.error || 'Could not turn that into text. Try again or type it.'); })
+            .catch(function () { pend--; note('No connection. Try again or type it.'); });
+        });
+      }
+      function seg() {
+        if (!stream || my !== gen) return; spoke = false; segAt = Date.now(); lastVoice = segAt;
+        var r; try { r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch (e) { free(); onDead('norecorder'); return; }
+        rc = r; var mine = [], heard = false;
+        r.ondataavailable = function (e) { if (e.data && e.data.size) mine.push(e.data); };
+        r.onstop = function () { var b = new Blob(mine, { type: r.mimeType || type || 'audio/mp4' }); if (heard && b.size >= 1500) send(b); };
+        r._said = function () { heard = true; }; r.start();
+      }
+      function cut(more) { var r = rc; if (!r || r.state === 'inactive') return; if (spoke && r._said) r._said(); spoke = false; try { r.stop(); } catch (e) { } if (more) seg(); }
+      function watch() {
+        var now = Date.now();
+        if (an) { try { an.getByteTimeDomainData(buf8); var m = 0; for (var i = 0; i < buf8.length; i++) { var d = Math.abs(buf8[i] - 128); if (d > m) m = d; } if (m > 9) { spoke = true; lastVoice = now; } } catch (e) { } } else if (now - segAt > 4000) { spoke = true; lastVoice = 0; }
+        if (rc && rc.state === 'recording' && ((spoke && now - lastVoice > 550 && now - segAt > 1000) || now - segAt > 6000)) { if (now - segAt > 6000) spoke = true; cut(true); }
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+        if (my !== gen) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } return; }
+        stream = st;
+        try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { actx = new AC(); if (actx.state === 'suspended') actx.resume(); var src = actx.createMediaStreamSource(st); an = actx.createAnalyser(); an.fftSize = 512; buf8 = new Uint8Array(an.fftSize); src.connect(an); } } catch (e) { an = null; }
+        seg(); if (stream) poll = setInterval(watch, 100);
+      }).catch(function (e) { onDead(e && /NotAllowed|Permission/i.test(e.name + e.message) ? 'not-allowed' : 'mic'); });
+      return {
+        stop: function () { closing = true; clearInterval(poll); poll = 0; var r = rc; rc = null; var st = stream, ac = actx; stream = null; actx = null; if (r && r.state === 'recording') { if (spoke || Date.now() - lastVoice < 1500) { if (r._said) r._said(); } var prev = r.onstop; r.onstop = function () { try { prev && prev(); } catch (e) { } try { st && st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } try { ac && ac.close(); } catch (e) { } }; try { r.stop(); } catch (e) { } } else { try { st && st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } try { ac && ac.close(); } catch (e) { } } },
+        cancel: function () { clearInterval(poll); poll = 0; var r = rc; rc = null; if (r && r.state !== 'inactive') { try { r.onstop = null; r.stop(); } catch (e) { } } free(); }
+      };
+    }
+
+    function begin() {
+      var my = ++gen; setOn(true); note('');
+      function recorderFallback(why) {
+        if (my !== gen) return;
+        if (why === 'not-allowed' || why === 'service-not-allowed') { setOn(false); engine = null; note('Allow the microphone to talk instead of typing.'); return; }
+        if (!canRec) { setOn(false); engine = null; note('Talking to type isn\'t available here. Try Safari or Chrome.'); return; }
+        engine = recEngine(my, function (w) { if (my !== gen) return; setOn(false); engine = null; note(w === 'not-allowed' ? 'Allow the microphone to talk instead of typing.' : 'Couldn\'t start the microphone.'); });
+      }
+      if (SR && !/[?&]servervoice=1/.test(location.search)) engine = srEngine(my, recorderFallback); else recorderFallback('none');
+    }
+    function end() { var e = engine; engine = null; setOn(false); if (e) { try { e.stop(); } catch (x) { } } var g = gen; setTimeout(function () { if (gen === g) gen++; }, 2500); }
+    mic.onclick = function () { if (on) end(); else begin(); };
+    return function () { gen++; var e = engine; engine = null; setOn(false); if (e) { try { e.cancel(); } catch (x) { } } note(''); };
   }
   stopMic = dictate($('mic'), box, $('hint'));
   window.bfDictate = dictate;
@@ -3841,9 +3830,8 @@ window.dashJobMounted = function (el, job) {
     function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new'; }).length; }
     function paint() {
       var any = ST.can_suggest || ST.can_view || ST.can_review, n = (ST.can_view || ST.can_review) ? newCount() : 0;
-      $('ideaBtn').hidden = !any; $('ideaCard').hidden = !any;
+      $('ideaBtn').hidden = !any;
       $('ideaBadge').hidden = !n; $('ideaBadge').textContent = n;
-      $('ideaCardSub').textContent = n ? n + ' new to review' : ''; $('ideaCardSub').className = n ? 'has' : '';
     }
     function openSheet(start) {
       var m = document.createElement('div'); m.className = 'ideamod';
@@ -3882,7 +3870,7 @@ window.dashJobMounted = function (el, job) {
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
       draw();
     }
-    $('ideaBtn').onclick = function () { openSheet(); }; $('ideaCard').onclick = function () { openSheet(); };
+    $('ideaBtn').onclick = function () { openSheet(); };
     load();
   })();
 
