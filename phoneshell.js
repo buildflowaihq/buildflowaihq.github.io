@@ -13,7 +13,7 @@
   var qs = location.search.match(/[?&]ps=([01])/); if (qs) store(KEY, qs[1]);
 
   function narrow() { return window.innerWidth <= 720; }
-  function me() { return String(window.__bfMe || '').toLowerCase(); }
+  function me() { var m = String(window.__bfMe || '').toLowerCase(); if (m) return m; try { var c = JSON.parse(localStorage.getItem('abf_me') || 'null'); return String((c && c.me) || '').toLowerCase(); } catch (e) { return ''; } }
   function wanted() {
     var o = store(KEY); if (o === '0') return false; if (o === '1') return true;
     if (!cfg.enabled) return false;
@@ -202,7 +202,8 @@
     setInterval(sync, 1000);
   }
   function closeAll() { sheet = ''; more = ''; pending = null; mv = null; var s = $('psSheet'); if (s) { s.classList.remove('open'); s.classList.remove('full'); } }
-  function openSheet(kind, full) { sheet = kind; var s = $('psSheet'); render(); s.classList.toggle('full', !!full); s.classList.add('open'); }
+  function ensureDash() { if (jobs().length || !window.showTab) return; var ask = document.body.classList.contains('ps-ask'); window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (jobs().length || n > 30) { clearInterval(t); if (ask && window.showTab) window.showTab('chat'); if (sheet === 'job') render(); } }, 200); }   /* the job list only exists once the Dash has started, so start it quietly */
+  function openSheet(kind, full) { if (kind === 'job') ensureDash(); sheet = kind; var s = $('psSheet'); render(); s.classList.toggle('full', !!full); s.classList.add('open'); }
   var row = function (ic, t, sub, act) { return '<button type="button" class="ps-row" data-ps-act="' + esc(act) + '">' + svg(ic) + '<span class="ps-t">' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>'; };
   var nav = function (t, sub, act) { return '<button type="button" class="ps-row" data-ps-act="' + esc(act) + '"><span class="ps-t">' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><span class="ps-ch">›</span></button>'; };
   var bt = function (act, cls, ic, label) { return '<button type="button" class="' + cls + '" data-ps-act="' + esc(act) + '">' + svg(ic) + label + '</button>'; };
