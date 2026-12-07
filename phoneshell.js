@@ -48,11 +48,12 @@
   var SCHED_URL = 'https://kdb-schedule.mekovacs22.workers.dev', wcache = {}, wbusy = {};
   function wid(e) { return String(e.item || '').split(':')[0]; }
   function wload(w) {
+    wload.seen = wload.seen || {};
     if (wcache[w] || wbusy[w]) return; wbusy[w] = 1;
     var k = ''; try { k = localStorage.getItem('abf_k') || ''; } catch (x) { }
     fetch(SCHED_URL + '/api/items?job=' + encodeURIComponent(w), { headers: { Authorization: 'Bearer ' + k } }).then(function (r) { return r.json(); })
       .then(function (j) { wcache[w] = { at: Date.now(), items: j.items || [] }; }).catch(function () { wcache[w] = { at: Date.now(), items: null }; })
-      .then(function () { wbusy[w] = 0; lastHtml = ''; paint(); });
+      .then(function () { wbusy[w] = 0; lastHtml = ''; paint(); if (window.bfSummaryRefresh && !wload.seen[w]) { wload.seen[w] = 1; setTimeout(function () { try { window.bfSummaryRefresh(); } catch (e) { } }, 50); } });
   }
   window.bfSchedRefresh = function () { wcache = {}; wbusy = {}; lastHtml = ''; paint(); };
   function fullSched(d) {
@@ -71,8 +72,9 @@
         out.push({ date: sd, end: ed < sd ? sd : ed, job: w, jobName: base.jobName, title: i.titleClean || i.title, time: i.timeLabel || '', note: i.note || '', who: as.map(function (a) { return a && a.name ? a.name : a; }).join(', '), done: !!(i.progress >= 100 || i.status === 'complete' || i.status === 'done'), id: i.id, wd: i.workDays || 0, prog: i.progress || 0, as: as.slice(0, 8), rel: rel.slice(0, 12), color: /^#[0-9a-f]{3,8}$/i.test(c) ? c : jc });
       });
     });
-    var r = {}; for (var kk in d) r[kk] = d[kk]; r.sched = out; return r;
+    var r = {}; for (var kk in d) r[kk] = d[kk]; r.sched = out; r.full = true; return r;
   }
+  window.bfFullSched = function () { try { var d = window.dashPhoneData && window.dashPhoneData(); return d ? fullSched(d) : null; } catch (e) { return null; } };
   function data() { try { var d = (window.dashPhoneData && window.dashPhoneData()) || null; return d ? fullSched(d) : d; } catch (e) { return null; } }
   function pages() { var o = {}; try { ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { o[p.id] = 1; }); }); } catch (e) { } return o; }
   function click(id) { var b = $(id); if (b) b.click(); }
@@ -412,12 +414,17 @@
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
         row('logs', '+ Note', '', 'sayj:Add a site note to| ') +
         row('logs', '+ Log', '', 'sayj:Add a daily log to| ') +
+        row('todo', 'To-do', '', 'todonew') +
         (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
         row('msg', 'Message' + (ji && ji.first ? ' ' + ji.first : ''), '', 'sayj:Email| about') +
         (ji && ji.lead ? row('msg', 'View as client', '', 'jobact:view') + row('cam', 'Web meeting', '', 'jobact:meet') : '') +
         (ji ? row('dot', 'Directions', '', 'jobact:dir') : '') +
+        row('cam', 'Photos or files', '', 'photosfiles') +
         row('bill', 'Bill or receipt', '', 'billrcpt') +
         row('mic', 'Record a meeting', '', 'rec');
+    } else if (sheet === 'todo') {
+      /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
+      h = '<h3>To-do</h3><div class="ps-f"><label for="psTd">New to-do</label><input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or just say it…" autocomplete="off"></div>' + row('todo', 'Add', '', 'tdadd') + row('mic', 'Say it instead', 'Opens Ask BF: talk or type it', 'tdsay');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -481,6 +488,10 @@
   function act(a) {
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
+    else if (a === 'todonew') { openSheet('todo', true); }
+    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) say('Add to my to-do: ' + tdv); }   /* same words the desktop To-Do box sends to Ask BF */
+    else if (a === 'tdsay') { say('Add to my to-do: '); }
+    else if (a === 'photosfiles') { var ji2 = window.bfJobInfo ? window.bfJobInfo() : null, fi = $('files'); closeAll(); if (fi) { window.__pjh = ji2 ? ji2.id : ''; fi.removeAttribute('accept'); fi.click(); } }   /* the desktop + menu's Photos or files, filed to this job */
     else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
     else if ((m = a.match(/^jobact:(.+)$/))) { closeAll(); if (window.bfJobAct) window.bfJobAct(m[1]); }
     else if (a === 'rec' || a === 'mic') { closeAll(); tab('chat'); click('mic'); }
