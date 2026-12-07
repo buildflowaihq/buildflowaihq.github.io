@@ -13,7 +13,7 @@
 .bf-approved,.bf-paid,.bf-ready-for-payment{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
 .bf-overdue,.bf-declined,.bf-void{background:var(--coral-bg,#3A2523)!important;color:#F6B3AA!important}
 .bf-draft{background:var(--amber-bg,#352D1C)!important;color:var(--amber,#E9B95A)!important}
-.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
+.bf-payment-pending,.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
 html.bf-lock,html.bf-lock body{overflow:hidden}
 .bf-modal{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:3vh 12px;overflow:auto;color:#F1EEE6;font:400 15px/1.45 "Outfit",-apple-system,system-ui,sans-serif;
   --card:#1F2226;--card2:#262A2F;--line:#33373D;--line2:#2A2E33;--ink:#F1EEE6;--muted:#A9A79F;--faint:#7A786F;--accent:#B4EE3A;--accent-bg:#2B3320;--coral-bg:#3A2523;--amber:#E9B95A;--amber-bg:#352D1C;--blue:#8DB8F2;--blue-bg:#1D2836}
@@ -65,7 +65,7 @@ html.bf-lock,html.bf-lock body{overflow:hidden}
  .bf-lines{min-width:0;display:block}.bf-lines thead{display:none}.bf-lines tbody{display:block}
  .bf-lines tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
  .bf-lines td{display:block;width:auto!important;padding:0}.bf-lines td.ds{grid-column:1/-1}
- .bf-lines td:nth-child(2)::before{content:"Cost type"}.bf-lines td:nth-child(3)::before{content:"Cost code"}.bf-lines td:nth-child(4)::before{content:"Unit cost"}.bf-lines td:nth-child(5)::before{content:"Qty"}.bf-lines td:nth-child(6)::before{content:"Unit"}.bf-lines td.mk::before{content:"Markup %"}.bf-lines td.bf-lt::before{content:"Client price"}
+ .bf-lines td:nth-child(2)::before{content:"Cost type"}.bf-lines td:nth-child(3)::before{content:"Cost code"}.bf-lines td:nth-child(4)::before{content:"Your cost (each)"}.bf-lines td:nth-child(5)::before{content:"Qty"}.bf-lines td:nth-child(6)::before{content:"Unit"}.bf-lines td.mk::before{content:"Markup % (blank = default)"}.bf-lines td.bf-lt::before{content:"Client pays"}
  .bf-lines td::before{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.bf-lines td.ds::before{content:none}
  .bf-lines td:nth-child(3){grid-column:1/-1}.bf-lines td.bf-lt{text-align:left;font-weight:600}
  .bf-lines input,.bf-lines select{min-height:44px;font-size:16px}
@@ -87,3 +87,13 @@ html.bf-lock,html.bf-lock body{overflow:hidden}
 table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 
 .bf-qbl{list-style:none;padding:0;margin:8px 0}.bf-qbl li{padding:3px 0}.bf-qbtag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;padding:3px 10px;border-radius:999px;border:1px solid #b78a00;color:#8a6500}.bf-qbtag.live{border-color:#2c6e3a;color:#2c6e3a}.bf-qbp input[readonly]{width:100%;min-height:44px;margin:8px 0}
+
+.bf-how{font-size:13px;color:var(--muted);margin:6px 0 4px;line-height:1.4}.bf-how b{color:var(--ink,inherit)}.bf-lc{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+
+/* money colour: bills and change orders waiting on a person (drafted from email) */
+.bf-st.bf-money{background:#FFC21A;color:#1A1300;border-color:#FFC21A;font-weight:700}
+/* What-if cost (test only, never real) */
+.bf-wi{white-space:nowrap}.bf-wi-in{width:92px;text-align:right;background:var(--card2,#262A2F);color:var(--ink,#F1EEE6);border:1px dashed var(--muted,#A9A79F);border-radius:8px;padding:5px 7px;font-size:14px}
+.bf-wi-in::placeholder{color:var(--faint,#7A786F)}.bf-wi-h{color:var(--blue,#8DB8F2)}.bf-wistrip{border:1px dashed var(--blue,#8DB8F2);border-radius:12px;padding:8px 12px}.bf-wistrip b{color:var(--blue,#8DB8F2)}
+.bf-estrow>td{background:var(--card2,rgba(127,127,127,.06));padding:6px 10px 10px 34px}
+.bf-esttbl{width:100%;font-size:13px}.bf-esttbl .dk-m{font-weight:400}

@@ -34,12 +34,14 @@ const chatReply = (last) => /meet|invite|call/i.test(last) ? "Here's the invite.
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 860 }, permissions: ['microphone'] });
 await ctx.addInitScript(({ key, saved }) => {
-  try { localStorage.setItem('abf_k', key); localStorage.setItem('abf_chat_' + key.slice(0, 6), JSON.stringify(saved)); } catch (e) {}
+  try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('abf_chat_' + key.slice(0, 6), JSON.stringify(saved)); } catch (e) {}
   // fake dictation: starts, "hears" words, ends
   class FakeSR { start() { window.__srStarted = (window.__srStarted || 0) + 1; setTimeout(() => { this.onresult && this.onresult({ results: [Object.assign([{ transcript: 'hello from the mic' }], { isFinal: true })] }); }, 30); } stop() { setTimeout(() => this.onend && this.onend(), 10); } abort() {} }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
   if (!navigator.mediaDevices) navigator.mediaDevices = {};
-  navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+  // fake recorder: the mic records a clip and the server types it out (/api/transcribe is mocked below)
+  window.MediaRecorder = class { static isTypeSupported(t) { return t === 'audio/mp4'; } constructor(st, o) { this.state = 'inactive'; this.mimeType = (o && o.mimeType) || 'audio/mp4'; } start() { this.state = 'recording'; window.__recStarted = (window.__recStarted || 0) + 1; } stop() { this.state = 'inactive'; this.ondataavailable && this.ondataavailable({ data: new Blob([new Uint8Array(4000)], { type: 'audio/mp4' }), size: 4000 }); this.onstop && this.onstop(); } };
 }, { key: KEY, saved });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {
@@ -47,6 +49,7 @@ await ctx.route('**/*', async (route) => {
   if (u.origin === base) return route.continue();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/transcribe') { rec.tx = (rec.tx || 0) + 1; return json(route, { text: 'hello from the mic' }); }
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') {
     const body = JSON.parse(req.postData() || '{}'); rec.chat.push(body); const last = body.messages.at(-1).text;
     return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: chatReply(last) });
@@ -85,10 +88,10 @@ try {
   await box.fill('hello there'); check((await box.inputValue()) === 'hello there', 'can type in the box');
   // 3. mic
   await box.fill(''); await page.click('#mic'); await page.waitForFunction(() => (window.__srStarted || 0) > 0, null, T).catch(() => {});
-  check((await page.evaluate(() => window.__srStarted || 0)) > 0, 'mic starts dictation');
-  await page.waitForFunction(() => document.getElementById('what').value.includes('hello from the mic'), null, T).catch(() => {});
-  check((await box.inputValue()).includes('hello from the mic'), 'mic words land in the box');
+  check((await page.evaluate(() => window.__srStarted || 0)) > 0, 'mic starts live listening');
   check(await page.locator('#mic.on').count() === 1, 'mic shows listening state'); await page.click('#mic');
+  await page.waitForFunction(() => document.getElementById('what').value.includes('hello from the mic'), null, T).catch(() => {});
+  check((await box.inputValue()).includes('hello from the mic'), 'mic words (live speech) land in the box');
   check(await page.locator('#mic.on').count() === 0, 'mic stops when tapped again');
   // 4. send a message
   await box.fill('how is the weather today'); await page.click('#send');

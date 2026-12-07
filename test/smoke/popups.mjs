@@ -24,14 +24,19 @@ const cards = {
   pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
   budgetnojob: { type: 'budget', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], code: 'HVAC', amount: 6000 },
   todonojob: { type: 'todo', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], title: 'Touch up paint', due: '', assignee: 'Tony' },
+  proofcard: { type: 'proof', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'grading', vendor: '', note: '' },
+  billdup: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000 },
+  billpo: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000, vendor: '', costcode: '', note: '' },
+  ponoemail: { type: 'po', job: 'zz-test-sched', jobName: 'ZZ test job', vendor: 'ABC Plumbing', vendorEmail: '', title: 'Finish plumbing', amount: 900, costcode: '1200' },
+  ponoemail2: { type: 'po', job: 'zz-test-sched', jobName: 'ZZ test job', vendor: 'Unknown Co', vendorEmail: '', title: 'Odd job', amount: 300, costcode: '1200' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const chatReply = (last) => { const k = /ponoemail2/i.test(last) ? 'ponoemail2' : /ponoemail/i.test(last) ? 'ponoemail' : /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
-await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
-let owner = true;
+let owner = true, dupBill = false;
 await ctx.route('**/*', async (route) => {
   const req = route.request(), u = new URL(req.url());
   if (u.origin === base) return route.continue();
@@ -39,7 +44,10 @@ await ctx.route('**/*', async (route) => {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname === 'kdb-finance.mekovacs22.workers.dev') {
     const b = JSON.parse(req.postData() || '{}'); rec.fin.push({ path: u.pathname, body: b, auth: req.headers().authorization });
-    if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows } });
+    if (u.pathname === '/api/list') return json(route, { ok: true, pos: [{ id: 'p9', number: 'Al-0001', title: 'Framing', status: 'approved', amount: 20000, paid: 5000, vendor: 'Gabriel Framing' }], bills: [] });
+    if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows }, pos: [{ id: 'p9', number: 'Al-0001', title: 'Grading / site prep', status: 'approved', vendor: { name: 'All American Demolition' }, bills: dupBill ? [{ amount: 8000, date: '2026-11-30', method: 'zelle' }] : [] }, { id: 'p8', number: 'Al-0002', title: 'Framing', status: 'approved', vendor: { name: 'Gabriel Framing' }, bills: [] }] });
+    if (u.pathname === '/api/file/upload') return json(route, { ok: true, attachments: [] });
+    if (u.pathname === '/api/vendors') return json(route, { ok: true, vendors: [{ name: 'ABC Plumbing LLC', email: 'bids@abc.com', contacts: [] }] });
     if (u.pathname === '/api/po/save') return json(route, { ok: true, po: { id: 'p1', number: 'PO-7' } });
     if (u.pathname === '/api/po/act') return json(route, owner ? { ok: true, po: { id: 'p1', status: 'approved' } } : { ok: false, error: 'Only an approver can approve a PO' });
     if (u.pathname === '/api/budget/save') return json(route, owner ? { ok: true, changes: ['x'] } : { ok: false, error: 'Only the owner can edit the budget' });
@@ -138,13 +146,82 @@ try {
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
   c = await ask('raise HVAC to 6000 on the test job', 10);
   await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
-  const sel = c.locator('select'); check(await sel.count() >= 1 && (await sel.first().inputValue()) === '', 'ambiguous budget word asks which line (nothing preselected)');
+  const okSel = await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); const q = l && l.querySelector('select'); return !!q && q.value === ''; }, null, { timeout: 20000 }).then(() => true).catch(() => false);
+  check(okSel, 'ambiguous budget word asks which line (nothing preselected)');
+  const sel = c.locator('select');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(400);
   check(/Pick which budget line/.test(await c.innerText()) && rec.fin.filter(x => x.path === '/api/budget/save').length === n0, 'confirm is refused until a line is picked');
   await sel.first().selectOption({ index: 1 }); owner = false;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.filter(x => x.path === '/api/budget/save').length === n0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
   check(/Only the owner can change a budget/.test(await page.locator('#msgs').innerText()), 'a non-owner is told only the owner can change a budget');
+  // 7. bill against a PO (Ask path): card names the PO and job, has paid-by + proof photo; confirm records ONE bill marked Zelle and attaches the proof
+  owner = true;
+  c = await ask('billpo record an $8,000 bill against Al-0001', 11);
+  await page.waitForFunction(() => { const l = document.querySelectorAll('#msgs .bfc'); return l.length && /Al-0001/.test(l[l.length - 1].innerHTML); }, null, T).catch(() => {}); c = page.locator('#msgs .bfc').last();   // wait for the PO card itself, not just a card count (the count is timing-dependent)
+  await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); return !!l && /Al-0001/.test(l.innerHTML) && /ZZ test job/.test(l.innerText); }, null, { timeout: 20000 }).catch(() => {});
+  check(/Al-0001/.test(await c.innerHTML()) && /ZZ test job/.test(await c.innerText()), 'bill card shows the PO number and the job');
+  const nb7 = rec.fin.length, todo0 = rec.todo.length; check(!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill'), 'bill on a PO recorded nothing before confirm');
+  await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('select').filter({ has: page.locator('option[value="Zelle"]') }).first().selectOption('Zelle');
+  await c.locator('[data-photos]').click().catch(() => {});
+  await c.locator('[data-pf]').setInputFiles({ name: 'zelle.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  await page.waitForTimeout(800);
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (!rec.fin.some(x => x.path === '/api/po/act' && x.body.action === 'bill')) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  await page.waitForFunction(() => /Recorded a \$8,000 bill on PO Al-0001/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
+  const pb = rec.fin.find(x => x.path === '/api/po/act' && x.body.action === 'bill');
+  check(pb && pb.body.id === 'p9' && pb.body.amount === 8000 && pb.body.method === 'Zelle', 'bill confirm records 8000 on PO Al-0001 paid by Zelle');
+  check(rec.fin.filter(x => x.path === '/api/file/upload' && x.body.kind === 'po' && x.body.id === 'p9').length === 1, 'proof of payment is attached to the PO');
+  check(rec.todo.length === todo0, 'a bill never becomes a to-do');
+  // 7b. the Kyle case: "paid bill for the PO" with a bank printout (PDF) attached must give a bill card with the printout already attached, not "Got it, on it"
+  const nfile = rec.filed.length, ncards = await page.locator('#msgs .bfc').count();
+  await page.locator('#files').setInputFiles({ name: 'bank-printout.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await page.locator('#what').fill('billproof paid bill for the grading PO'); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last();
+  await c.locator('[data-edit]').click().catch(() => {});
+  check(/Al-0001/.test(await c.innerHTML()) && /1 file attached/.test(await c.innerText()), 'bill card appears with the printout already attached');
+  check(rec.filed.length === nfile, 'a paid-bill message with a PDF is not filed as a blind request');
+  const up0 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up0 + 1, 'confirming saves the printout as proof on the PO');
+  // 9. proof for a bill that already exists (the thread's follow-up): the card finds the PO by a word and ONLY attaches the file; no bill is recorded
+  dupBill = true; const npo = () => rec.fin.filter(x => x.path === '/api/po/act' && x.body.action === 'bill').length;
+  const ncards9 = await page.locator('#msgs .bfc').count(), pa0 = npo(), up9 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await page.locator('#files').setInputFiles({ name: 'zelle-proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 proof') });
+  await page.locator('#what').fill("proofcard here's the proof for the grading bill"); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards9 + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last(); await c.locator('[data-edit]').click().catch(() => {});
+  check(/Proof of payment|Attach proof/.test(await c.innerText()) && /1 file attached/.test(await c.innerText()), 'proof card shows the file already attached and says it attaches to an existing bill');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up9) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up9 + 1 && npo() === pa0, 'proof attaches to the existing PO and records NO new bill');
+  check(/Attached 1 proof file to PO Al-0001/.test(await page.locator('#msgs').innerText()), 'result names the PO it attached to');
+  // 10. recording the same $8,000 again does not double-count: it attaches the proof to the bill already there
+  const ncards10 = await page.locator('#msgs .bfc').count(), up10 = rec.fin.filter(x => x.path === '/api/file/upload').length;
+  await page.locator('#files').setInputFiles({ name: 'zelle-proof2.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 proof2') });
+  await page.locator('#what').fill('billdup paid bill for the grading PO 8000'); await page.click('#send');
+  await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, ncards10 + 1, T).catch(() => {});
+  c = page.locator('#msgs .bfc').last(); await c.locator('[data-edit]').click().catch(() => {});
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/file/upload').length === up10) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  check(npo() === pa0 && /already has this \$8,000 bill/.test(await page.locator('#msgs').innerText()), 'the same bill recorded twice is refused and says it is already there');
+  check(rec.fin.filter(x => x.path === '/api/file/upload').length === up10 + 1, 'the proof still gets attached to the existing bill');
+  dupBill = false;
+  // 11. a PO never needs the vendor's email: it is looked up from the vendor list, and a vendor with no email on file still saves
+  c = await ask('ponoemail PO to ABC Plumbing finish plumbing 900', await page.locator('#msgs .bfc').count() + 1);
+  await c.locator('[data-edit]').click().catch(() => {});
+  await page.waitForFunction(() => !!document.querySelector('#msgs .bfc:last-of-type input[value="bids@abc.com"]'), null, T).catch(() => {});
+  check(await page.locator('#msgs .bfc').last().locator('input[value="bids@abc.com"]').count() === 1, 'PO card fills the vendor email in from the vendor list');
+  c = await ask('ponoemail2 PO to Unknown Co odd job 300', await page.locator('#msgs .bfc').count() + 1);
+  const ps2 = rec.fin.filter(x => x.path === '/api/po/save').length;
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(800); if (rec.fin.filter(x => x.path === '/api/po/save').length === ps2) { await c.locator('button[data-go]').click(); await page.waitForTimeout(800); }
+  const pe = rec.fin.filter(x => x.path === '/api/po/save').at(-1);
+  check(rec.fin.filter(x => x.path === '/api/po/save').length === ps2 + 1 && pe.body.vendor.name === 'Unknown Co' && pe.body.vendor.email === '', 'PO saves with no vendor email and is not blocked');
+  check(/No email on file for Unknown Co/.test(await page.locator('#msgs').innerText()), 'result says there is no email on file and how to add it');
+  // 8. a form inside the dashboard that is not the To-Do box must not be turned into a to-do (the Record bill bug: amount 8000 -> "Add to my to-do: 8000")
+  await page.evaluate(() => { const f = document.createElement('form'); f.id = 'zzform'; f.innerHTML = '<input value="8000"><button type="submit">x</button>'; document.getElementById('dash').appendChild(f); });
+  await page.evaluate(() => { document.getElementById('zzform').requestSubmit(); }); await page.waitForTimeout(300);
+  check(!/to-do: 8000/i.test(await page.locator('#what').inputValue()), 'a non-To-Do form in the dashboard does not send anything to Ask');
   const txt2 = await page.locator('#msgs').innerText(); check(!/ACTION_CARD|"call"\s*:|SOURCES:/.test(txt2), 'no raw JSON or control lines visible');
   check(rec.fin.every(x => /^Bearer /.test(x.auth || '')), 'every finance call carried the signed-in key');
 } catch (e) { fails.push('FAIL test crashed: ' + e.message); }
