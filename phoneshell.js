@@ -89,7 +89,7 @@
   ['touchstart', 'wheel', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { listJump = false; }, { capture: true, passive: true }); });
   function setView(v) { if (v === 'sched') listJump = true; view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   /* + sheet rows open the app's own manual forms (form first); Say it instead is the chip on each form */
-  var FORMS = { co: { pg: 'co', sel: '[data-bf-new="co"]', say: 'sayj:Change order on| ' }, msg: { pg: 'msgs', sel: '[data-mnew]', say: 'sayj:Email| about' }, bill: { pg: 'fbills', sel: '[data-bf-bnew]', say: 'sayj:Record a bill| on ' } };
+  var FORMS = { co: { pg: 'co', sel: '[data-bf-new="co"]', say: 'sayj:Change order on| ' }, msg: { pg: 'msgs', sel: '[data-mnew]', say: 'sayj:Email| about' }, po: { pg: 'fpo', sel: '[data-bf-new="po"]', say: 'sayj:PO| on ' }, bill: { pg: 'fbills', sel: '[data-bf-bnew]', say: 'sayj:Record a bill| on ' } };
   function openForm(k) {
     var F = FORMS[k], go = function () {
       dashTo(F.pg); var n = 0, t = setInterval(function () { n++; var b = document.querySelector('#dash ' + F.sel); if (b) { clearInterval(t); b.click(); } else if (n > 40) { clearInterval(t); act(F.say); } }, 200);
@@ -114,6 +114,28 @@
     }
   }
   try { new MutationObserver(function () { decorateForms(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { }
+  function lastFin() { return store('bf-lastfin') || ''; }   /* the last Financial page opened on this phone */
+  function lastFirst(pages) { var l = lastFin(), i; for (i = 0; i < pages.length; i++) if (pages[i].id === l && /^f/.test(l)) return [pages[i]].concat(pages.slice(0, i), pages.slice(i + 1)); return pages; }
+  document.addEventListener('click', function (e) {
+    if (!document.body.classList.contains('ps-on')) return; var c = e.target && e.target.closest && e.target.closest('.dk-curjob .dk-av,.dk-people .dk-av'); if (!c) return;
+    var nm = c.getAttribute('title') || '', pr = window.bfPerson ? window.bfPerson(nm) : null; e.preventDefault(); e.stopPropagation();
+    window.__psPerson = pr || { name: nm }; openSheet('person');
+  }, true);
+  /* every phone number and email on the phone screens is tappable: call, text, mail */
+  var PH = /(\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b)|([^\s@,;<>()]+@[^\s@,;<>()]+\.[A-Za-z]{2,})/g;
+  function linkify() {
+    if (!document.body.classList.contains('ps-on')) return;
+    var roots = document.querySelectorAll('#dash-main dd, #dash-main td, #dash-main .kv, #dash-main .dk-pa, #dash-main .dk-ct'), i, w, n, nodes;
+    for (i = 0; i < roots.length; i++) {
+      w = document.createTreeWalker(roots[i], NodeFilter.SHOW_TEXT, null); nodes = [];
+      while ((n = w.nextNode())) { if (n.parentNode && n.parentNode.closest && !n.parentNode.closest('a,button,script,style,input,textarea,select') && PH.test(n.nodeValue)) nodes.push(n); PH.lastIndex = 0; }
+      nodes.forEach(function (t) {
+        var html = esc(t.nodeValue).replace(/(\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b)|([^\s@,;&<>()]+@[^\s@,;&<>()]+\.[A-Za-z]{2,})/g, function (m, ph, em) { return ph ? '<a class="ps-tel" href="tel:' + ph.replace(/[^\d]/g, '') + '">' + ph + '</a>' : '<a class="ps-tel" href="mailto:' + em + '">' + em + '</a>'; });
+        if (html === esc(t.nodeValue)) return; var sp = document.createElement('span'); sp.innerHTML = html; t.parentNode.replaceChild(sp, t);
+      });
+    }
+  }
+  try { var lk = null; new MutationObserver(function () { if (lk) return; lk = setTimeout(function () { lk = null; linkify(); }, 150); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { }
   function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
 
@@ -208,7 +230,7 @@
     '.psp-ta{width:100%;box-sizing:border-box;min-height:150px;background:#1F2226;border:1px solid #33373D;border-radius:16px;padding:14px;color:#F1EEE6;font:inherit;font-size:16px;line-height:1.4;resize:vertical;margin-bottom:12px}' +
     '.psp-chips{display:flex;gap:8px;margin:12px 0}.psp-chips button{flex:1;min-height:48px;border-radius:999px;border:1px solid #33373D;background:#1F2226;color:#A9A79F;font:inherit;font-size:14px;cursor:pointer}.psp-chips button.on{background:#F1EEE6;color:#16181B;font-weight:600}' +
     '.psp-save{width:100%;min-height:56px;border-radius:16px;border:0;background:#F1EEE6;color:#16181B;font:inherit;font-weight:700;font-size:16px;cursor:pointer}' +
-    '.ps-say{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.ps-say svg{width:18px;height:18px;stroke:#B4EE3A;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ps-fh{display:flex;align-items:center;gap:8px;margin:0 0 10px}.ps-fh b{flex:1;font-size:17px;min-width:0}.ps-bk{flex:none;min-height:40px;padding:0 6px;background:none;border:0;color:#B4EE3A;font:inherit;font-size:15px;font-weight:600;cursor:pointer}body.ps-on .bf-head .bf-x{display:none}body.ps-on .bf-head{gap:8px}body.ps-on .dk-mc [data-mmic]{display:none}body.ps-on .bf-modal .bf-row{gap:0}body.ps-on .bf-modal .bf-row>*{flex:0 0 auto}' +
+    '.ps-say{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.ps-say svg{width:18px;height:18px;stroke:#B4EE3A;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ps-fh{display:flex;align-items:center;gap:8px;margin:0 0 10px}.ps-fh b{flex:1;font-size:17px;min-width:0}.ps-bk{flex:none;min-height:40px;padding:0 6px;background:none;border:0;color:#B4EE3A;font:inherit;font-size:15px;font-weight:600;cursor:pointer}body.ps-on .bf-head .bf-x{display:none}body.ps-on .bf-head{gap:8px}body.ps-on .dk-mc [data-mmic]{display:none}#psSheet a.ps-row{text-decoration:none}body.ps-on .ps-tel{color:#B4EE3A;text-decoration:underline;text-underline-offset:2px}body.ps-on .dk-curjob .dk-av,body.ps-on .dk-people .dk-av{cursor:pointer}body.ps-on .bf-modal .bf-row{gap:0}body.ps-on .bf-modal .bf-row>*{flex:0 0 auto}' +
     '.psp-talk{width:100%;min-height:64px;border-radius:16px;border:0;background:#B4EE3A;color:#15180F;font:inherit;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;cursor:pointer}.psp-talk svg{width:26px;height:26px}' +
     '#psSheet{position:fixed;inset:0;z-index:70;display:none}#psSheet.open{display:block}' +
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
@@ -472,12 +494,20 @@
         row('msg', 'Message' + (ji && ji.first ? ' ' + ji.first : ''), '', 'form:msg') +
         (ji && ji.lead ? row('msg', 'View as client', '', 'jobact:view') + row('cam', 'Web meeting', '', 'jobact:meet') : '') +
         (ji ? row('dot', 'Directions', '', 'jobact:dir') : '') +
+        (pgs.photos ? row('cam', 'Photos', '', 'pg:photos') + row('cam', 'Add photos', '', 'addphotos') : '') +
         row('cam', 'Photos or files', '', 'photosfiles') +
+        (pgs.fpo ? row('po', 'PO', '', 'form:po') : '') +
         row('bill', 'Bill or receipt', '', 'form:bill') +
         row('mic', 'Record a meeting', '', 'rec');
     } else if (sheet === 'todo') {
       /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>To-do</h3>' + sayChip('tdsay') + '</div><div class="ps-f"><label for="psTd">New to-do</label><input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or just say it…" autocomplete="off"></div>' + row('todo', 'Add', '', 'tdadd');
+    } else if (sheet === 'person') {
+      var pp = window.__psPerson || {};
+      h = '<h3>' + esc(pp.name || '') + '</h3>' + (pp.role ? '<p class="ps-note">' + esc(pp.role) + '</p>' : '') +
+        (pp.phone ? '<a class="ps-row" href="tel:' + esc(String(pp.phone).replace(/[^\d+]/g, '')) + '">' + svg('msg') + '<span class="ps-t">Call<small>' + esc(pp.phone) + '</small></span></a><a class="ps-row" href="sms:' + esc(String(pp.phone).replace(/[^\d+]/g, '')) + '">' + svg('msg') + '<span class="ps-t">Text</span></a>' : '') +
+        (pp.email ? '<a class="ps-row" href="mailto:' + esc(pp.email) + '">' + svg('msg') + '<span class="ps-t">Email<small>' + esc(pp.email) + '</small></span></a>' : '') +
+        (!pp.phone && !pp.email ? '<p class="ps-note">No phone or email on file.</p>' : '');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -537,13 +567,13 @@
         var groups = (window.dashNav && window.dashNav()) || [];
         var gs = groups;
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
-          gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + g.pages.map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
+          gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + lastFirst(g.pages).map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + (p.id === lastFin() ? '<small>Last opened</small>' : '') + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
       } else {
         var g = ((window.dashNav && window.dashNav()) || []).filter(function (x) { return x.name === more; })[0];
-        h = '<h3>' + esc(more) + '</h3>' + (g ? g.pages.map(function (p) { return nav(p.label, '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
+        h = '<h3>' + esc(more) + '</h3>' + (g ? lastFirst(g.pages).map(function (p) { return nav(p.label, p.id === lastFin() ? 'Last opened' : '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
       }
     }
     $('psPn').innerHTML = h + '<button type="button" class="ps-row" data-ps="close" style="justify-content:center;font-weight:700">Close</button>';
@@ -552,12 +582,13 @@
   function act(a) {
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
-    else if ((m = a.match(/^form:(co|msg|bill)$/))) { openForm(m[1]); }
+    else if ((m = a.match(/^form:(co|msg|bill|po)$/))) { openForm(m[1]); }
     else if ((m = a.match(/^saym:(.*)$/))) { closeForms(); say(m[1]); }
     else if (a === 'formclose') { closeForms(); }
     else if (a === 'todonew') { openSheet('todo', true); }
     else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) say('Add to my to-do: ' + tdv); }   /* same words the desktop To-Do box sends to Ask BF */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
+    else if (a === 'addphotos') { var ji3 = window.bfJobInfo ? window.bfJobInfo() : null, fi3 = $('files'); closeAll(); if (fi3) { window.__pjh = ji3 ? ji3.id : ''; fi3.setAttribute('accept', 'image/*'); fi3.click(); } }   /* the desktop Photos page's Add photos */
     else if (a === 'photosfiles') { var ji2 = window.bfJobInfo ? window.bfJobInfo() : null, fi = $('files'); closeAll(); if (fi) { window.__pjh = ji2 ? ji2.id : ''; fi.removeAttribute('accept'); fi.click(); } }   /* the desktop + menu's Photos or files, filed to this job */
     else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
     else if ((m = a.match(/^jobact:(.+)$/))) { closeAll(); if (window.bfJobAct) window.bfJobAct(m[1]); }
@@ -610,7 +641,7 @@
     else if ((m = a.match(/^sheet:(.+)$/))) { openSheet(m[1]); }
     else if ((m = a.match(/^say:([\s\S]*)$/))) say(m[1]);
     else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say((pre + ' ' + mid + ' ' + jobName() + ': ').replace(/\s+/g, ' ')); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
-    else if ((m = a.match(/^pg:(.+)$/))) dashTo(m[1]);
+    else if ((m = a.match(/^pg:(.+)$/))) { if (/^f(est|po|bills|bud|inv|pay|bids)$/.test(m[1])) store('bf-lastfin', m[1]); dashTo(m[1]); }
     else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); setTimeout(function () { lastHtml = ''; sync(); }, 400); if (run3) setTimeout(run3, 200); }
   }
