@@ -1438,6 +1438,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var here = its.indexOf(cp) >= 0, open = S.gopen === g[0];
       return '<div class="dk-g' + (open ? ' gopen' : '') + (here ? ' here' : '') + '"><button type="button" class="dk-gb" data-gopen="' + g[0] + '" aria-expanded="' + open + '">' + g[0] + ' <i aria-hidden="true">&#9662;</i></button><div class="dk-dd">' + its.map(function (p) { return b(p, PG[p]); }).join('') + '</div></div>';
     }).join('');
+    if (window.bfPhoneShell && window.innerWidth <= 720 && !document.body.classList.contains('ps-on')) menu += '<div class="dk-g"><button type="button" class="dk-gb" data-phoneview="1">Phone view</button></div>';   /* the old layout's way back to the phone view */
     var js = DATA.jobs.filter(shown);
     var opt = function (j) { return '<option value="' + j.id + '"' + (S.view === j.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; };
     var og = function (l, a) { return a.length ? '<optgroup label="' + l + '">' + a.map(opt).join('') + '</optgroup>' : ''; };
