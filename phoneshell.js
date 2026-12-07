@@ -147,6 +147,15 @@
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
     'body.ps-on .dash .dk-nav{display:none!important}' +
     'body.ps-on #dash td,body.ps-on #dash th,body.ps-on #dash .dk-tbl td{white-space:normal;overflow-wrap:anywhere;word-break:normal}body.ps-on #dash a{overflow-wrap:anywhere}' +
+    'body.ps-on #dash table.ps-cards,body.ps-on #dash table.ps-cards tbody{display:block;width:100%;border:0}body.ps-on #dash table.ps-cards thead,body.ps-on #dash table.ps-cards tfoot{display:none}' +
+    'body.ps-on #dash table.ps-cards tr{display:flex;flex-direction:column;gap:5px;padding:12px 14px;margin-bottom:10px;border:1px solid #2A2E33;border-radius:16px;background:#1F2226}' +
+    'body.ps-on #dash table.ps-cards tr.grp{background:#262A2F;border-color:#33373D}' +
+    'body.ps-on #dash table.ps-cards td{display:flex;justify-content:space-between;gap:12px;padding:0;border:0;font-size:14px;color:#F1EEE6;text-align:right;white-space:normal}' +
+    'body.ps-on #dash table.ps-cards td[data-l]::before{content:attr(data-l);color:#A9A79F;font-size:12px;text-transform:uppercase;letter-spacing:.04em;flex:none;align-self:center;text-align:left}' +
+    'body.ps-on #dash table.ps-cards td:first-child{font-size:16px;font-weight:700;justify-content:flex-start;text-align:left}' +
+    'body.ps-on #dash table.ps-cards td.ps-nil,body.ps-on #dash table.ps-cards td:empty{display:none}' +
+    'body.ps-on #dash table.ps-cards tr:not(.ps-open) td.ps-extra{display:none}' +
+    'body.ps-on #dash .ps-morebtn{align-self:flex-start;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #33373D;background:none;color:#B4EE3A;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     'body.ps-on .app{padding-bottom:0!important}body.ps-on #dash-main{padding:8px 4px 24px}body.ps-on #dash .card.dk-sch{padding:0;border:0;background:transparent;border-radius:0}body.ps-on #dash .dk-schf{display:block;width:100%;height:calc(var(--app-h,100dvh) - 150px);min-height:480px;border-radius:12px}' +
     '#psSheet .ps-q .ps-t{text-align:center}#psSheet .ps-q{justify-content:center;color:#B4EE3A;font-size:17px;font-weight:600}' +
     '#psSheet .ps-sub{margin:-4px 0 8px 14px;display:flex;flex-direction:column;gap:6px}#psSheet .ps-subrow{min-height:48px;background:#1F2226}\n' +
@@ -455,12 +464,47 @@
     var ph = $('psPh'); if (ph) { var inner = !view && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null, lab = ''; if (inner) { var pid = window.dashPage && window.dashPage(); ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { if (p.id === pid) lab = p.label; }); }); } ph.classList.toggle('show', !!(inner && lab && lab !== 'Summary')); var t = $('psPhT'); if (t) t.textContent = lab; }
     paint();
   }
+  /* Every desktop table with a header row becomes a stack of cards on the phone: the first cell is the title, each other cell shows its column name,
+     empty and "--" cells are dropped, the four most useful values show and the rest sit behind a "More" tap. */
+  var cardBusy = false, cardT = 0, cardObs = null;
+  function cardify() {
+    var root = $('dash'); if (!root || !on || cardBusy) return; cardBusy = true;
+    try {
+      if (cardObs) cardObs.disconnect();
+      var tbs = root.querySelectorAll('table');
+      for (var i = 0; i < tbs.length; i++) {
+        var t = tbs[i], ths = t.querySelectorAll('thead th'); if (!ths.length || t.classList.contains('bf-click')) continue;
+        var labs = []; for (var k = 0; k < ths.length; k++) labs.push((ths[k].textContent || '').trim());
+        t.classList.add('ps-cards');
+        var rows = t.querySelectorAll('tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          var tr = rows[r]; if (tr.getAttribute('data-psc') === '1') continue; tr.setAttribute('data-psc', '1');
+          var tds = tr.children, shown = 0;
+          for (var c = 0; c < tds.length; c++) {
+            var td = tds[c], txt = (td.textContent || '').trim();
+            if (c > 0 && !td.hasAttribute('data-l') && labs[c]) td.setAttribute('data-l', labs[c]);
+            if (c > 0 && (!txt || /^[-\u2013\u2014]{1,2}$/.test(txt)) && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
+            else if (c > 0) { shown++; if (shown > 4) td.classList.add('ps-extra'); }
+          }
+          if (shown > 4) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
+        }
+      }
+    } catch (e) { }
+    cardBusy = false;
+    if (cardObs && root) cardObs.observe(root, { childList: true, subtree: true });
+  }
+  function watchCards() {
+    var root = $('dash'); if (!root || cardObs) return;
+    cardObs = new MutationObserver(function () { clearTimeout(cardT); cardT = setTimeout(cardify, 120); });
+    cardObs.observe(root, { childList: true, subtree: true }); cardify();
+  }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-ps-more]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var tr = b.closest('tr'); if (tr) { tr.classList.toggle('ps-open'); b.textContent = tr.classList.contains('ps-open') ? 'Less' : 'More'; } }, true);
   function apply() {
     var want = narrow() && wanted();
     if (want && !built) build();
     on = want && built; document.body.classList.toggle('ps-on', on);
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
-    else { sync(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
+    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&]go=/.test(location.search)) setTimeout(function () { tab('chat'); }, 400); } }
   }
   function start() {
     fetch('phone-shell.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) cfg = j; }).catch(function () { }).then(function () {
