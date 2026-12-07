@@ -140,7 +140,10 @@
     if (!tok()) return Promise.resolve();
     return call(NOTIFY, '/api/notify/inbox?limit=50').then(function (d) {
       if (d._status === 200) { S.items = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.unread = d.unread || 0; S.err = ''; }
-      else { S.err = d._status === 401 ? 'Sign in with your own login to get notifications.' : ''; }
+      else {
+        S.err = d._status === 401 ? 'Sign in with your own login to get notifications.' : 'Could not load notifications' + (d._status ? ' (error ' + d._status + ')' : ' (no connection)') + '. Trying again.';   // keep the last good list; say what happened instead of "Nothing yet"
+        if (d._status !== 401 && !S.retried) { S.retried = true; setTimeout(function () { S.retried = false; refresh(); }, 4000); }
+      }
       badge(); if (S.open) draw();
     }).then(loadPending);
   }
