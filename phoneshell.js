@@ -26,6 +26,8 @@
   function pages() { var o = {}; try { ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { o[p.id] = 1; }); }); } catch (e) { } return o; }
   function click(id) { var b = $(id); if (b) b.click(); }
   function tab(t) { view = ''; paint(); if (window.showTab) window.showTab(t); sync(); }
+  function fillTodos() { var h = $('psTodoHost'); if (!h || !window.bfMyTodoItems || !window.bfTodoCardFor) return; try { window.bfMyTodoItems(curJob()).slice(0, 3).forEach(function (t) { var c = window.bfTodoCardFor(t); if (c) h.appendChild(c); }); } catch (e) { } }
+  window.bfTodosChanged = function () { if (view === 'home') { lastHtml = ''; paint(); } };
   function setView(v) { view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   function dashTo(pg) { closeAll(); view = ''; paint(); if (window.showTab) window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (window.dashGoPage) { clearInterval(t); window.dashGoPage(pg); sync(); } else if (n > 40) clearInterval(t); }, 150); }
   function say(text, send) { closeAll(); tab('chat'); if (window.chatDraft) window.chatDraft(text); if (send) setTimeout(function () { click('send'); }, 350); }
@@ -96,6 +98,7 @@
     'body.ps-on #dash button,body.ps-on #dash .chip,body.ps-on #dash select,body.ps-on #dash input,body.ps-on #dash summary{min-height:44px}' +
     'body.ps-on #dash input,body.ps-on #dash select,body.ps-on #dash textarea{font-size:16px;max-width:100%}' +
     '#psPn .ps-f{margin:0 0 12px}#psPn .ps-f label{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#A9A79F;margin-bottom:6px}#psPn .ps-f input{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px}#psPn .ps-fv{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:600}' +
+    '.psp-h2{font-weight:700;font-size:17px;margin:14px 2px 10px}.psp-lnk2{margin:-2px 0 6px}#psPage .item .t{font-size:16px}' +
     '.psp-sec{background:#1F2226;border:1px solid #2A2E33;border-radius:16px;padding:14px;margin-bottom:12px}.psp-sec>b{font-size:17px}.psp-lnk{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#B4EE3A;font:inherit;font-weight:700;font-size:15px;text-align:left;padding:0;cursor:pointer}.psp-chips-row{display:flex;flex-wrap:wrap;gap:8px}.psp-chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid #33373D;font-size:13px}' +
     '.psp-ti{width:100%;min-height:48px;border-radius:12px;border:1px solid #33373D;background:#15171A;color:#F1EEE6;font:inherit;font-size:16px;padding:0 12px;margin-bottom:10px}' +
     '.psp-task{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2A2E33;padding:10px 0;color:#F1EEE6;font:inherit;cursor:pointer;min-height:44px}.psp-task:first-of-type{margin-top:8px}.psp-task small{display:block;font-size:12px;color:#A9A79F}.psp-task b{font-size:16px;display:block;overflow-wrap:anywhere}' +
@@ -175,10 +178,11 @@
     var one = d.jobName ? d.jobName : '';
     if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.pm ? '<div class="psp-muted" style="display:block">Project manager: ' + esc(d.jinfo.pm) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chips-row">' + String(d.jinfo.client).split(/\s*(?:,| & | and )\s*/).filter(Boolean).map(function (c) { return '<span class="psp-chip">' + esc(c) + '</span>'; }).join('') + '</div>' : ''), 'Job details', 'pg:det');
     else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
-    var mt = (window.bfMyTodos ? window.bfMyTodos(curJob()) : []).slice(0, 4);
-    h += card('My To-dos', mt.length ? mt.map(function (t) { return '<button type="button" class="psp-task" data-ps-act="todo"><small>' + esc(t.jobName || 'Not tied to a job') + '</small><b>' + esc(t.title) + '</b><span class="psp-muted" style="display:block">' + esc((t.due ? 'Due ' + fmt(t.due, { month: 'short', day: 'numeric' }) : 'No deadline') + (t.from ? ' · from ' + t.from : '')) + '</span></button>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
+    var nT = window.bfMyTodoItems ? window.bfMyTodoItems(curJob()).slice(0, 3).length : 0;
+    var sec2 = function (title, body, link, act) { return '<div class="psp-h2">' + esc(title) + '</div>' + body + (link ? '<button type="button" class="psp-lnk psp-lnk2" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : ''); };
+    h += sec2('My To-dos', nT ? '<div id="psTodoHost"></div>' : '<div class="psp-muted" style="margin:0 2px 10px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
     var up = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
-    h += card('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="psp-ev"><span class="t">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' })) + '</span><span>' + esc(e.title) + '<span class="psp-muted" style="display:block">' + esc(e.who || 'Unassigned') + '</span></span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
+    h += sec2('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="item"><div class="t">' + esc(e.title) + '</div><div class="meta">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' }) + ' · ' + (e.who || 'Unassigned')) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin:0 2px 10px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
     if (pg.docs) h += card('Documents', (d.files && d.files.length) ? d.files.map(function (f) { return '<div class="psp-ev"><span class="t">' + esc(f.date ? fmt(f.date, { month: 'short', day: 'numeric' }) : '') + '</span><span>' + esc(f.name) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No documents yet.</div>', 'View Documents', 'pg:docs');
     h += card('Daily Logs', d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(l.date || '')) ? fmt(l.date, { month: 'short', day: 'numeric' }) : String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>', 'View Daily Logs', 'view:logs');
     if (pg.photos) h += card('Photos', '<div class="psp-muted" style="margin-top:6px">' + (c.photos ? esc(c.photos) + ' photos' : 'No recent photos.') + '</div>', 'View Photos', 'pg:photos');
@@ -235,7 +239,7 @@
     var key = view + '|' + html;
     if (key === lastHtml) return;
     if (view === 'compose' && lastHtml.indexOf('compose|') === 0 && document.activeElement && document.activeElement.id === 'psLogText') return;   // never redraw under a person who is typing
-    var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st;
+    var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st; fillTodos();
   }
 
   // ---------- sheets ----------
