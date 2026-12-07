@@ -1,13 +1,12 @@
 /* Phone view: Bills, receipts and bill-from-PO polish. Looks only, no behavior changes.
    Loaded after phoneshell.js; does nothing unless the phone view is on (body.ps-on).
-   - Bills tabs read as pills and the selected one is scrolled into view.
+   - Bills tabs read as pills and wrap onto two lines so every pill is fully visible (no sideways scroll).
    - Forms in the bill / PO sheets get a visible label above each field (the desktop only has placeholders).
    - The sheet's button row becomes a two-column grid with full-size taps. */
 (function () {
   'use strict';
   var css = '' +
-    'body.ps-on #dash .bf-btabs{border-bottom:0;gap:8px;padding:2px 0 10px;margin:0;-webkit-overflow-scrolling:touch;scrollbar-width:none}' +
-    'body.ps-on #dash .bf-btabs::-webkit-scrollbar{display:none}' +
+    'body.ps-on #dash .bf-btabs{border-bottom:0;gap:8px;padding:2px 0 10px;margin:0;flex-wrap:wrap;overflow:visible}' +
     'body.ps-on #dash .bf-btab{flex:none;min-height:40px;padding:0 14px;border:1px solid #33373D;border-radius:999px;background:#1F2226;color:#A9A79F;font-size:14px}' +
     'body.ps-on #dash .bf-btab[aria-selected=true]{background:#B4EE3A;border-color:#B4EE3A;color:#15180F;font-weight:700}' +
     'body.ps-on #dash .bf-btab span{background:rgba(255,255,255,.1)}body.ps-on #dash .bf-btab[aria-selected=true] span{background:rgba(0,0,0,.16)}' +
@@ -27,11 +26,6 @@
   function nice(s) { s = String(s || '').replace(/[_-]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
   function polish() {
     if (!document.body.classList.contains('ps-on')) return;
-    var tabs = document.querySelectorAll('#dash .bf-btabs');
-    for (var i = 0; i < tabs.length; i++) {
-      var sel = tabs[i].querySelector('[aria-selected=true]');
-      if (sel && tabs[i].getAttribute('data-psb') !== sel.getAttribute('data-bf-bt')) { tabs[i].setAttribute('data-psb', sel.getAttribute('data-bf-bt') || '1'); tabs[i].scrollLeft += sel.getBoundingClientRect().left - tabs[i].getBoundingClientRect().left - 4; }
-    }
     var fs = document.querySelectorAll('.bf-modal .bf-inline:not([data-psl])');
     for (var f = 0; f < fs.length; f++) {
       fs[f].setAttribute('data-psl', '1');

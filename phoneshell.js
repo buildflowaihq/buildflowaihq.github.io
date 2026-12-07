@@ -192,6 +192,10 @@
     'body.ps-on #dash table.ps-cards td.ps-nil,body.ps-on #dash table.ps-cards td:empty{display:none}' +
     'body.ps-on #dash table.ps-cards tr:not(.ps-open) td.ps-extra{display:none}' +
     'body.ps-on #dash table.ps-cards td:first-child small{flex:none;white-space:nowrap;margin-left:8px}' +
+    'body.ps-on #dash table.ps-cards td:first-child{min-width:0;overflow-wrap:anywhere;word-break:break-word}' +
+    'body.ps-on #dash table.ps-cards td .bf-x[data-bf-vdel]{display:none}' +   /* vendor delete moves off the card face (into Edit vendor, behind the same confirm) */
+    'body.ps-on #dash table.ps-cards td [data-bf-vedit]{min-height:44px;min-width:44px;padding:0 14px;font-size:15px}' +
+    'body.ps-on #dash .ps-vdel{width:100%;min-height:46px;margin-top:10px;border-color:#7A3A35;color:#F08A80}' +
     'body.ps-on #dash table.ps-cards tr[hidden]{display:none!important}body.ps-on #dash table.ps-cards tr[data-psg]:not(.ps-gshow){display:none}' +
     'body.ps-on #dash table.ps-cards tr.ps-gh{cursor:pointer;flex-direction:row;justify-content:space-between;align-items:center}body.ps-on #dash table.ps-cards tr.ps-gh td:first-child::after{content:"  \u25B8";color:#B5F03A}body.ps-on #dash table.ps-cards tr.ps-gh.ps-gopen td:first-child::after{content:"  \u25BE"}' +
     'body.ps-on #dash .ps-morebtn{align-self:flex-start;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #33373D;background:none;color:#B4EE3A;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
@@ -467,9 +471,9 @@
         var gs = groups;
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
           gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + g.pages.map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
-          row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view switch', 'settings');
+          row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + row('gear', 'Settings', 'Phone view and owner switches', 'settings');
       } else if (more === 'settings') {
-        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
+        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (store(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>'; h += '<div class="psp-muted" style="margin:14px 2px 6px">Owner settings</div>' + row('gear', 'Feature switches', 'What-if costs, money OK, removed items. Opens Invoices', 'swpage:sw') + row('gear', 'Invoice settings', 'Who sends invoices, reminders. Opens Invoices', 'swpage:inv') + row('todo', 'Team and staff rights', 'Opens Internal Users', 'swpage:team');
       } else {
         var g = ((window.dashNav && window.dashNav()) || []).filter(function (x) { return x.name === more; })[0];
         h = '<h3>' + esc(more) + '</h3>' + (g ? g.pages.map(function (p) { return nav(p.label, '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
@@ -490,6 +494,10 @@
     else if (a === 'idea') { closeAll(); tab('chat'); setTimeout(function () { click('ideaBtn'); click('ideaCard'); }, 200); }
     else if (a === 'settings') { more = 'settings'; render(); }
     else if (a === 'back') { more = ''; render(); }
+    else if ((m = a.match(/^swpage:(sw|inv|team)$/))) {   /* owner settings = the desktop's own pages, reached from Settings (same switches, same page) */
+      var which = m[1], goSw = function () { dashTo(which === 'team' ? 'ctint' : 'finv'); if (which === 'team') return; var n = 0, tm = setInterval(function () { n++; var d = document.querySelector(which === 'sw' ? '#dash .bf-sw' : '#dash .bf-iset:not(.bf-sw)'); if (d) { clearInterval(tm); d.open = true; d.scrollIntoView({ block: 'start' }); } else if (n > 60) clearInterval(tm); }, 250); };
+      if (which !== 'team' && curJob() === 'all') { pending = goSw; openSheet('job'); } else { closeAll(); goSw(); }
+    }
     else if (a === 'compose') { closeAll(); setView('compose'); }
     else if (a === 'talklog') { var jj = curJob() === 'all' ? '' : ' to ' + jobName(); say('Add a daily log' + jj + ': '); click('mic'); }
     else if (a === 'savelog') {
@@ -590,13 +598,15 @@
           var tds = tr.children, shown = 0, aligned = tds.length === labs.length, gotTotal = false;
           for (var c = 0; c < tds.length; c++) {
             var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
-            if (c > 0 && !td.hasAttribute('data-l')) { if (aligned && labs[c]) td.setAttribute('data-l', labs[c]); else if (!nil && !gotTotal) { td.setAttribute('data-l', 'Total'); gotTotal = true; } }
+            if (c > 0 && !td.hasAttribute('data-l')) { if (aligned && labs[c]) td.setAttribute('data-l', labs[c]); else if (!nil && !gotTotal && !td.querySelector('button')) { td.setAttribute('data-l', 'Total'); gotTotal = true; } }
             if (c > 0 && nil && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
             else if (c > 0) { if (/^(cost code|code)$/i.test(td.getAttribute('data-l') || '')) { td.classList.add('ps-extra'); continue; } shown++; if (shown > 4) td.classList.add('ps-extra'); }
           }
           if (tr.querySelector('td.ps-extra') && !tr.querySelector('.ps-morebtn')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
         }
       }
+      var vf = root.querySelectorAll('form[data-bf-vendor]:not([data-psd])');   /* Edit vendor form gets the Remove button (same confirm as desktop) */
+      for (var vi = 0; vi < vf.length; vi++) { vf[vi].setAttribute('data-psd', '1'); var vid = vf[vi].querySelector('input[name=id]'); if (vid && vid.value) { var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'bf-btn alt ps-vdel'; vb.setAttribute('data-bf-vdel', vid.value); vb.textContent = 'Remove this vendor'; vf[vi].appendChild(vb); } }
     } catch (e) { }
     cardBusy = false;
     if (cardObs && root) cardObs.observe(root, { childList: true, subtree: true });
