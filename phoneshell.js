@@ -381,6 +381,7 @@
     return '<div class="psp-seg psp-dt">' + [['home', 'Home'], ['sched', 'Schedule'], ['logs', 'Daily Logs']].map(function (x) { return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-ps-act="view:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
   var tdAsked = false;
+  function jumpToday() { if (!listJump || view !== 'sched' || sMode !== 'list') return; var pg = $('psPage'), tt = $('psToday'); if (pg && tt) pg.scrollTop = Math.max(0, tt.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop - ((pg.querySelector('.psp-h + .psp-seg') || { offsetHeight: 0 }).offsetHeight + 24)); }
   function paint() {
     document.body.classList.toggle('ps-view', !!view && on);
     var pg = $('psPage'); if (!pg || !on) return;
@@ -393,7 +394,7 @@
     if (key === lastHtml) return;
     if (view === 'compose' && lastHtml.indexOf('compose|') === 0 && document.activeElement && document.activeElement.id === 'psLogText') return;   // never redraw under a person who is typing
     var st = pg.scrollTop; lastHtml = key; pg.innerHTML = html; pg.scrollTop = st; fillTodos();
-    if (listJump && view === 'sched' && sMode === 'list') { var tt = $('psToday'); if (tt) { pg.scrollTop = Math.max(0, tt.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop - ((pg.querySelector('.psp-h + .psp-seg') || { offsetHeight: 0 }).offsetHeight + 24)); } }
+    if (listJump && view === 'sched' && sMode === 'list') { jumpToday(); setTimeout(jumpToday, 250); setTimeout(jumpToday, 900); }
   }
 
   // ---------- sheets ----------
