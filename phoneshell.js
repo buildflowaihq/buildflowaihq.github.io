@@ -41,6 +41,7 @@
   var CSS = '' +
     'body.ps-on #plus{visibility:hidden;pointer-events:none}body.ps-on .dk-fabw,body.ps-on .dash .dk-mnav,body.ps-on #call,body.ps-on .top>*:not(#bellBtn){display:none!important}body.ps-on.ps-ask #psMic,body.ps-on.ps-ask #psTop{display:none!important}body.ps-on .app>.top{display:flex!important;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:35;padding:0;margin:0;background:none;border:0;min-height:0}body.ps-on .app{position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-on #psTop{padding-left:56px!important}body.ps-on:not(.ps-ask) .app>.top{left:10px!important;right:auto!important}body.ps-on.ps-ask .app>.top{right:10px!important;left:auto!important;width:auto!important;bottom:auto!important;transform:none!important}body.ps-on.ps-ask .app{padding-top:calc(52px + env(safe-area-inset-top,0px))}' +
     'body.ps-on.ps-view #dash,body.ps-on.ps-view #chat,body.ps-on.ps-view #todo{display:none!important}' +
+    'body.ps-on.ps-view .app{padding-bottom:0!important}' +
     'body.ps-on .app{height:calc(var(--app-h,100dvh) - 66px - env(safe-area-inset-bottom,0px));padding-top:max(8px,env(safe-area-inset-top))}' +
     '#psTop,#psBar,#psPage{display:none}' +
     'body.ps-on #psTop{display:flex;align-items:center;gap:8px;padding:2px 0 10px;flex:none}' +
