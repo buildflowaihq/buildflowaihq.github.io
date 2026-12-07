@@ -582,6 +582,7 @@ body.ps-on #dash .dk-top.dk-jobtop{display:none!important}
 .dk-bt-r:first-of-type{border-top:0}
 .dk-bt-r small{font-size:13px;color:var(--muted)}.dk-bt-r b{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}.dk-bt-r span{font-size:13px;color:var(--muted)}.dk-bt-r span.late{color:#F6B3AA}
 .dk-bt-e{margin:6px 0 4px;font-size:14px;color:var(--muted)}
+.dash .dk-bt .dk-bt-v{color:var(--accent)!important;text-decoration:underline;text-underline-offset:3px}
 .dk-bt-v{display:block;width:100%;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--accent);background:none;border:0;border-top:1px solid var(--line2);padding:12px 0 2px;margin-top:6px;min-height:44px}
 .dk-bt-d{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 2px 8px}
 .dk-bt-a{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
@@ -1095,11 +1096,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var tabs = [['open', 'Open'], ['pre', 'Pre-sale'], ['closed', 'Closed']].filter(function (t) { return t[0] !== 'pre' || S.presale; }).map(function (t) { return '<button role="tab" data-jf="' + t[0] + '" aria-selected="' + (f === t[0]) + '">' + t[1] + ' <span class="n">' + cnt[t[0]] + '</span></button>'; }).join('');
     return '<div class="dk-top"><div><h1>Jobs</h1><p>' + all.length + ' jobs</p></div></div><section class="card"><div class="dk-tabs" role="tablist">' + tabs + '</div><div class="dk-jcards">' + cards + '</div><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Job Color</th><th>Job Name</th><th>Street Address</th><th>City</th><th>State</th><th>Zip Code</th><th>Project Manager</th><th>Clients</th><th>Client Phone</th><th>Client Email</th><th>Schedule Status</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
   }
+  function knownName(w) {   /* a first name that belongs to a real person on this job or team */
+    if (!feedAv.n) { feedAv.n = {}; var add = function (x) { String(x || '').split(/[\s,&]+/).forEach(function (w) { if (w.length > 1) feedAv.n[w.toLowerCase()] = 1; }); }; (DATA.jobs || []).forEach(function (j) { add(j.client); (j.contacts || []).forEach(function (c) { add(c[1]); }); }); Object.keys(typeof PEOPLE === 'object' && PEOPLE || {}).forEach(add); add(DATA.me && DATA.me.name); }
+    return !!feedAv.n[String(w || '').toLowerCase()];
+  }
   function feedAv(t) {   /* initials of who did it (phone view only; hidden on desktop by CSS) */
     t = String(t || ''); var m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/) || t.match(/^([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)?) (?=[a-z])/);
     if (!m) return '';
-    if (!feedAv.n) { feedAv.n = {}; var add = function (x) { String(x || '').split(/[\s,&]+/).forEach(function (w) { if (w.length > 1) feedAv.n[w.toLowerCase()] = 1; }); }; (DATA.jobs || []).forEach(function (j) { add(j.client); (j.contacts || []).forEach(function (c) { add(c[1]); }); }); Object.keys(typeof PEOPLE === 'object' && PEOPLE || {}).forEach(add); add(DATA.me && DATA.me.name); }
-    if (!feedAv.n[m[1].split(' ')[0].toLowerCase()]) return '';   /* only a real person's name, never "Roofing deposit..." */ var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
+    if (!knownName(m[1].split(' ')[0])) return '';   /* only a real person's name, never "Roofing deposit..." */ var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
   }
   function activityGrouped(list, title) {
     var seen = {}, h = '';
@@ -1414,6 +1418,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return { files: fl, msgs: ms, jinfo: jinfo, today: DATA.today, me: DATA.me && DATA.me.name, jobId: jid, jobName: J ? J.name : '', sched: sched, logs: logs.slice(0, 60), activity: act, wx: wi >= 0 ? { hi: DATA.wx.hi[wi], icon: icon(DATA.wx.code[wi]) } : null,
       counts: { logs: jid === 'all' ? logs.length : cnt('logs'), photos: cnt('photos'), files: cnt('files'), messages: cnt('messages'), selections: cnt('selections'), comments: cnt('comments') } };
   };
+  window.bfSummaryRefresh = function () { if (document.body.classList.contains('ps-on') && S.view !== 'list' && S.view !== 'all' && (S.page || 'summary') === 'summary' && !$('dash').hidden) render(); };
   window.dashSeeItem = function (pg, item) { S.openItem = item || ''; window.dashGoPage(pg); if (item) setTimeout(function () { S.openItem = ''; }, 4000); };   // "See it" from Ask BF: S lives in this scope, so the chat code asks here (it used to touch S from outside, threw, and never left the job summary)
   window.bfJobInfo = function () { var v = S.view; if (!v || v === 'all' || v === 'list') return null; var j = job(v); return j ? { id: j.id, name: j.name, first: String(j.client || '').split(/ & | /)[0], lead: !!S.lead, addr: j.addr } : null; };
   window.bfJobAct = function (k) {   /* the job header's own actions, for the phone + sheet (same handlers as the desktop buttons) */
@@ -1474,12 +1479,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function btSummary(j, acts) {
     var d = window.dashPhoneData(), td = d.today, n = function (x) { return String(x == null ? '' : x); };
     var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
-    var up = d.sched.filter(function (e) { return (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
-      var len = Math.round((new Date(e.end + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1, k = Math.round((new Date(td + 'T12:00') - new Date(e.date + 'T12:00')) / 864e5) + 1;
-      var when = e.end !== e.date ? btRange(e.date, e.end) + (k > 0 && k <= len ? ' (Day ' + k + ' of ' + len + ')' : '') : btRange(e.date) + (e.time ? ' · ' + e.time : '');
+    var fs = window.bfFullSched ? window.bfFullSched() : null, SC = fs && fs.full ? fs.sched.filter(function (e) { return e.jobName === d.jobName; }) : d.sched;   /* the full items (real start and end), like the Schedule's Agenda; the per-day list until they load */
+    var wdays = function (a, z) { var n = 0, c = new Date(a + 'T12:00'), e = new Date(z + 'T12:00'); for (; c <= e; c = new Date(c.getTime() + 864e5)) { var g = c.getDay(); if (g !== 0 && g !== 6) n++; } return n; };
+    var up = SC.filter(function (e) { return !e.done && (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
+      var len = wdays(e.date, e.end), k = wdays(e.date, td < e.date ? e.date : td), when = e.end !== e.date ? btRange(e.date, e.end) + (len > 1 ? ' (Day ' + Math.min(k, len) + ' of ' + len + ')' : '') : btRange(e.date) + (e.time ? ' · ' + e.time : '');
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
-    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + (f.by ? 'Uploaded by ' + esc(f.by) + ' ' : '') + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
+    var docs = d.files.map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
     var msg = d.msgs.map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span>' + esc(m.text) + '</span></div>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
