@@ -402,15 +402,17 @@
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
-      /* same short list as the desktop + button: Site note, Daily log, Change order, Message, Record */
-      var pgs = pages();
+      /* same list and names as the desktop job header + the + button: + Note, + Log, Change order, Message <first>, View as client, Web meeting, Directions, Bill or receipt, Record a meeting */
+      var pgs = pages(), ji = window.bfJobInfo ? window.bfJobInfo() : null;
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
-        row('logs', 'Site note', '', 'sayj:Add a site note to| ') +
-        row('logs', 'Daily log', '', 'sayj:Add a daily log to| ') +
+        row('logs', '+ Note', '', 'sayj:Add a site note to| ') +
+        row('logs', '+ Log', '', 'sayj:Add a daily log to| ') +
         (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
-        row('msg', 'Message', '', 'sayj:Email| about') +
+        row('msg', 'Message' + (ji && ji.first ? ' ' + ji.first : ''), '', 'sayj:Email| about') +
+        (ji && ji.lead ? row('msg', 'View as client', '', 'jobact:view') + row('cam', 'Web meeting', '', 'jobact:meet') : '') +
+        (ji ? row('dot', 'Directions', '', 'jobact:dir') : '') +
         row('bill', 'Bill or receipt', '', 'billrcpt') +
-        row('mic', 'Record', '', 'rec');
+        row('mic', 'Record a meeting', '', 'rec');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
@@ -474,6 +476,7 @@
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
     else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
+    else if ((m = a.match(/^jobact:(.+)$/))) { closeAll(); if (window.bfJobAct) window.bfJobAct(m[1]); }
     else if (a === 'rec' || a === 'mic') { closeAll(); tab('chat'); click('mic'); }
     else if (a === 'home') { setView('home'); }
     else if (a === 'chat') { closeAll(); tab('chat'); }
