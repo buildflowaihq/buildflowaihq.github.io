@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071400', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612071430', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -865,7 +865,7 @@
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612071400";
+(function(){var BUILD="202612071430";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1330,7 +1330,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.ro || S.view === 'list') return '';
     var j = (S.view !== 'all') && job(S.view), jn = j ? j.name : '';
     var say = function (l, t) { return '<button type="button" data-say="' + esc(t) + '">' + l + '</button>'; };
-    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + '<button type="button" data-mopen="1">Message ' + esc(j.client.split(/ & | /)[0]) + '</button>' : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + '<button type="button" data-mopen="1">Message</button>') + '<button type="button" data-rec="1">Record</button></div>' : '';
+    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
   // The menu groups this person may open, in Buildertrend order. Shared by the desktop/mobile menu and the phone shell (phoneshell.js).
@@ -1541,6 +1541,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-layout]'))) { try { localStorage.setItem('dk-layout', b.getAttribute('data-layout')); } catch (e2) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-htab]'))) { S.htab = b.getAttribute('data-htab'); render(); return; }
     if ((b = e.target.closest('[data-fab]'))) { S.fab = !S.fab; render(); return; }
+    if ((b = e.target.closest('[data-billrcpt]'))) { S.fab = false; render(); if (window.showTab) window.showTab('chat'); setTimeout(function () { var pl = document.getElementById('plus'); if (pl && document.getElementById('plusMenu').hidden) pl.click(); }, 250); return; }
     if ((b = e.target.closest('[data-rec]'))) { S.fab = false; render(); var mic = document.getElementById('mic'); if (mic) mic.click(); return; }
     if (S.fab && e.target.closest('.dk-fabm')) { S.fab = false; var fm = document.querySelector('.dk-fabm'); if (fm) fm.remove(); }
     if ((b = e.target.closest('[data-view]'))) { S.view = b.getAttribute('data-view'); S.tab = 'over'; if (S.view !== 'list') { S.page = (S.dlPage && S.view === S.dlJob) ? S.dlPage : 'summary'; if (S.view !== 'all') remember(S.view); } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
@@ -2138,15 +2139,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612071400">
-<script src="auth.js?v=202612071400"></script>
-<script src="bell.js?v=202612071400"></script>
+<link rel="stylesheet" href="finance.css?v=202612071430">
+<script src="auth.js?v=202612071430"></script>
+<script src="bell.js?v=202612071430"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612071400"></script>
+<script src="phoneshell.js?v=202612071430"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612071400"></script>
-<script src="budgetcard.js?v=202612071400"></script>
-<script src="reports.js?v=202612071400"></script>
+<script src="finance.js?v=202612071430"></script>
+<script src="budgetcard.js?v=202612071430"></script>
+<script src="reports.js?v=202612071430"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */

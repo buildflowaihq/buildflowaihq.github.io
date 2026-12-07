@@ -276,7 +276,8 @@
         row('logs', 'Site note', '', 'sayj:Add a site note to| ') +
         row('logs', 'Daily log', '', 'sayj:Add a daily log to| ') +
         (pgs.co ? row('co', 'Change order', '', 'sayj:Change order on| ') : '') +
-        row('msg', 'Message', '', 'pg:msgs') +
+        row('msg', 'Message', '', 'sayj:Email| about') +
+        row('bill', 'Bill or receipt', '', 'billrcpt') +
         row('mic', 'Record', '', 'rec');
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
@@ -318,6 +319,7 @@
   function act(a) {
     var m;
     if (a === 'photo') { closeAll(); tab('chat'); click('plus'); }
+    else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
     else if (a === 'rec' || a === 'mic') { closeAll(); tab('chat'); click('mic'); }
     else if (a === 'home') { setView('home'); }
     else if (a === 'chat') { closeAll(); tab('chat'); }
