@@ -1,4 +1,4 @@
-/* Notification bell for the team app: shows what the notifications worker holds for the signed-in person (client messages, comments, photos, documents, change order decisions, plus the finance and schedule alerts).
+/* Notification bell for the team app: shows what the notifications worker holds for the signed-in person (money and urgent items only: bills and change orders waiting for OK, draws, payments, client signatures, security).
    Client messages and comments can be answered right here. Talks to kdb-notify (/api/notify/inbox, /read) and the client portal (/api/app/reply, /api/app/comment) with the same sign-in token as the rest of the app. */
 (function () {
   var NOTIFY = 'https://kdb-notify.mekovacs22.workers.dev', PORTAL = 'https://kdb-portal.mekovacs22.workers.dev';
@@ -74,13 +74,13 @@
       });
       h += '</div>';
     }
-    if (!S.items.length && !S.pend.length) h += '<p style="opacity:.7">' + (S.err ? esc(S.err) : 'Nothing yet. Client messages, comments, photos, documents and change order decisions show up here.') + '</p>';
+    if (!S.items.length && !S.pend.length) h += '<p style="opacity:.7">' + (S.err ? esc(S.err) : 'Nothing urgent. Money waiting for your OK, payments, change order signatures and security alerts show up here.' + (S.who && S.who.name ? ' Signed in as ' + S.who.name + (S.who.role ? ' (' + S.who.role + ')' : '') + '.' : '')) + '</p>';
     S.items.slice(0, 40).forEach(function (it, i) {
       if (dupOfPending(it)) return;
       var can = REPLY[it.type] && it.job, m = S.msg[it.id] || {};
       h += '<div class="bi' + (isMoney(it) ? ' money' : '') + (it.read ? '' : ' un') + '"><b>' + esc(it.title) + '</b><br><small>' + esc(it.job_name || '') + (it.job_name ? ' · ' : '') + esc(ago(it)) + '</small>' + (it.text ? '<div class="tx">' + esc(it.text) + '</div>' : '');
       if (can) h += '<textarea data-t="' + i + '" rows="2" maxlength="2000" placeholder="' + esc(REPLY[it.type]) + '"></textarea><button type="button" class="go" data-x="reply" data-i="' + i + '">Send</button>';
-      if (it.link) h += '<button type="button" data-x="open" data-i="' + i + '">Open</button>';
+      if (it.link || it.job) h += '<button type="button" class="go" data-x="open" data-i="' + i + '">' + (isMoney(it) ? 'Review' : 'Open') + '</button>';   // every Bell item takes you to the thing: its own link, or the job it is about
       if (!it.read) h += '<button type="button" data-x="read" data-i="' + i + '">Mark read</button>';
       if (m.text) h += '<div class="' + (m.bad ? 'bad' : 'ok') + '">' + esc(m.text) + '</div>';
       h += '</div>';
@@ -122,7 +122,7 @@
     }
     if (x === 'all') return markRead([], true);
     if (x === 'read' && it) return markRead([it.id]);
-    if (x === 'open' && it) { markRead([it.id]); S.open = false; draw(); location.href = it.link; return; }
+    if (x === 'open' && it) { markRead([it.id]); S.open = false; draw(); location.href = it.link || ('app.html?go=dash&job=' + encodeURIComponent(it.job) + (tok() ? '&k=' + encodeURIComponent(tok()) : '')); return; }
     if (x === 'reply' && it) {
       var ta = document.querySelector('#bellPanel textarea[data-t="' + b.getAttribute('data-i') + '"]'), text = ta ? ta.value.trim() : '';
       if (!text) { S.msg[it.id] = { text: 'Type a reply first.', bad: true }; return draw(); }
@@ -139,7 +139,7 @@
   function refresh() {
     if (!tok()) return Promise.resolve();
     return call(NOTIFY, '/api/notify/inbox?limit=50').then(function (d) {
-      if (d._status === 200) { S.items = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.unread = d.unread || 0; S.err = ''; }
+      if (d._status === 200) { S.items = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.unread = d.unread || 0; S.who = d.who || S.who; S.err = ''; }
       else { S.err = d._status === 401 ? 'Sign in with your own login to get notifications.' : ''; }
       badge(); if (S.open) draw();
     }).then(loadPending);
