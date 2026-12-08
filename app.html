@@ -4110,7 +4110,7 @@ window.dashJobMounted = function (el, job) {
       draw();
     }
     $('ideaBtn').onclick = function () { openSheet(); };
-    load();
+    load().then(function (st) { try { if (new URLSearchParams(location.search).get('ideas') === '1' && (st.can_view || st.can_review)) openSheet('review'); } catch (e) { } });   // desk and morning report link here: ?ideas=1 opens the Review tab
   })();
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
