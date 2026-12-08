@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080720', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080725', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -273,7 +273,7 @@
   .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
   .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
-  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec span { display:inline-block; padding:3px 12px; border-radius:999px; font-size:15px; font-weight:700; } .ideamod .ideasec.ok span { background:var(--coral); color:var(--bg); } .ideamod .ideasec.done span { background:var(--accent); color:var(--bg); } .ideamod .ideasec.wait span { background:var(--card2); color:var(--muted); border:1px solid var(--line); }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideashow figure { margin:12px 0; } .ideashow figcaption { font-weight:700; margin-bottom:6px; color:var(--accent); } .ideashow img { width:100%; height:auto; border-radius:10px; border:1px solid var(--line); display:block; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec span { display:inline-block; padding:3px 12px; border-radius:999px; font-size:15px; font-weight:700; } .ideamod .ideasec.ok span { background:var(--coral); color:var(--bg); } .ideamod .ideasec.done span { background:var(--accent); color:var(--bg); } .ideamod .ideasec.wait span { background:var(--card2); color:var(--muted); border:1px solid var(--line); }
   .ideamod .it.s-ok { border-left:4px solid var(--coral); padding-left:12px; } .ideamod .it.s-done { border-left:4px solid var(--accent); padding-left:12px; } .ideamod .it.s-wait { border-left:4px solid var(--faint); padding-left:12px; }
   .ideamod .it > small:first-child { color:var(--accent); font-weight:600; }
   .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
@@ -910,7 +910,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612080720";
+(function(){var BUILD="202612080725";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2305,17 +2305,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612080720">
-<script src="auth.js?v=202612080720"></script>
-<script src="bell.js?v=202612080720"></script>
+<link rel="stylesheet" href="finance.css?v=202612080725">
+<script src="auth.js?v=202612080725"></script>
+<script src="bell.js?v=202612080725"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612080720"></script>
+<script src="phoneshell.js?v=202612080725"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612080720"></script>
+<script src="phonebills.js?v=202612080725"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612080720"></script>
-<script src="budgetcard.js?v=202612080720"></script>
-<script src="reports.js?v=202612080720"></script>
+<script src="finance.js?v=202612080725"></script>
+<script src="budgetcard.js?v=202612080725"></script>
+<script src="reports.js?v=202612080725"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -4158,6 +4158,22 @@ window.dashJobMounted = function (el, job) {
           }).catch(function () { er.textContent = 'That did not go through. Check your connection and try again.'; er.hidden = false; go.disabled = false; });
         };
       }
+      function showMe(i) {
+        var o = document.createElement('div'); o.className = 'ideamod ideashow'; o.innerHTML = '<div class="box" role="dialog" aria-modal="true"><h2>Show me</h2><p>' + esc2(i.text) + '</p><div class="shows"></div><div class="acts"></div><div class="acts"><button type="button" class="x">Close</button></div></div>';
+        document.body.appendChild(o); var box = o.querySelector('.shows'), acts = o.querySelector('.acts');
+        function shut() { Array.prototype.forEach.call(o.querySelectorAll('img'), function (im) { try { URL.revokeObjectURL(im.src); } catch (e) { } }); o.remove(); }
+        o.querySelector('.x').onclick = shut; o.addEventListener('click', function (e) { if (e.target === o) shut(); });
+        if (i.show && i.show.length) {
+          i.show.forEach(function (sh) {
+            var fig = document.createElement('figure'); fig.innerHTML = '<figcaption>' + esc2(sh.label || '') + '</figcaption><p class="hint">Loading the picture…</p>'; box.appendChild(fig);
+            fetch(CHAT + '/api/ideas/img?id=' + encodeURIComponent(i.id) + '&n=' + sh.n, { headers: { Authorization: H.Authorization }, cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { var im = new Image(); im.alt = sh.label || 'Picture of the idea'; im.src = URL.createObjectURL(bl); fig.querySelector('p').replaceWith(im); }).catch(function () { fig.querySelector('p').textContent = 'The picture did not load. Try again.'; });
+          });
+        } else if (i.show_requested) { box.innerHTML = '<p>A picture of this idea is on the way. It will be here soon.</p>'; }
+        else if (ST.can_review) {
+          box.innerHTML = '<p>There is no picture for this idea yet.</p>'; var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Make me a picture'; acts.appendChild(b2);
+          b2.onclick = function () { b2.disabled = true; fetch(CHAT + '/api/ideas/showreq', { method: 'POST', headers: H, body: JSON.stringify({ id: i.id }) }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { i.show_requested = d.idea.show_requested; box.innerHTML = '<p>Got it. We will add a picture to this idea.</p>'; acts.remove(); } else { b2.disabled = false; } }); };
+        } else { box.innerHTML = '<p>There is no picture for this idea yet.</p>'; }
+      }
       function drawReview() {
         var act = !!ST.can_review, list = ST.ideas, hist2 = ST.history || [];
         function isDone(i) { return i.status === 'done' || i.status === 'built' || i.status === 'undo'; }
@@ -4166,16 +4182,16 @@ window.dashJobMounted = function (el, job) {
         function doneRow(i, old) {
           var undo = i.status === 'undo';
           return '<div class="it s-done" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + (undo ? 'Undo requested' : (i.approved ? 'Built after your OK' : 'Built automatically')) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + link(i) + '</small>' +
-            (act && !old && !undo ? '<div class="acts"><button type="button" data-go="undo">Undo</button></div>' : '') + '</div>';
+            '<div class="acts"><button type="button" data-show="1">Show me</button>' + (act && !old && !undo ? '<button type="button" data-go="undo">Undo</button>' : '') + '</div></div>';
         }
         function okRow(i) {
           if (i.status === 'waiting') return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
-            (act ? '<div class="acts"><button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
+            '<div class="acts"><button type="button" data-show="1">Show me</button>' + (act ? '<button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button>' : '') + '</div></div>';
           return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
-            (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+            '<div class="acts"><button type="button" data-show="1">Show me</button>' + (act ? '<button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button>' : '') + '</div></div>';
         }
-        function waitRow(i) { return '<div class="it s-wait">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
-        function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
+        function waitRow(i) { return '<div class="it s-wait" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small><div class="acts"><button type="button" data-show="1">Show me</button></div></div>'; }
+        function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small><div class="acts"><button type="button" data-show="1">Show me</button></div></div>'; }
         var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }), waiting = list.filter(function (i) { return i.status === 'waiting' && !i.wait_due; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision' && i.status !== 'waiting'; });
         var html = '<h2>Ideas to review</h2>' + seg() +
           '<h3 class="ideasec ok"><span>Needs your OK (' + ok.length + ')</span></h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
@@ -4185,6 +4201,7 @@ window.dashJobMounted = function (el, job) {
           '<p class="hint">Done and declined ideas stay here for 7 days, then drop off.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
         $('ideaBody').innerHTML = html;
         wireSeg(); $('ideaX').onclick = close;
+        Array.prototype.forEach.call(m.querySelectorAll('.it [data-show]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), it = null; ST.ideas.forEach(function (x) { if (x.id === idv) it = x; }); if (it) showMe(it); }; });
         if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st, wait_days: 7 }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; i.wait_until = d.idea.wait_until; i.wait_due = false; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
       }
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
