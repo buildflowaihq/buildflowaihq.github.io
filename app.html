@@ -275,7 +275,7 @@
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
   .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec span { display:inline-block; padding:3px 12px; border-radius:999px; font-size:15px; font-weight:700; } .ideamod .ideasec.ok span { background:var(--coral); color:var(--bg); } .ideamod .ideasec.done span { background:var(--accent); color:var(--bg); } .ideamod .ideasec.wait span { background:var(--card2); color:var(--muted); border:1px solid var(--line); }
   .ideamod .it.s-ok { border-left:4px solid var(--coral); padding-left:12px; } .ideamod .it.s-done { border-left:4px solid var(--accent); padding-left:12px; } .ideamod .it.s-wait { border-left:4px solid var(--faint); padding-left:12px; }
-  .ideamod .acts button.ideayes { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
+  .ideamod .it > small:first-child { color:var(--accent); font-weight:600; }
   .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
   .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
   .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
@@ -4107,9 +4107,9 @@ window.dashJobMounted = function (el, job) {
         }
         function okRow(i) {
           if (i.status === 'waiting') return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
-            (act ? '<div class="acts"><button type="button" class="ideayes" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
+            (act ? '<div class="acts"><button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
           return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
-            (act ? '<div class="acts"><button type="button" class="ideayes" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+            (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
         }
         function waitRow(i) { return '<div class="it s-wait">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
         function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
