@@ -273,7 +273,7 @@
   .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
   .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
-  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
   .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
   .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
@@ -4094,17 +4094,29 @@ window.dashJobMounted = function (el, job) {
       }
       function drawReview() {
         var act = !!ST.can_review, list = ST.ideas, hist2 = ST.history || [];
-        var LBL = { 'new': 'New', working: 'Being worked on', needs_decision: 'Needs Michael', done: 'Done', declined: 'Not doing', planned: 'Being worked on', built: 'Done' };
-        function row(i, old) {
-          var nd = i.status === 'needs_decision', who = esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + ' · <b>' + esc2(LBL[i.status] || i.status) + '</b>';
-          return '<div class="it" data-id="' + esc2(i.id) + '"><small>' + who + '</small>' + esc2(i.text) + (i.note ? '<small>' + esc2(i.note) + '</small>' : '') +
-            (act && nd && !old ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+        function isDone(i) { return i.status === 'done' || i.status === 'built' || i.status === 'undo'; }
+        function meta(i) { return '<small>' + esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + '</small>'; }
+        function link(i) { return /^https:\/\//.test(i.fix || '') ? ' <a href="' + esc2(i.fix) + '" target="_blank" rel="noopener">See before and after</a>' : ''; }
+        function doneRow(i, old) {
+          var undo = i.status === 'undo';
+          return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + (undo ? 'Undo requested' : (i.approved ? 'Built after your OK' : 'Built automatically')) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + link(i) + '</small>' +
+            (act && !old && !undo ? '<div class="acts"><button type="button" data-go="undo">Undo</button></div>' : '') + '</div>';
         }
-        var rows = list.length ? list.map(function (i) { return row(i, false); }).join('') : '<p>No ideas yet.</p>';
-        var oldRows = hist2.length ? '<details class="ideahist"><summary>History (' + hist2.length + ')</summary>' + hist2.map(function (i) { return row(i, true); }).join('') + '</details>' : '';
-        $('ideaBody').innerHTML = '<h2>Ideas to review</h2>' + seg() + '<p>' + (act ? 'Ideas clear themselves: easy ones are built automatically, and you only tap Yes or No on the ones marked Needs Michael. Done and declined ideas move to History after 7 days.' : 'View only. Easy ideas are built automatically; Michael decides the rest. Done ideas move to History after 7 days.') + '</p>' + rows + oldRows + '<div class="acts"><button type="button" id="ideaX">Close</button></div>';
+        function okRow(i) {
+          return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
+            (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+        }
+        function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
+        var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision'; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision'; });
+        var html = '<h2>Ideas to review</h2>' + seg() +
+          '<h3 class="ideasec">Needs your OK (' + ok.length + ')</h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
+          '<h3 class="ideasec">Done automatically (' + done.length + ')</h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
+          (rest.length ? '<h3 class="ideasec">Everything else (' + rest.length + ')</h3>' + rest.map(otherRow).join('') : '') +
+          (hist2.length ? '<details class="ideahist"><summary>History (' + hist2.length + ')</summary>' + hist2.map(function (i) { return isDone(i) ? doneRow(i, true) : otherRow(i); }).join('') + '</details>' : '') +
+          '<p class="hint">Done and declined ideas move to History after 7 days.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
+        $('ideaBody').innerHTML = html;
         wireSeg(); $('ideaX').onclick = close;
-        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? 'Saved.' : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
+        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
       }
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
       draw();
