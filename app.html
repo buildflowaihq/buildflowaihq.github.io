@@ -4059,7 +4059,7 @@ window.dashJobMounted = function (el, job) {
     var H = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, ST = { can_suggest: false, can_view: false, can_review: false, ideas: [] };
     function esc2(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function load() { return fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) { ST = d; ST.ideas = d.ideas || []; paint(); } return ST; }).catch(function () { return ST; }); }
-    function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new' || i.status === 'needs_decision'; }).length; }
+    function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new' || i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }).length; }
     function paint() {
       var any = ST.can_suggest || ST.can_view || ST.can_review, n = (ST.can_view || ST.can_review) ? newCount() : 0;
       $('ideaBtn').hidden = !any;
@@ -4103,19 +4103,23 @@ window.dashJobMounted = function (el, job) {
             (act && !old && !undo ? '<div class="acts"><button type="button" data-go="undo">Undo</button></div>' : '') + '</div>';
         }
         function okRow(i) {
+          if (i.status === 'waiting') return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
+            (act ? '<div class="acts"><button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
           return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
             (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
         }
+        function waitRow(i) { return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
         function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
-        var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision'; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision'; });
+        var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }), waiting = list.filter(function (i) { return i.status === 'waiting' && !i.wait_due; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision' && i.status !== 'waiting'; });
         var html = '<h2>Ideas to review</h2>' + seg() +
           '<h3 class="ideasec">Needs your OK (' + ok.length + ')</h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
           '<h3 class="ideasec">Done automatically (' + done.length + ')</h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
+          (waiting.length ? '<h3 class="ideasec">Waiting (' + waiting.length + ')</h3><p class="hint">Parked on something. We check back on the date and bring it here if it is still stuck.</p>' + waiting.map(waitRow).join('') : '') +
           (rest.length ? '<h3 class="ideasec">Everything else (' + rest.length + ')</h3>' + rest.map(otherRow).join('') : '') +
           '<p class="hint">Done and declined ideas stay here for 7 days, then drop off.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
         $('ideaBody').innerHTML = html;
         wireSeg(); $('ideaX').onclick = close;
-        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
+        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st, wait_days: 7 }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; i.wait_until = d.idea.wait_until; i.wait_due = false; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
       }
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
       draw();
