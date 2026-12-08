@@ -273,7 +273,10 @@
   .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
   .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
-  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec span { display:inline-block; padding:3px 12px; border-radius:999px; font-size:15px; font-weight:700; } .ideamod .ideasec.ok span { background:var(--coral); color:var(--bg); } .ideamod .ideasec.done span { background:var(--accent); color:var(--bg); } .ideamod .ideasec.wait span { background:var(--card2); color:var(--muted); border:1px solid var(--line); }
+  .ideamod .it.s-ok { border-left:4px solid var(--coral); padding-left:12px; } .ideamod .it.s-done { border-left:4px solid var(--accent); padding-left:12px; } .ideamod .it.s-wait { border-left:4px solid var(--faint); padding-left:12px; }
+  .ideamod .acts button.ideayes { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
+  .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
   .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
   .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
@@ -4099,22 +4102,22 @@ window.dashJobMounted = function (el, job) {
         function link(i) { return /^https:\/\//.test(i.fix || '') ? ' <a href="' + esc2(i.fix) + '" target="_blank" rel="noopener">See before and after</a>' : ''; }
         function doneRow(i, old) {
           var undo = i.status === 'undo';
-          return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + (undo ? 'Undo requested' : (i.approved ? 'Built after your OK' : 'Built automatically')) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + link(i) + '</small>' +
+          return '<div class="it s-done" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + (undo ? 'Undo requested' : (i.approved ? 'Built after your OK' : 'Built automatically')) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + link(i) + '</small>' +
             (act && !old && !undo ? '<div class="acts"><button type="button" data-go="undo">Undo</button></div>' : '') + '</div>';
         }
         function okRow(i) {
-          if (i.status === 'waiting') return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
-            (act ? '<div class="acts"><button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
-          return '<div class="it" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
-            (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+          if (i.status === 'waiting') return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
+            (act ? '<div class="acts"><button type="button" class="ideayes" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
+          return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
+            (act ? '<div class="acts"><button type="button" class="ideayes" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
         }
-        function waitRow(i) { return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
+        function waitRow(i) { return '<div class="it s-wait">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
         function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
         var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }), waiting = list.filter(function (i) { return i.status === 'waiting' && !i.wait_due; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision' && i.status !== 'waiting'; });
         var html = '<h2>Ideas to review</h2>' + seg() +
-          '<h3 class="ideasec">Needs your OK (' + ok.length + ')</h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
-          '<h3 class="ideasec">Done automatically (' + done.length + ')</h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
-          (waiting.length ? '<h3 class="ideasec">Waiting (' + waiting.length + ')</h3><p class="hint">Parked on something. We check back on the date and bring it here if it is still stuck.</p>' + waiting.map(waitRow).join('') : '') +
+          '<h3 class="ideasec ok"><span>Needs your OK (' + ok.length + ')</span></h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
+          '<h3 class="ideasec done"><span>Done automatically (' + done.length + ')</span></h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
+          (waiting.length ? '<h3 class="ideasec wait"><span>Waiting (' + waiting.length + ')</span></h3><p class="hint">Parked on something. We check back on the date and bring it here if it is still stuck.</p>' + waiting.map(waitRow).join('') : '') +
           (rest.length ? '<h3 class="ideasec">Everything else (' + rest.length + ')</h3>' + rest.map(otherRow).join('') : '') +
           '<p class="hint">Done and declined ideas stay here for 7 days, then drop off.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
         $('ideaBody').innerHTML = html;
