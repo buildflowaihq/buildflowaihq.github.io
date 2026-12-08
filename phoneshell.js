@@ -570,7 +570,7 @@
         var gs = groups;
         h = '<h3 style="text-align:center">More</h3><div class="psp-muted" style="text-align:center;margin:-2px 0 10px">' + esc(jobName() || 'All jobs') + '</div>' +
           gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + lastFirst(g.pages).map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + (p.id === lastFin() ? '<small>Last opened</small>' : '') + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
-          row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('file', 'Desk', 'Owner Desk', 'desk') : '') + row('gear', 'Settings', 'Phone view switch', 'settings');
+          row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + (/^(owner|admin|operator|coordinator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('msg', 'Client view', 'What the client sees on their phone', 'clientview') : '') + row('idea', 'Suggest an idea', '', 'idea') + (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('file', 'Desk', 'Owner Desk', 'desk') : '') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
         h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
       } else {
@@ -598,6 +598,7 @@
     else if (a === 'home') { setView('home'); }
     else if (a === 'chat') { closeAll(); tab('chat'); }
     else if (a === 'todo') { closeAll(); tab('todo'); }
+    else if (a === 'clientview') { var runCv = function () { closeAll(); if (window.bfJobAct) window.bfJobAct('view'); }; if (curJob() === 'all') { pending = runCv; openSheet('job'); } else runCv(); }   /* same read-only client preview as the desktop View as client button, for the picked job; the portal draws its own phone layout */
     else if (a === 'desk') { var dl = $('tabOwner'); closeAll(); if (dl && dl.href) window.open(dl.href, '_blank', 'noopener'); }
     else if (a === 'idea') { closeAll(); tab('chat'); setTimeout(function () { click('ideaBtn'); click('ideaCard'); }, 200); }
     else if (a === 'settings') { more = 'settings'; render(); }
