@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080629', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080650', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -907,7 +907,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612080629";
+(function(){var BUILD="202612080650";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2288,17 +2288,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612080629">
-<script src="auth.js?v=202612080629"></script>
-<script src="bell.js?v=202612080629"></script>
+<link rel="stylesheet" href="finance.css?v=202612080650">
+<script src="auth.js?v=202612080650"></script>
+<script src="bell.js?v=202612080650"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612080629"></script>
+<script src="phoneshell.js?v=202612080650"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612080629"></script>
+<script src="phonebills.js?v=202612080650"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612080629"></script>
-<script src="budgetcard.js?v=202612080629"></script>
-<script src="reports.js?v=202612080629"></script>
+<script src="finance.js?v=202612080650"></script>
+<script src="budgetcard.js?v=202612080650"></script>
+<script src="reports.js?v=202612080650"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -3471,6 +3471,55 @@ window.dashJobMounted = function (el, job) {
       });
     p.then(finish, function () { ai.text = 'That didn\'t go through. Check your connection and tap send again.'; hist.pop(); box.value = what; finish(); });
   };
+
+  // ---------- Design proposals: photos and voice memos use the same + upload ----------
+  // A voice memo (an audio file) is turned into text and sent as the message. Photos sent with a message about a proposal or its Exhibit
+  // are saved to that proposal, then Ask BF is told where they are. Anything else goes the usual way.
+  (function () {
+    var orig = $('f').onsubmit, working = false;
+    var isAudio = function (f) { return /^audio\//i.test(f.type || '') || /\.(m4a|mp3|wav|aac|caf)$/i.test(f.name || ''); };
+    var isImg = function (f) { return /^image\//i.test(f.type || ''); };
+    var H = function (ct) { var h = { Authorization: 'Bearer ' + key }; if (ct) h['Content-Type'] = ct; return h; };
+    $('f').onsubmit = function (ev) {
+      var what = box.value.trim(), audio = picked.filter(isAudio), imgs = picked.filter(isImg), prop = imgs.length && /\b(proposal|exhibit|inspiration)\b/i.test(what);
+      if (working || !key || (!audio.length && !prop)) return orig.call(this, ev);
+      ev.preventDefault(); working = true; $('send').disabled = true;
+      var rest = picked.filter(function (f) { return !isAudio(f) && !(prop && isImg(f)); }), said = [], note = [], fail = '';
+      var memos = audio.reduce(function (chain, f) {
+        return chain.then(function () {
+          if (f.size > 15 * 1024 * 1024) { fail = 'That recording is too long to turn into text (15 MB max). Try a shorter one.'; return; }
+          return fetch(CHAT + '/api/transcribe?memo=1', { method: 'POST', headers: H((f.type || 'audio/mp4').split(';')[0]), body: f })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (r.status === 200 && d.text) said.push(d.text); else fail = d.error || 'I could not turn that recording into text. Try again or type it.'; }); });
+        });
+      }, Promise.resolve());
+      var photos = memos.then(function () {
+        if (fail || !prop) return;
+        return fetch(CHAT + '/api/dash/proposal', { headers: H() }).then(function (r) { return r.json(); }).then(function (d) {
+          var list = (d.proposals || []).filter(function (x) { return x.status !== 'sent'; }), low = what.toLowerCase();
+          var hit = list.filter(function (x) { return low.indexOf(String(x.job_name || x.job || '').toLowerCase()) >= 0 || low.indexOf(String(x.title || '').toLowerCase()) >= 0; });
+          var one = hit.length === 1 ? hit[0] : (list.length === 1 ? list[0] : null);
+          if (!one) { fail = list.length ? 'Which proposal are these photos for? Say the job name with the photos.' : 'There is no open design proposal to add photos to.'; return; }
+          return Promise.all(imgs.map(shrink)).then(function (data) {
+            return data.reduce(function (c, x) {
+              return c.then(function () {
+                return fetch(CHAT + '/api/dash/proposal/image', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ id: one.id, name: x.name, type: x.type, data: x.data }) })
+                  .then(function (r) { return r.json(); }).then(function (j) { if (j && j.file) note.push(j.file); else fail = (j && j.error) || 'A photo did not upload.'; });
+              });
+            }, Promise.resolve());
+          }).then(function () { if (note.length) note.unshift(one.id); });
+        });
+      });
+      photos.then(function () {
+        working = false;
+        if (fail) { $('send').disabled = false; alert(fail); return; }
+        picked = rest; drawFiles();
+        var msg = [what].concat(said);
+        if (note.length) msg.push('(Photos for proposal ' + note[0] + ' are saved as ' + note.slice(1).join(', ') + '. Add them to the Exhibit.)');
+        box.value = msg.filter(Boolean).join('\n\n');
+        orig.call($('f'), { preventDefault: function () {} });
+      }, function () { working = false; $('send').disabled = false; alert('No connection. Try again.'); });
+    };
+  })();
 
   // ---------- Review pop-ups from your recordings ----------
   // The action items of a recording wait on the server as cards; they show here as editable drafts. Nothing is saved or sent until you confirm.
