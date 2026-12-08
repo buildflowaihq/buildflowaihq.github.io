@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080715', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080720', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -910,7 +910,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612080715";
+(function(){var BUILD="202612080720";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1837,6 +1837,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<select name="' + name + '" required>' + o + '</select>';
   }
   function nextHour() { var d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); if (d.getHours() > 19) { d.setDate(d.getDate() + 1); d.setHours(9); } return d; }
+  function repeatHtml() {   // Repeat option for web meetings (same for every client)
+    return '<div class="dlg-r"><label>Repeat<select name="rep"><option value="">Does not repeat</option><option value="weekdays">Every weekday (Mon to Fri)</option><option value="weekly">Every week</option><option value="daily">Every day</option></select></label><label>Repeat until<input name="repuntil" type="date" title="Leave empty for 90 days"></label></div><p class="dlg-h2">Repeating meetings run 90 days unless you pick an end date. The notetaker is not added to repeating meetings.</p>';
+  }
+  function repeatApply(v, m, startMs, zone) {   // adds repeat fields to the meeting object; returns the plain-words line for the review screen ('' when it does not repeat)
+    var r = v.rep ? v.rep.value : ''; if (!r) return '';
+    var until = v.repuntil && v.repuntil.value ? v.repuntil.value : ymd(new Date(startMs + 90 * 864e5));
+    m.repeat = r; m.repeat_until = until; m.record = false;
+    var lab = { weekdays: 'Every weekday', weekly: 'Every week', daily: 'Every day' }[r];
+    return lab + ' until ' + new Date(until + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '. The notetaker is not added to repeating meetings.';
+  }
   function post(payload) {
     return fetch(S.cal, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function (r) { return r.json(); });
   }
@@ -1851,6 +1861,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         '<div class="dlg-r"><label>Date<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time' + timeSel('time', t) + '</label>' +
         '<label>Length<select name="mins"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">90 min</option></select></label></div>' +
         '<label>Time zone<select name="tz">' + leadZones().map(function (z) { return '<option value="' + esc(z) + '"' + (z === (S.tz || 'America/Los_Angeles') ? ' selected' : '') + '>' + esc(tzName(z)) + (z === (S.tz || 'America/Los_Angeles') ? ' (company)' : '') + '</option>'; }).join('') + '</select></label>' +
+        repeatHtml() +
         '<label>Who is invited<span class="dlg-h2">One email per line. Client first, then your team.</span><textarea name="who" rows="4">' +
         esc(cl.map(function (c) { return c.email; }).filter(Boolean).concat(Object.keys(PEOPLE).filter(function (k) { return j.team.indexOf(k) >= 0 && k !== DATA.me.id; }).map(function (k) { return PEOPLE[k]; })).join('\n')) + '</textarea></label>' +
         '<label>Note for the invite (optional)<textarea name="note" rows="3" placeholder="What to expect, what to have ready"></textarea></label>' +
@@ -1886,9 +1897,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
     var m = { job: j.id, title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
+    var repLine = repeatApply(v, m, ms, zone);
     var when = new Date(ms).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ' + tzName(zone) + ' time';
-    var body = 'Hi,\n\nHere is the link for our meeting about ' + j.name + ' on ' + when + '.' + (v.note.value.trim() ? '\n\n' + v.note.value.trim() : '') + '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.\n\nThanks,\n' + (DATA.me.name || 'KDB');
-    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd><dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd></dl>' +
+    var body = 'Hi,\n\nHere is the link for our meeting about ' + j.name + ' on ' + when + '.' + (v.note.value.trim() ? '\n\n' + v.note.value.trim() : '') + (repLine ? '' : '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.') + '\n\nThanks,\n' + (DATA.me.name || 'KDB');
+    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd>' + (repLine ? '<dt>Repeats</dt><dd>' + esc(repLine) + '</dd>' : '') + '<dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd></dl>' +
       '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgback="meet" data-job="' + j.id + '">Back</button><button type="button" class="pri" data-send="meet">Send invite</button></div>');
     $('dash-dlg').__m = m;
   }
@@ -1947,6 +1959,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       '<div class="dlg-r"><label>Date *<input name="date" type="date" required value="' + ymd(t) + '"></label><label>Start time *' + timeSel('time', t) + '</label>' +
       '<label>Length<select name="mins"><option value="30" selected>30 min</option><option value="60">1 hour</option><option value="90">90 min</option></select></label></div>' +
       '<label>Time zone<select name="tz">' + leadZones().map(function (z) { return '<option value="' + esc(z) + '"' + (z === (S.tz || 'America/Los_Angeles') ? ' selected' : '') + '>' + esc(tzName(z)) + (z === (S.tz || 'America/Los_Angeles') ? ' (company)' : '') + '</option>'; }).join('') + '</select></label>' +
+      repeatHtml() +
       '<label>Note for the invite (optional)<textarea name="note" rows="3" placeholder="What to expect, what to have ready"></textarea></label>' +
       '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgx>Cancel</button><button type="submit" class="pri" disabled title="Tick someone to invite, or add an outside guest">Review invite</button></div></form>');
     var f = document.querySelector('form[data-form="lead"]'); if (!f) return;
@@ -1977,9 +1990,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var m = { job: '', title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone, so the chosen zone is converted here and written into the invite
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
     if (guest) m.lead = { name: nm, email: em };
+    var repLine = repeatApply(v, m, ms, zone);
     var when = new Date(ms).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ' + tzName(zone) + ' time';
-    var body = 'Hi' + (guest ? ' ' + nm.split(' ')[0] : '') + ',\n\nHere is the link for our meeting on ' + when + '.' + (v.note.value.trim() ? '\n\n' + v.note.value.trim() : '') + '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.\n\nThanks,\n' + (DATA.me.name || '');
-    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd>' + (zone !== co ? '<dt>Team time</dt><dd>' + esc(tzClock(ms, co) + ' ' + tzName(co)) + '</dd>' : '') + '<dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd></dl>' +
+    var body = 'Hi' + (guest ? ' ' + nm.split(' ')[0] : '') + ',\n\nHere is the link for our meeting on ' + when + '.' + (v.note.value.trim() ? '\n\n' + v.note.value.trim() : '') + (repLine ? '' : '\n\nA notetaker will join to take notes, and it will say so in the meeting chat.') + '\n\nThanks,\n' + (DATA.me.name || '');
+    dlgShell('Review the invite', '<p class="dlg-sub">Nothing is sent until you press the button.</p><dl class="dlg-rv"><dt>To</dt><dd>' + who.map(esc).join('<br>') + '</dd><dt>Subject</dt><dd>' + esc(m.title) + ' · ' + esc(when) + '</dd>' + (repLine ? '<dt>Repeats</dt><dd>' + esc(repLine) + '</dd>' : '') + '' + (zone !== co ? '<dt>Team time</dt><dd>' + esc(tzClock(ms, co) + ' ' + tzName(co)) + '</dd>' : '') + '<dt>Message</dt><dd class="pre">' + esc(body) + '</dd><dt>Video link</dt><dd>Google Meet link is added automatically</dd></dl>' +
       '<p class="dk-err dlg-err" hidden></p><div class="dlg-b"><button type="button" data-dlgback="meet" data-job="">Back</button><button type="button" class="pri" data-send="meet">Send invite</button></div>');
     $('dash-dlg').__m = m;
   }
@@ -1989,7 +2003,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!S.cal) { showErr(err, 'The company calendar isn’t connected yet.'); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
     (!(/^bf_[a-f0-9]+$/.test(String(S.key || '')) && roleOf() && roleOf() !== 'operator') ? post({ action: 'meeting', k: S.key, meeting: m }) : fetch(S.base + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.key }, body: JSON.stringify({ meeting: m }) }).then(function (r) { return r.json(); }).then(function (d) { return d && d.ok ? d : { ok: false, error: (d && d.error) || 'unknown' }; }))
-      .then(function (r) { if (!r.ok) throw new Error(r.error); closeDlg(); toast('Invite sent. The Google Meet link is in it.'); loadCal(); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error); closeDlg(); toast(m.repeat && !r.recurring ? 'Invite sent for the first meeting only. Repeating meetings are not switched on yet.' : m.repeat ? 'Repeating invite sent. The Google Meet link is in it.' : 'Invite sent. The Google Meet link is in it.'); loadCal(); })
       .catch(function (x) { btn.disabled = false; btn.textContent = 'Send invite'; showErr(err, /unknown_action/.test(x.message) ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out. Try again in a moment.'); });
   }
   function sendContract(btn) {
@@ -2291,17 +2305,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612080715">
-<script src="auth.js?v=202612080715"></script>
-<script src="bell.js?v=202612080715"></script>
+<link rel="stylesheet" href="finance.css?v=202612080720">
+<script src="auth.js?v=202612080720"></script>
+<script src="bell.js?v=202612080720"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612080715"></script>
+<script src="phoneshell.js?v=202612080720"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612080715"></script>
+<script src="phonebills.js?v=202612080720"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612080715"></script>
-<script src="budgetcard.js?v=202612080715"></script>
-<script src="reports.js?v=202612080715"></script>
+<script src="finance.js?v=202612080720"></script>
+<script src="budgetcard.js?v=202612080720"></script>
+<script src="reports.js?v=202612080720"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
