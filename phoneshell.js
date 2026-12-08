@@ -45,6 +45,8 @@
     var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
     return out;
   }
+  function recents() { try { return JSON.parse(localStorage.getItem('bf-recent-jobs') || '[]'); } catch (e) { return []; } }
+  function pushRecent(id) { if (!id || id === 'all') return; try { var r = recents().filter(function (x) { return x !== id; }); r.unshift(id); localStorage.setItem('bf-recent-jobs', JSON.stringify(r.slice(0, 5))); } catch (e) { } }
   function jobs() { try { return (window.dashJobs && window.dashJobs()) || []; } catch (e) { return []; } }
   function curJob() { try { return window.dashJob ? window.dashJob() : 'all'; } catch (e) { return 'all'; } }
   function jobName() { var c = curJob(), j = jobs().filter(function (x) { return x.id === c; })[0]; return j ? j.name : 'All jobs'; }
@@ -489,7 +491,7 @@
       /* same list and names as the desktop job header + the + button: + Note, + Log, Change order, Message <first>, View as client, Web meeting, Directions, Bill or receipt, Record a meeting */
       var pgs = pages(), ji = window.bfJobInfo ? window.bfJobInfo() : null;
       h = '<h3>Add to ' + esc(j || 'a job') + '</h3>' +
-        row('logs', '+ Note', '', 'sayj:Add a site note to| ') +
+        row('logs', '+ Note', '', 'notenew') +
         row('logs', '+ Log', '', 'compose') +
         row('todo', 'To-do', '', 'todonew') +
         (pgs.co ? row('co', 'Change order', '', 'form:co') : '') +
@@ -504,6 +506,9 @@
     } else if (sheet === 'todo') {
       /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>To-do</h3>' + sayChip('tdsay') + '</div><div class="ps-f"><label for="psTd">New to-do</label><input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or just say it…" autocomplete="off"></div>' + row('todo', 'Add', '', 'tdadd');
+    } else if (sheet === 'note') {
+      /* same words the desktop Site notes "+ Add" sends to Ask BF; the form comes first, Say it instead sits top right */
+      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>Site note</h3>' + sayChip('notesay') + '</div><p class="ps-note">' + esc(j || '') + '</p><div class="ps-f"><label for="psNt">Note</label><textarea id="psNt" class="psp-ta" rows="5" placeholder="What should the crew know?"></textarea></div>' + row('logs', 'Add note', 'Opens Ask BF with your words to confirm', 'noteadd');
     } else if (sheet === 'person') {
       var pp = window.__psPerson || {};
       h = '<h3>' + esc(pp.name || '') + '</h3>' + (pp.role ? '<p class="ps-note">' + esc(pp.role) + '</p>' : '') +
@@ -513,7 +518,12 @@
     } else if (sheet === 'billpo') {
       h = '<h3>Bill or PO</h3>' + row('bill', 'Record a bill', 'Snap the receipt, we read it', 'sayj:Record a bill| on ') + row('po', 'Issue a PO', 'Example: "PO to the framer, $12,000"', 'sayj:PO| on ') + row('bill', 'See bills', '', 'pg:fbills');
     } else if (sheet === 'job') {
-      h = '<h3>' + (pending ? 'Which job is this for?' : 'Pick a job') + '</h3>' + (pending ? '' : row('dot', 'All jobs', '', 'job:all')) + jobs().map(function (x) { return row('dot', x.name, x.presale ? 'Pre-sale' : '', 'job:' + x.id); }).join('');
+      var cj = curJob(), all = jobs(), rec = recents().map(function (id) { return all.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean).slice(0, 3),
+        jr = function (x) { return '<button type="button" class="ps-row" data-ps-act="job:' + esc(x.id) + '"><span class="ps-t">' + esc(x.name) + (x.presale ? '<small>Pre-sale</small>' : '') + '</span>' + (x.id === cj ? '<span class="ps-ch" aria-label="Selected">&#10003;</span>' : '') + '</button>'; };
+      h = '<h3 style="text-align:center">' + (pending ? 'Which job is this for?' : 'Jobs') + '</h3>' +
+        (rec.length ? '<div class="psp-muted" style="margin:4px 2px 6px">Recents</div>' + rec.map(jr).join('') : '') +
+        '<div class="psp-muted" style="margin:10px 2px 6px">All</div>' + all.map(jr).join('') +
+        (pending ? '' : '<button type="button" class="ps-row" data-ps-act="job:all"><span class="ps-t">All Listed<small>Every job together</small></span>' + (cj === 'all' ? '<span class="ps-ch" aria-label="Selected">&#10003;</span>' : '') + '</button>');
     } else if (sheet === 'item' && mv) {
       /* same Edit item form as the desktop Schedule, full screen */
       var n0 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1), rel = mv.rel || [];
@@ -572,7 +582,8 @@
           gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + lastFirst(g.pages).map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + (p.id === lastFin() ? '<small>Last opened</small>' : '') + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + row('idea', 'Suggest an idea', '', 'idea') + (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('file', 'Desk', 'Owner Desk', 'desk') : '') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
-        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>';
+        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>' +
+          (function () { var pg2 = pages(), r = ''; if (!/^(admin|operator|owner)$/.test(String(window.__bfRole || '').toLowerCase())) return ''; if (pg2.ctint) r += row('dot', 'Staff rights', 'Internal Users: each person\'s access', 'pg:ctint'); if (pg2.finv) r += row('dot', 'Feature switches', 'Invoices: team-wide on/off switches', 'pg:finv'); return r ? '<div class="psp-muted" style="margin:10px 2px 6px">Owner settings</div>' + r : ''; })();
       } else {
         var g = ((window.dashNav && window.dashNav()) || []).filter(function (x) { return x.name === more; })[0];
         h = '<h3>' + esc(more) + '</h3>' + (g ? lastFirst(g.pages).map(function (p) { return nav(p.label, p.id === lastFin() ? 'Last opened' : '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
@@ -588,6 +599,9 @@
     else if ((m = a.match(/^saym:(.*)$/))) { closeForms(); say(m[1]); }
     else if (a === 'formclose') { closeForms(); }
     else if (a === 'todonew') { openSheet('todo', true); }
+    else if (a === 'notenew') { if (curJob() === 'all') { pending = function () { openSheet('note', true); }; openSheet('job'); } else openSheet('note', true); }
+    else if (a === 'notesay') { say('Add a site note to ' + jobName() + ': '); }
+    else if (a === 'noteadd') { var ntv = ($('psNt') && $('psNt').value || '').trim(); if (ntv) say('Add a site note to ' + jobName() + ': ' + ntv); }
     else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) say('Add to my to-do: ' + tdv); }   /* same words the desktop To-Do box sends to Ask BF */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
     else if (a === 'addphotos') { var ji3 = window.bfJobInfo ? window.bfJobInfo() : null, fi3 = $('files'); closeAll(); if (fi3) { window.__pjh = ji3 ? ji3.id : ''; fi3.setAttribute('accept', 'image/*'); fi3.click(); } }   /* the desktop Photos page's Add photos */
@@ -648,7 +662,7 @@
     else if ((m = a.match(/^sayj:([^|]*)\|(.*)$/))) { var pre = m[1], mid = (m[2] || '').trim(), run2 = function () { say((pre + ' ' + mid + ' ' + jobName() + ': ').replace(/\s+/g, ' ')); }; if (curJob() === 'all') { pending = run2; openSheet('job'); } else { closeAll(); run2(); } }
     else if ((m = a.match(/^pg:(.+)$/))) { if (/^f(est|po|bills|bud|inv|pay|bids)$/.test(m[1])) store('bf-lastfin', m[1]); dashTo(m[1]); }
     else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
-    else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); setTimeout(function () { lastHtml = ''; sync(); }, 400); if (run3) setTimeout(run3, 200); }
+    else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; pushRecent(m[1]); closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); setTimeout(function () { lastHtml = ''; sync(); }, 400); if (run3) setTimeout(run3, 200); }
   }
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });
   function onClick(e) {
