@@ -4112,8 +4112,7 @@ window.dashJobMounted = function (el, job) {
           '<h3 class="ideasec">Needs your OK (' + ok.length + ')</h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
           '<h3 class="ideasec">Done automatically (' + done.length + ')</h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
           (rest.length ? '<h3 class="ideasec">Everything else (' + rest.length + ')</h3>' + rest.map(otherRow).join('') : '') +
-          (hist2.length ? '<details class="ideahist"><summary>History (' + hist2.length + ')</summary>' + hist2.map(function (i) { return isDone(i) ? doneRow(i, true) : otherRow(i); }).join('') + '</details>' : '') +
-          '<p class="hint">Done and declined ideas move to History after 7 days.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
+          '<p class="hint">Done and declined ideas stay here for 7 days, then drop off.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
         $('ideaBody').innerHTML = html;
         wireSeg(); $('ideaX').onclick = close;
         if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
@@ -4121,7 +4120,7 @@ window.dashJobMounted = function (el, job) {
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
       draw();
     }
-    $('ideaBtn').onclick = function () { openSheet(); };
+    $('ideaBtn').onclick = function () { openSheet(ST.can_review ? 'review' : undefined); };   // Michael (admin) lands on the review list; everyone else on the suggest box
     load().then(function (st) { try { if (new URLSearchParams(location.search).get('ideas') === '1' && (st.can_view || st.can_review)) openSheet('review'); } catch (e) { } });   // desk and morning report link here: ?ideas=1 opens the Review tab
   })();
 
