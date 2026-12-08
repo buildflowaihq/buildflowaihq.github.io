@@ -381,6 +381,7 @@
   .item.finished .t { font-size:16px; font-weight:500; text-decoration:line-through; text-decoration-color:var(--faint); }
   .item.finished .meta { margin:0; }
   .item.finished .grow { flex:1; min-width:0; }
+  .item.finished .ck { color:var(--ok,#7ddc5a); font-weight:700; }
   .undo { background:none; border:0; color:var(--accent); font-size:15px; cursor:pointer; text-decoration:underline; }
   .empty { text-align:center; color:var(--muted); padding:30px 0; }
   .err { color:var(--bad); font-size:15px; margin:8px 2px; }
@@ -3907,9 +3908,10 @@ window.dashJobMounted = function (el, job) {
     window.bfTodoCardFor = function (t) { var keep = out; out = document.createElement('div'); try { card(t); return out.firstChild; } finally { out = keep; } };
     function small(t) {
       var c = document.createElement('div'); c.className = 'item finished';
-      var label = t.status === 'cancelled' ? 'Cancelled' : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
-        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
-      c.innerHTML = '<div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
+      var when = t.updated ? ' ' + new Date(t.updated).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : '';
+      var label = t.status === 'cancelled' ? 'Cancelled' + when : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
+        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Closed by BuildFlowAI' + (t.note ? ': ' + String(t.note).replace(/^Closed automatically:\s*/i, '').replace(/\.?\s*Tap Undo[^.]*\.?$/i, '') : '') + when : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '') + when;
+      c.innerHTML = '<span class="ck" aria-hidden="true">✓</span><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
       var u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = t.status === 'snoozed' ? 'Bring back' : 'Undo';
       u.onclick = function () { act(t.id, 'undo'); }; c.appendChild(u);
       if (t.status === 'snoozed') c.querySelector('.t').style.textDecoration = 'none';
@@ -3931,7 +3933,7 @@ window.dashJobMounted = function (el, job) {
       });
     }
     if (snoozed.length) { sec('Snoozed'); snoozed.forEach(small); }
-    if (fin.length) { sec('Done recently'); fin.forEach(small); }
+    if (fin.length) { sec('Done'); fin.forEach(small); }
   }
 
   // ---------- Record a meeting (in the app; shared recorder with the spoken notice) ----------
