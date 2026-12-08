@@ -178,7 +178,7 @@
   }
 
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', approve_draws: 'Approve draw invoices to send', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }

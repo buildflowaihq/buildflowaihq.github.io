@@ -246,7 +246,7 @@
   function drawCard(d) {
     var rows = (d.invoices || []).filter(function (i) { return i.approval && i.approval.status === 'awaiting_approval'; });
     if (!rows.length) return '';
-    var can = S.cfg.settings.can_send_invoice;
+    var can = S.cfg.settings.can_approve_draw != null ? S.cfg.settings.can_approve_draw : S.cfg.settings.can_send_invoice;
     return '<div class="bf-ready"><b>Draws ready to bill · ' + rows.length + '</b>' + rows.map(function (i) { return '<div class="bf-ready-row"><span>' + esc(i.title) + ' · ' + money(i.totals ? i.totals.total : i.flat_amount) + '<br><small class="dk-m">' + esc(i.approval.because || 'Schedule step done') + '</small></span>' + (can ? '<span class="bf-ready-btns"><button class="bf-btn" data-bf-drw="approve:' + esc(i.id) + '">Approve draw</button><button class="bf-btn alt" data-bf-drw="dismiss:' + esc(i.id) + '">Not now</button></span>' : '<small class="dk-m">Waiting on the approver</small>') + '</div>'; }).join('') + '<small class="dk-m">Approved draws go to QuickBooks as an invoice' + (S.cfg.settings.qbo && S.cfg.settings.qbo.enabled ? '.' : ' once QuickBooks is connected. Until then they are held. Nothing is sent to the client from here.') + '</small></div>';
   }
   function billingCard(d) {
