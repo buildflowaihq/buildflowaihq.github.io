@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080700', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080715', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -910,7 +910,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612080700";
+(function(){var BUILD="202612080715";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2291,17 +2291,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612080700">
-<script src="auth.js?v=202612080700"></script>
-<script src="bell.js?v=202612080700"></script>
+<link rel="stylesheet" href="finance.css?v=202612080715">
+<script src="auth.js?v=202612080715"></script>
+<script src="bell.js?v=202612080715"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612080700"></script>
+<script src="phoneshell.js?v=202612080715"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612080700"></script>
+<script src="phonebills.js?v=202612080715"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612080700"></script>
-<script src="budgetcard.js?v=202612080700"></script>
-<script src="reports.js?v=202612080700"></script>
+<script src="finance.js?v=202612080715"></script>
+<script src="budgetcard.js?v=202612080715"></script>
+<script src="reports.js?v=202612080715"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -4181,7 +4181,7 @@ window.dashJobMounted = function (el, job) {
   })();
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
-  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; var showDesk = function (n) { if (String(window.__bfRole || '').toLowerCase() === 'admin') { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } else if (n < 24) setTimeout(function () { showDesk(n + 1); }, 500); }; showDesk(0); /* the Desk tab is for the platform admin role, not a person name */ } }).catch(function () {});
+  if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; var showDesk = function (n) { if (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase())) { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } else if (n < 24) setTimeout(function () { showDesk(n + 1); }, 500); }; showDesk(0); /* the Desk tab is for the platform admin role, not a person name */ } }).catch(function () {});
 
   // ---------- app alerts (web push; same service worker and server as before) ----------
   (function () {
