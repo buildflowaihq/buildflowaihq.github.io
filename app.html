@@ -39,7 +39,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080650', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612080700', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -273,7 +273,10 @@
   .ideamod textarea { width:100%; min-height:160px; box-sizing:border-box; font:inherit; font-size:18px; line-height:1.4; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:var(--bg,#16181B); color:var(--ink,#F1EEE6); -webkit-text-fill-color:var(--ink,#F1EEE6); caret-color:var(--ink,#F1EEE6); resize:vertical; }
   .ideamod textarea::placeholder { color:var(--muted,#A9A79F); -webkit-text-fill-color:var(--muted,#A9A79F); }
   .ideamod .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; } .ideamod .acts button { padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:transparent; color:inherit; font-size:16px; cursor:pointer; } .ideamod .acts .pri { background:var(--accent,#00280F); color:#fff; border-color:transparent; }
-  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; }
+  .ideamod .it { border-top:1px solid var(--line); padding:10px 0; } .ideamod .it small { color:var(--muted); display:block; margin-bottom:4px; } .ideamod .it select { font-size:15px; margin-top:6px; } .ideamod .it .acts { margin-top:8px; } .ideamod .it a { color:var(--ink); text-decoration:underline; } .ideamod .ideasec span { display:inline-block; padding:3px 12px; border-radius:999px; font-size:15px; font-weight:700; } .ideamod .ideasec.ok span { background:var(--coral); color:var(--bg); } .ideamod .ideasec.done span { background:var(--accent); color:var(--bg); } .ideamod .ideasec.wait span { background:var(--card2); color:var(--muted); border:1px solid var(--line); }
+  .ideamod .it.s-ok { border-left:4px solid var(--coral); padding-left:12px; } .ideamod .it.s-done { border-left:4px solid var(--accent); padding-left:12px; } .ideamod .it.s-wait { border-left:4px solid var(--faint); padding-left:12px; }
+  .ideamod .it > small:first-child { color:var(--accent); font-weight:600; }
+  .ideamod .ideasec { font-size:16px; margin:16px 0 4px; } .ideamod .ideahist { margin:10px 0; } .ideamod .ideahist summary { cursor:pointer; color:var(--muted); }
   .ideamod .acts .tool { width:44px; height:44px; padding:0; border:0; border-radius:50%; color:var(--muted); display:flex; align-items:center; justify-content:center; }
   .ideamod .acts .tool.on { background:var(--accent); color:var(--bg); animation:pulse 1.2s ease-in-out infinite; }
   .ideamod .acts { align-items:center; } .ideamod .hint { margin:6px 0 0; }
@@ -907,7 +910,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612080650";
+(function(){var BUILD="202612080700";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2288,17 +2291,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612080650">
-<script src="auth.js?v=202612080650"></script>
-<script src="bell.js?v=202612080650"></script>
+<link rel="stylesheet" href="finance.css?v=202612080700">
+<script src="auth.js?v=202612080700"></script>
+<script src="bell.js?v=202612080700"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612080650"></script>
+<script src="phoneshell.js?v=202612080700"></script>
 <script src="phonemoney.js?v=202612072040"></script>
-<script src="phonebills.js?v=202612080650"></script>
+<script src="phonebills.js?v=202612080700"></script>
 <script src="entry-confirm.js?v=202612050231"></script>
-<script src="finance.js?v=202612080650"></script>
-<script src="budgetcard.js?v=202612080650"></script>
-<script src="reports.js?v=202612080650"></script>
+<script src="finance.js?v=202612080700"></script>
+<script src="budgetcard.js?v=202612080700"></script>
+<script src="reports.js?v=202612080700"></script>
 <script>
 /* Shell hook (not part of the dashboard block): the dashboard calls this after each job page is drawn. */
 /* Deep links: ?go=dash opens the Dashboard tab, &job=glenrose opens that job (&job=list the jobs table). */
@@ -4108,7 +4111,7 @@ window.dashJobMounted = function (el, job) {
     var H = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, ST = { can_suggest: false, can_view: false, can_review: false, ideas: [] };
     function esc2(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function load() { return fetch(CHAT + '/api/ideas', { headers: H, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) { ST = d; ST.ideas = d.ideas || []; paint(); } return ST; }).catch(function () { return ST; }); }
-    function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new'; }).length; }
+    function newCount() { return ST.ideas.filter(function (i) { return i.status === 'new' || i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }).length; }
     function paint() {
       var any = ST.can_suggest || ST.can_view || ST.can_review, n = (ST.can_view || ST.can_review) ? newCount() : 0;
       $('ideaBtn').hidden = !any;
@@ -4142,17 +4145,39 @@ window.dashJobMounted = function (el, job) {
         };
       }
       function drawReview() {
-        var act = !!ST.can_review, list = ST.ideas;
-        var rows = list.length ? list.map(function (i) { return '<div class="it" data-id="' + esc2(i.id) + '"><small>' + esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + (act ? '' : ' · ' + esc2(i.status)) + '</small>' + esc2(i.text) + (act ? '<br><select aria-label="Status">' + ['new', 'planned', 'built', 'declined'].map(function (s) { return '<option' + (s === i.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' : '') + '</div>'; }).join('') : '<p>No ideas yet.</p>';
-        $('ideaBody').innerHTML = '<h2>Ideas to review</h2>' + seg() + '<p>' + (act ? 'Only you decide what gets built. Nothing is built until you say so.' : 'View only. Michael decides which ideas get built.') + '</p>' + rows + '<div class="acts"><button type="button" id="ideaX">Close</button></div>';
+        var act = !!ST.can_review, list = ST.ideas, hist2 = ST.history || [];
+        function isDone(i) { return i.status === 'done' || i.status === 'built' || i.status === 'undo'; }
+        function meta(i) { return '<small>' + esc2(i.by) + ' (' + esc2(i.role) + ') · ' + esc2(String(i.at).slice(0, 10)) + '</small>'; }
+        function link(i) { return /^https:\/\//.test(i.fix || '') ? ' <a href="' + esc2(i.fix) + '" target="_blank" rel="noopener">See before and after</a>' : ''; }
+        function doneRow(i, old) {
+          var undo = i.status === 'undo';
+          return '<div class="it s-done" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>' + (undo ? 'Undo requested' : (i.approved ? 'Built after your OK' : 'Built automatically')) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + link(i) + '</small>' +
+            (act && !old && !undo ? '<div class="acts"><button type="button" data-go="undo">Undo</button></div>' : '') + '</div>';
+        }
+        function okRow(i) {
+          if (i.status === 'waiting') return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + '<small><b>Still waiting on ' + esc2(i.wait_on || 'something') + '</b> (check-back date was ' + esc2(String(i.wait_until || '').slice(0, 10)) + '). Keep waiting or drop it?</small>' +
+            (act ? '<div class="acts"><button type="button" data-go="waiting">Keep waiting 7 more days</button><button type="button" data-go="declined">Drop it</button></div>' : '') + '</div>';
+          return '<div class="it s-ok" data-id="' + esc2(i.id) + '">' + meta(i) + esc2(i.text) + (i.rec ? '<small><b>Our recommendation:</b> ' + esc2(i.rec) + '</small>' : '') +
+            (act ? '<div class="acts"><button type="button" data-go="working">Yes, build it</button><button type="button" data-go="declined">No</button></div>' : '') + '</div>';
+        }
+        function waitRow(i) { return '<div class="it s-wait">' + meta(i) + esc2(i.text) + '<small><b>Waiting on ' + esc2(i.wait_on || 'something') + '</b> · we check back ' + esc2(String(i.wait_until || '').slice(0, 10)) + '</small></div>'; }
+        function otherRow(i) { var l = { 'new': 'Not looked at yet', working: 'Being built', planned: 'Being built', declined: 'Not doing' }[i.status] || i.status; return '<div class="it">' + meta(i) + esc2(i.text) + '<small><b>' + esc2(l) + '</b>' + (i.note ? ' · ' + esc2(i.note) : '') + '</small></div>'; }
+        var done = list.filter(isDone), ok = list.filter(function (i) { return i.status === 'needs_decision' || (i.status === 'waiting' && i.wait_due); }), waiting = list.filter(function (i) { return i.status === 'waiting' && !i.wait_due; }), rest = list.filter(function (i) { return !isDone(i) && i.status !== 'needs_decision' && i.status !== 'waiting'; });
+        var html = '<h2>Ideas to review</h2>' + seg() +
+          '<h3 class="ideasec ok"><span>Needs your OK (' + ok.length + ')</span></h3>' + (ok.length ? ok.map(okRow).join('') : '<p class="hint">Nothing waiting on you.</p>') +
+          '<h3 class="ideasec done"><span>Done automatically (' + done.length + ')</span></h3>' + (done.length ? done.map(function (i) { return doneRow(i, false); }).join('') : '<p class="hint">Nothing yet. Easy ideas are built without asking and show up here.</p>') +
+          (waiting.length ? '<h3 class="ideasec wait"><span>Waiting (' + waiting.length + ')</span></h3><p class="hint">Parked on something. We check back on the date and bring it here if it is still stuck.</p>' + waiting.map(waitRow).join('') : '') +
+          (rest.length ? '<h3 class="ideasec">Everything else (' + rest.length + ')</h3>' + rest.map(otherRow).join('') : '') +
+          '<p class="hint">Done and declined ideas stay here for 7 days, then drop off.</p><div class="acts"><button type="button" id="ideaX">Close</button></div>';
+        $('ideaBody').innerHTML = html;
         wireSeg(); $('ideaX').onclick = close;
-        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it select'), function (sel) { sel.onchange = function () { fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: sel.parentNode.getAttribute('data-id'), status: sel.value }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? 'Saved.' : 'Could not save.'); if (d && d.ok) { sel.parentNode && (ST.ideas.forEach(function (i) { if (i.id === d.idea.id) i.status = d.idea.status; })); paint(); } }); }; });
+        if (act) Array.prototype.forEach.call(m.querySelectorAll('.it [data-go]'), function (btn) { btn.onclick = function () { var idv = btn.closest('.it').getAttribute('data-id'), st = btn.getAttribute('data-go'); btn.disabled = true; fetch(CHAT + '/api/ideas/status', { method: 'POST', headers: H, body: JSON.stringify({ id: idv, status: st, wait_days: 7 }) }).then(function (r) { return r.json(); }).then(function (d) { if (typeof toast === 'function') toast(d && d.ok ? (st === 'undo' ? 'Undo requested. We will put it back.' : 'Saved.') : 'Could not save.'); if (d && d.ok) { ST.ideas.forEach(function (i) { if (i.id === d.idea.id) { i.status = d.idea.status; i.note = d.idea.note; i.approved = d.idea.approved; i.wait_until = d.idea.wait_until; i.wait_due = false; } }); paint(); drawReview(); } else btn.disabled = false; }); }; });
       }
       function draw() { if (tab === 'review' && (ST.can_view || ST.can_review)) drawReview(); else drawSuggest(); }
       draw();
     }
-    $('ideaBtn').onclick = function () { openSheet(); };
-    load();
+    $('ideaBtn').onclick = function () { openSheet(ST.can_review ? 'review' : undefined); };   // Michael (admin) lands on the review list; everyone else on the suggest box
+    load().then(function (st) { try { if (new URLSearchParams(location.search).get('ideas') === '1' && (st.can_view || st.can_review)) openSheet('review'); } catch (e) { } });   // desk and morning report link here: ?ideas=1 opens the Review tab
   })();
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
