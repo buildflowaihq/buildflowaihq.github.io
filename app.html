@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090620', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -719,7 +719,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dk-cb{font-size:12px;opacity:.8;white-space:nowrap}
 .dk-cms{margin:8px 0 0 32px}.dk-cm{border-left:2px solid currentColor;padding:2px 0 2px 8px;margin:6px 0;font-size:14px;opacity:.95}.dk-cm small{opacity:.65}.dk-cm em{font-style:normal;font-weight:600}
 .dk-tag.a{font-size:11px;padding:1px 6px}
-.dk-cmf{display:flex;gap:6px;margin:8px 0 0 32px;flex-wrap:wrap}.dk-cmf input{flex:1;min-width:160px;padding:8px;border-radius:8px;border:1px solid #d9cfb8;background:transparent;color:inherit;font:inherit;font-size:16px}.dk-cmf select{padding:8px;border-radius:8px;border:1px solid #d9cfb8;background:transparent;color:inherit;font-size:16px}
+.dk-cmf{display:flex;gap:6px;margin:8px 0 0 32px;flex-wrap:wrap}.dk-cmf input{flex:1;min-width:160px;padding:8px;border-radius:8px;border:1px solid #d9cfb8;background:transparent;color:inherit;font:inherit;font-size:16px}.dk-cmf select{min-height:44px;padding:8px;border-radius:8px;border:1px solid #d9cfb8;background:transparent;color:inherit;font-size:16px}
 .dk-hl{outline:3px solid #b8e986;outline-offset:2px;transition:outline-color .6s}
 @media (max-width:640px){.dk-cms,.dk-cmf,.dk-snd{margin-left:0}.dk-cmf input{min-width:100%}.dk-tbl{display:block;overflow-x:auto}}
 
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612090530";
+(function(){var BUILD="202612090620";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1217,8 +1217,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<div class="dk-cm"><b>' + esc(c.by || '') + '</b> <span class="dk-tag a">' + esc(AUD[c.audience] || 'Internal') + '</span> <small>' + esc((c.at || '').slice(0, 16).replace('T', ' ')) + '</small><div>' + esc(c.text || '').replace(/(^|\s)@([A-Za-z][\w.-]*(?: [A-Z][\w.-]*)?)/g, '$1<em>@$2</em>') + '</div></div>';
     }).join('') + '</div>';
     h += '<form class="dk-cmf" data-cmf="' + esc(k) + '"><input type="text" name="t" placeholder="Reply… use @name to tag someone" autocomplete="off" aria-label="Reply to this note"><select name="a" aria-label="Who can see this">' +
-      Object.keys(AUD).filter(function (a) { return !(DATA.me && DATA.me.trade) || a === 'sub'; }).map(function (a) { return '<option value="' + a + '">' + AUD[a] + '</option>'; }).join('') + '</select><button type="submit" class="dk-chip">Send</button></form>';
+      Object.keys(AUD).filter(function (a) { return !(DATA.me && DATA.me.trade) || a === 'sub'; }).map(function (a) { return '<option value="' + a + '">' + AUD[a] + '</option>'; }).join('') + '</select>' + sendToHtml() + '<button type="submit" class="dk-chip">Send</button></form>';
     return h;
+  }
+  function sendToHtml() {
+    if (DATA.me && DATA.me.trade) return '';
+    var me = String((DATA.me && DATA.me.name) || ''), seen = {}, names = (S.views || []).map(function (v) { return v.name; }).filter(function (nm) { if (!nm || nm === me || seen[nm]) return false; seen[nm] = 1; return true; });
+    if (!names.length) return '';
+    return '<select name="r" aria-label="Who does this go to">' + '<option value="">Send to: just save it</option>' + names.map(function (nm) { return '<option value="' + esc(nm) + '">Send to ' + esc(nm) + '</option>'; }).join('') + '</select>';
   }
   function postComment(form) {
     var k = form.getAttribute('data-cmf'), i = k.indexOf('|'), jid = k.slice(0, i), nid = k.slice(i + 1), t = form.t.value.trim(), a = form.a.value;
@@ -1228,6 +1234,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!n) return;
     var names = (S.views || []).map(function (v) { return v.name; }).filter(Boolean), men = [];
     names.forEach(function (nm) { var f = String(nm).split(' ')[0]; if (new RegExp('@' + f.replace(/[^\w]/g, '') + '\\b', 'i').test(t)) men.push(nm); });
+    var rc = form.r && form.r.value; if (rc && men.indexOf(rc) < 0) men.push(rc);
     var c = { id: 'c' + Date.now(), by: DATA.me.name || '', at: new Date().toISOString(), text: t, audience: a, mentions: men };
     n.comments = (n.comments || []).concat([c]); render();
     if (!S.base) return;
@@ -2428,9 +2435,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612090530"></script>
+<script src="askmd.js?v=202612090620"></script>
 <script src="auth.js?v=202612080800"></script>
-<script src="bell.js?v=202612090530"></script>
+<script src="bell.js?v=202612090620"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612081010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
