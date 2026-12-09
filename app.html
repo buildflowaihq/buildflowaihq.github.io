@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091455', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091650', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612091455";
+(function(){var BUILD="202612091650";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1337,7 +1337,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function logOpen(l, jn) {
     var r = function (k, v) { return v ? '<div class="dk-tr"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : ''; };
     var tn = (/\((\d+) photos?\)/.exec(l.text || '') || [0, 0])[1] * 1 || 0, pics = Array.isArray(l.photos) ? l.photos.filter(function (x) { return x && /^https:\/\//.test(x.url || x); }) : [], np = Math.max(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0), tn);
-    var pt = pics.length ? pics.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">Open photo</a>'; }).join(' · ') : (np ? np + ' photo' + (np === 1 ? '' : 's') + ' were uploaded with this log, but the picture file is not linked to this record yet.' : '');
+    var pt = pics.length ? pics.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener"' + (x.pid ? ' data-pview="1"' : '') + '>Open photo' + (x.name ? ' (' + esc(x.name) + ')' : '') + '</a>'; }).join(' · ') : (np ? np + ' photo' + (np === 1 ? '' : 's') + ' were uploaded with this log, but the picture file is not linked to this record yet.' : '');
     return '<details class="dk-lgd"><summary>Open full record</summary><div class="dk-ddb">' + r('Date', String(l.date || '')) + r('Title', l.title) + r('Author', l.author) + r('Who can see it', l.visibility || 'Internal') + r('Source', l.source) + r('Temperatures', l.temps) +
       '<div class="dk-tr"><span>Note</span><b style="white-space:pre-wrap;font-weight:400">' + esc(l.text || '') + '</b></div>' + (pt ? '<div class="dk-tr"><span>Photos</span><b style="font-weight:400">' + (pics.length ? pt : esc(pt)) + '</b></div>' : '') +
       (l.link ? '<div class="dk-tr"><span>Source file</span><b><a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Open') + '</a></b></div>' : '') + '</div></details>';
@@ -1384,7 +1384,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
       h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:auto">Add photos</button>') + '</div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
         return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
-          return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph">' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
+          return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph"' + (x.pid ? ' data-pview="1"' : '') + '>' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
         }).join('') + '</div></details>';
       }).join('') + '</section>';
     }
@@ -1851,6 +1851,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.status); return d; }); })
         .then(function (d) { var hh = ((DATA.history = DATA.history || {})[sj] = DATA.history[sj] || {}); hh.selections = hh.selections || []; if (d.added) hh.selections.push(d.selection); S.selForm = ''; render(); toast(d.added ? 'Selection added.' : 'That selection is already on this job.'); })
         .catch(function (e) { b.disabled = false; toast('Couldn’t save the selection: ' + (e && e.message ? e.message : 'try again') + '.'); });
+      return;
+    }
+    if ((b = e.target.closest('a[data-pview]'))) {   /* a picture filed from the app (kept on the job's client page): the link needs the person's sign-in, so fetch it and open the picture */
+      e.preventDefault(); var pw = window.open('', '_blank'), pu = b.getAttribute('href');
+      fetch(pu, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { var u = URL.createObjectURL(bl); if (pw) pw.location = u; else window.location = u; }).catch(function () { if (pw) pw.close(); toast('The picture did not open. Try again.'); });
       return;
     }
     if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
@@ -2435,15 +2440,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612091455"></script>
-<script src="auth.js?v=202612091455"></script>
-<script src="bell.js?v=202612091455"></script>
-<script src="bugs.js?v=202612091455"></script>
+<script src="askmd.js?v=202612091650"></script>
+<script src="auth.js?v=202612091650"></script>
+<script src="bell.js?v=202612091650"></script>
+<script src="bugs.js?v=202612091650"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612091455"></script>
+<script src="phoneshell.js?v=202612091650"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612091455"></script>
+<script src="entry-confirm.js?v=202612091650"></script>
 <script src="finance.js?v=202612080800"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
