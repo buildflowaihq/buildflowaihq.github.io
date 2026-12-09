@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612092010', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612092110', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612092010";
+(function(){var BUILD="202612092110";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2040,9 +2040,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var who = v.who.value.split(/[\s,;]+/).filter(Boolean);
     var bad = who.filter(function (x) { return !MAILRE.test(x); });
     if (!who.length || bad.length) { showErr(err, bad.length ? 'This doesn’t look like an email: ' + bad[0] : 'Add at least one email.'); return; }
-    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, CAL_TZ);
+    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value);
     var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
-    var m = { job: j.id, title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone
+    var m = { job: j.id, title: v.title.value.trim(), date: v.date.value, time: v.time.value, tz: zone, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // date + time are the clock in `zone` (the company zone unless changed); the calendar files it in that same zone
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
     var repLine = repeatApply(v, m, ms, zone);
     var when = new Date(ms).toLocaleString('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ' + tzName(zone) + ' time';
@@ -2064,7 +2064,6 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
 
   // ---- Web meeting with someone who is not a job yet (a prospect). Recording goes to the brain's Leads folder; it moves into the job folder if it becomes a job. ----
-  var CAL_TZ = 'America/Chicago';   // the zone the company calendar script files meetings in (checked 12/3 with a real test invite: 12:00 sent shows as 12:00 Central). Change this when the script's TZ setting is changed.
   var TZS = [['America/Los_Angeles', 'Pacific'], ['America/Denver', 'Mountain'], ['America/Chicago', 'Central'], ['America/New_York', 'Eastern']];
   function tzName(z) { var f = TZS.filter(function (x) { return x[0] === z; })[0]; return f ? f[1] : String(z || '').split('/').pop().replace(/_/g, ' '); }
   function tzParts(ms, zone) { var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach(function (x) { o[x.type] = x.value; }); return o; }
@@ -2132,9 +2131,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!team.length && !guest) { showErr(err, 'Tick someone to invite, or add an outside guest.'); return; }
     if (guest && (!nm || !MAILRE.test(em))) { showErr(err, 'Add both their name and a valid email.'); return; }
     var who = (guest ? [em] : []).concat(team);
-    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value), cw = tzWall(ms, CAL_TZ);
+    var co = S.tz || 'America/Los_Angeles', zone = v.tz ? v.tz.value : co, ms = tzInstant(zone, v.date.value, v.time.value);
     var zline = tzClock(ms, zone) + ' ' + tzName(zone) + (zone !== co ? ' (' + tzClock(ms, co) + ' ' + tzName(co) + ')' : '');
-    var m = { job: '', title: v.title.value.trim(), date: cw.date, time: cw.time, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // the calendar reads date and time in the company zone, so the chosen zone is converted here and written into the invite
+    var m = { job: '', title: v.title.value.trim(), date: v.date.value, time: v.time.value, tz: zone, minutes: +v.mins.value, attendees: who, note: v.note.value.trim(), record: true };   // date + time are the clock in `zone` (the company zone unless changed); the calendar files it in that same zone
     m.note = (m.note ? m.note + '\n\n' : '') + 'Meeting time: ' + zline + '.';
     if (guest) m.lead = { name: nm, email: em };
     var repLine = repeatApply(v, m, ms, zone);
@@ -2453,15 +2452,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612092010"></script>
-<script src="auth.js?v=202612092010"></script>
-<script src="bell.js?v=202612092010"></script>
-<script src="bugs.js?v=202612092010"></script>
+<script src="askmd.js?v=202612092110"></script>
+<script src="auth.js?v=202612092110"></script>
+<script src="bell.js?v=202612092110"></script>
+<script src="bugs.js?v=202612092110"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612092010"></script>
+<script src="phoneshell.js?v=202612092110"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612092010"></script>
+<script src="entry-confirm.js?v=202612092110"></script>
 <script src="finance.js?v=202612091900"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
