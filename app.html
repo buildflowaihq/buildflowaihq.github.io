@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612081135', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090315', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -938,7 +938,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612081135";
+(function(){var BUILD="202612090315";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2349,9 +2349,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612081135"></script>
+<script src="askmd.js?v=202612090315"></script>
 <script src="auth.js?v=202612080800"></script>
-<script src="bell.js?v=202612081135"></script>
+<script src="bell.js?v=202612090315"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612081010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
@@ -3639,14 +3639,14 @@ window.dashJobMounted = function (el, job) {
   // ---------- To-do ----------
   var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
   // Assigning a to-do to a teammate: who may (owners, coordinator) and the teammates come from the company's own settings (/api/dash/todo-team), never names in this file.
-  var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false };
+  var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false, failed: false };
   function assignedBy(t) { var m = /^Assigned by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
   function sentBackBy(t) { var m = /^Sent back by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
   function asgToast(m) { var e = $('dash-toast'); if (!e) return; e.textContent = m; e.hidden = false; clearTimeout(asgToast.t); asgToast.t = setTimeout(function () { e.hidden = true; }, 2800); }
   function asgErr(m) { $('todoErr').hidden = false; $('todoErr').textContent = m; }
   function loadAsg() {
     if (asg.loaded || !key) return; asg.loaded = true;
-    fetch(CHAT + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { asg.may = !!d.may_assign; asg.team = d.team || []; drawTodos(); } else asg.loaded = false; }).catch(function () { asg.loaded = false; });
+    fetch(CHAT + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { var was = asg.failed; asg.failed = false; asg.may = !!d.may_assign; asg.team = d.team || []; if (was) $('todoErr').hidden = true; drawTodos(); } else { asg.loaded = false; asg.failed = true; drawTodos(); } }).catch(function () { asg.loaded = false; asg.failed = true; drawTodos(); });
   }
   function asgPost(path, body) { return fetch(CHAT + '/api/dash/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }); }
   function assignTo(t, name) {
@@ -3863,6 +3863,8 @@ window.dashJobMounted = function (el, job) {
       function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
       // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
       function handOff() {
+        // If the team list could not load, Assign still shows: tapping it says so plainly and tries again, instead of the button silently missing.
+        if (!asg.may && !asg.team.length && asg.failed && !t.synthetic) btn('Assign', function () { asgErr('I couldn’t load your team list just now. Trying again, tap Assign in a moment.'); loadAsg(); });
         if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
         if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
       }
