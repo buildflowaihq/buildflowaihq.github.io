@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090700', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090620', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612090700";
+(function(){var BUILD="202612090620";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2435,9 +2435,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612090700"></script>
+<script src="askmd.js?v=202612090620"></script>
 <script src="auth.js?v=202612080800"></script>
-<script src="bell.js?v=202612090700"></script>
+<script src="bell.js?v=202612090620"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612081010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
@@ -2929,6 +2929,8 @@ window.dashJobMounted = function (el, job) {
     function setOn(v) { on = v; mic.classList.toggle('on', v); if (v) { if (box.placeholder !== 'Listening…') ph0 = box.placeholder; box.placeholder = 'Listening…'; } else if (ph0) { box.placeholder = ph0; } }
     function put(base, said) { box.value = (base + said).replace(/^\s+/, ''); box.dispatchEvent(new Event('input')); try { box.scrollTop = box.scrollHeight; } catch (e) { } }
     var join = function (a, b) { a = a.replace(/\s+$/, ''); return a ? a + ' ' + b : b; };
+    // Any language: the server returns English (what gets saved) plus lang + original when the person spoke another language. Remember it for the Ask send, and show their own words so they can check.
+    function spoke_(d) { if (mic.id !== 'mic') return; if (d.lang && d.original) { window.bfLang = d.lang; window.bfOrig = ((window.bfOrig || '') + ' ' + d.original).trim(); note('You said: ' + d.original); } else if (!d.lang) { window.bfLang = ''; } }
 
     // ----- engine 1: the phone's live speech recognition (interim words as you speak) -----
     function srEngine(my, onDead) {
@@ -2965,7 +2967,7 @@ window.dashJobMounted = function (el, job) {
           if (my !== gen && !closing) { pend--; return; }
           return fetch(CHAT + '/api/transcribe', { method: 'POST', headers: { Authorization: 'Bearer ' + (typeof key !== 'undefined' ? key : ''), 'Content-Type': (blob.type || type || 'audio/mp4').split(';')[0] }, body: blob })
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._s = r.status; return d; }); })
-            .then(function (d) { pend--; if (d._s === 200 && d.text) put(box.value.trim() ? box.value.trim() + ' ' : '', d.text); else if (d._s !== 200) note(d.error || 'Could not turn that into text. Try again or type it.'); })
+            .then(function (d) { pend--; if (d._s === 200 && d.text) { put(box.value.trim() ? box.value.trim() + ' ' : '', d.text); spoke_(d); } else if (d._s !== 200) note(d.error || 'Could not turn that into text. Try again or type it.'); })
             .catch(function () { pend--; note('No connection. Try again or type it.'); });
         });
       }
@@ -3035,7 +3037,7 @@ window.dashJobMounted = function (el, job) {
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
     var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
     return fetch(CHAT + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
+      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
       if (!r.ok || !r.body) throw new Error('chat ' + r.status);
       var rd = r.body.getReader(), dec = new TextDecoder(), all = '';
       function pump() { return rd.read().then(function (x) { if (x.done) return all; all += dec.decode(x.value, { stream: true }); onText(all); return pump(); }); }
@@ -3626,6 +3628,7 @@ window.dashJobMounted = function (el, job) {
     var files = picked.slice(); picked = []; drawFiles();
     var proofIntent = files.length && !files.every(function (f) { return /^image\//i.test(f.type || ''); }) && /\b(paid|payment|bill|zelle|receipt|proof)\b/i.test(what);   // "paid bill for the grading PO" + a bank printout: a bill card with the printout as proof, not a blind request
     var me = { role: 'user', text: what || 'Photos and files', files: files.map(function (f) { return f.name || 'photo'; }).join(', ') };
+    if (window.bfOrig) { me.said = window.bfOrig; me.lang = window.bfLang || ''; }   // spoken in another language: the original words stay with the message
     hist.push(me); save(); box.value = ''; box.style.height = ''; redraw();
     var ai = { role: 'assistant', text: '' }, view = bubble(ai); if (pendingTodo) { ai.todo = pendingTodo; pendingTodo = ''; } if (pendingOn) { ai.onTodo = pendingOn; ai.onTodoTitle = pendingTitle; ai.at = Date.now(); pendingOn = ''; pendingTitle = ''; }
     view.text.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
