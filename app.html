@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091758', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612092010', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612091758";
+(function(){var BUILD="202612092010";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2453,15 +2453,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612091758"></script>
-<script src="auth.js?v=202612091758"></script>
-<script src="bell.js?v=202612091758"></script>
-<script src="bugs.js?v=202612091758"></script>
+<script src="askmd.js?v=202612092010"></script>
+<script src="auth.js?v=202612092010"></script>
+<script src="bell.js?v=202612092010"></script>
+<script src="bugs.js?v=202612092010"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612091758"></script>
+<script src="phoneshell.js?v=202612092010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612091758"></script>
+<script src="entry-confirm.js?v=202612092010"></script>
 <script src="finance.js?v=202612080800"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
@@ -3137,11 +3137,12 @@ window.dashJobMounted = function (el, job) {
         var at = v.attendees.split(/[,;\s]+/).filter(Boolean); if (!at.length || !at.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to (full email addresses).'));
         if (!v.date || !v.time) return Promise.reject(new Error('Pick a date and time.'));
         var first = (c.attendees || []).filter(function (x) { return x.email === at[0]; })[0] || {};
-        var m = { job: c.job || '', lead: { name: first.name || at[0], email: at[0] }, title: v.title, date: v.date, time: v.time, minutes: +v.minutes || 30, attendees: at, note: v.note, record: true };
+        var m = { job: c.job || '', lead: { name: first.name || at[0], email: at[0] }, title: v.title, date: v.date, time: v.time, tz: c.tz || undefined, minutes: +v.minutes || 30, attendees: at, note: v.note, record: true };
         if (c.requested_by) { m.requested_by = c.requested_by; if (!/\brequested by\b/i.test(m.note || '')) m.note = (m.note ? m.note + '\n\n' : '') + 'Requested by ' + c.requested_by + '.'; }   // the person who asked (from Ask BF), not who pressed Send; the direct calendar path has no server note builder
         if (/^(weekdays|weekly|daily)$/.test(v.repeat || '')) { m.repeat = v.repeat; m.record = false; }   // standing call: repeats on the calendar, notetaker not added
-        var viaChat = /^bf_[a-f0-9]+$/.test(String(key || '')) && !!window.__bfRole && window.__bfRole !== 'operator';   // real staff logins go through the chat worker; Michael and old keys keep the direct path
-        return (viaChat ? fetch(CHAT + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ meeting: m }) }) : fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) })).then(function (r) { return r.json(); })
+        var viaChat = true;   // every sender goes through the chat worker, which files the invite on the company clock (client settings) and sends the zone to the calendar;   // real staff logins go through the chat worker; Michael and old keys keep the direct path
+        var viaDirect = function () { return fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) }); };
+        return (viaChat ? fetch(CHAT + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ meeting: m }) }).then(function (r) { return r.status === 401 ? viaDirect() : r; }) : fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) })).then(function (r) { return r.json(); })
           .then(function (r) { if (!r.ok) throw new Error(/unknown_action/.test(r.error || '') ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out.'); return 'Invite sent. ' + (r.meetLink ? 'Meet link: ' + r.meetLink : 'The Google Meet link is in the invite email (no link came back to show here).'); });
       }
     }
