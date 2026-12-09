@@ -1875,7 +1875,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var hj = b.getAttribute('data-hidphotos'), hb = document.querySelector('[data-hidbox="' + hj + '"]'); if (!hb) return;
       if (!hb.hidden) { hb.hidden = true; return; }
       hb.hidden = false; hb.textContent = 'Loading…';
-      fetch(S.base + '/api/photo/hidden?job=' + encodeURIComponent(hj), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
+      fetch(S.base + '/api/photo/hidden?job=' + encodeURIComponent(hj) + (/[?&]zz=1\b/.test(location.search) ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d.ok) { hb.textContent = d.error || 'Could not load.'; return; }
         hb.textContent = ''; var hd = document.createElement('div'); hd.style.cssText = 'font-weight:600;margin:6px 0'; hd.textContent = 'Not shown to the client yet (' + d.items.length + ')'; hb.appendChild(hd);
         if (!d.items.length) { var ok = document.createElement('p'); ok.className = 'empty'; ok.textContent = 'Every photo is shown to the client.'; hb.appendChild(ok); return; }
@@ -1883,7 +1883,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
           var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(128,128,128,.25)';
           var t = document.createElement('span'); t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; t.textContent = (x.date || '') + (x.album ? ' · ' + x.album : '') + (x.title && !/^(IMG|PXL|DSC)|\.(jpe?g|png|heic)$|^[0-9a-f]{8}-/i.test(x.title) ? ' · ' + x.title : '');
           var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip'; sb.textContent = 'Show';
-          sb.onclick = function () { sb.disabled = true; fetch(S.base + '/api/photo/show', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: hj, id: x.id, shared: true }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { row.remove(); hd.textContent = 'Not shown to the client yet (' + hb.querySelectorAll('button').length + ')'; } else { sb.disabled = false; sb.textContent = 'Try again'; } }, function () { sb.disabled = false; });
+          sb.onclick = function () { sb.disabled = true; fetch(S.base + '/api/photo/show', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: hj, id: x.id, shared: true, zz: /[?&]zz=1\b/.test(location.search) }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { row.remove(); hd.textContent = 'Not shown to the client yet (' + hb.querySelectorAll('button').length + ')'; } else { sb.disabled = false; sb.textContent = 'Try again'; } }, function () { sb.disabled = false; });
           };
           row.appendChild(t); row.appendChild(sb); hb.appendChild(row);
         });
