@@ -3141,7 +3141,7 @@ window.dashJobMounted = function (el, job) {
         if (/^(weekdays|weekly|daily)$/.test(v.repeat || '')) { m.repeat = v.repeat; m.record = false; }   // standing call: repeats on the calendar, notetaker not added
         var viaChat = /^bf_[a-f0-9]+$/.test(String(key || '')) && !!window.__bfRole && window.__bfRole !== 'operator';   // real staff logins go through the chat worker; Michael and old keys keep the direct path
         return (viaChat ? fetch(CHAT + '/api/meeting', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ meeting: m }) }) : fetch(CAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'meeting', k: key, meeting: m }) })).then(function (r) { return r.json(); })
-          .then(function (r) { if (!r.ok) throw new Error(/unknown_action/.test(r.error || '') ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out.'); return 'Invite sent. The Google Meet link is in it.'; });
+          .then(function (r) { if (!r.ok) throw new Error(/unknown_action/.test(r.error || '') ? 'Meeting invites aren’t switched on yet. Nothing was sent.' : 'That didn’t send. Nothing went out.'); return 'Invite sent. ' + (r.meetLink ? 'Meet link: ' + r.meetLink : 'The Google Meet link is in the invite email (no link came back to show here).'); });
       }
     }
   };
