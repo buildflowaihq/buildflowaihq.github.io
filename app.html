@@ -1395,7 +1395,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       H.photos = H.photos || [];
       var pa = {}, pord = [];
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
-      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:auto">Add photos</button>') + '</div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
+      h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-hidphotos="' + esc(id) + '" style="margin-left:auto">Not shown to client yet</button><button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:8px">Add photos</button>') + '</div><div class="dk-hidp" data-hidbox="' + esc(id) + '" hidden></div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
         return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
           return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph"' + (x.pid ? ' data-pview="1"' : '') + '>' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
         }).join('') + '</div></details>';
@@ -1869,6 +1869,25 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('a[data-pview]'))) {   /* a picture filed from the app (kept on the job's client page): the link needs the person's sign-in, so fetch it and open the picture */
       e.preventDefault(); var pw = window.open('', '_blank'), pu = b.getAttribute('href');
       fetch(pu, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { var u = URL.createObjectURL(bl); if (pw) pw.location = u; else window.location = u; }).catch(function () { if (pw) pw.close(); toast('The picture did not open. Try again.'); });
+      return;
+    }
+    if ((b = e.target.closest('[data-hidphotos]'))) {   /* photos on this job the client cannot see yet, each with a Show button (the portal's one-photo switch) */
+      var hj = b.getAttribute('data-hidphotos'), hb = document.querySelector('[data-hidbox="' + hj + '"]'); if (!hb) return;
+      if (!hb.hidden) { hb.hidden = true; return; }
+      hb.hidden = false; hb.textContent = 'Loading…';
+      fetch(S.base + '/api/photo/hidden?job=' + encodeURIComponent(hj), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.ok) { hb.textContent = d.error || 'Could not load.'; return; }
+        hb.textContent = ''; var hd = document.createElement('div'); hd.style.cssText = 'font-weight:600;margin:6px 0'; hd.textContent = 'Not shown to the client yet (' + d.items.length + ')'; hb.appendChild(hd);
+        if (!d.items.length) { var ok = document.createElement('p'); ok.className = 'empty'; ok.textContent = 'Every photo is shown to the client.'; hb.appendChild(ok); return; }
+        d.items.forEach(function (x) {
+          var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(128,128,128,.25)';
+          var t = document.createElement('span'); t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; t.textContent = (x.date || '') + (x.album ? ' · ' + x.album : '') + (x.title && !/^(IMG|PXL|DSC)|\.(jpe?g|png|heic)$|^[0-9a-f]{8}-/i.test(x.title) ? ' · ' + x.title : '');
+          var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip'; sb.textContent = 'Show';
+          sb.onclick = function () { sb.disabled = true; fetch(S.base + '/api/photo/show', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: hj, id: x.id, shared: true }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { row.remove(); hd.textContent = 'Not shown to the client yet (' + hb.querySelectorAll('button').length + ')'; } else { sb.disabled = false; sb.textContent = 'Try again'; } }, function () { sb.disabled = false; });
+          };
+          row.appendChild(t); row.appendChild(sb); hb.appendChild(row);
+        });
+      }, function () { hb.textContent = 'Could not load.'; });
       return;
     }
     if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
