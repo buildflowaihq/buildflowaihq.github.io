@@ -3059,6 +3059,7 @@ window.dashJobMounted = function (el, job) {
         var files = (c.attachments || []).filter(function (f) { return !f.off; }).map(function (f) { return { title: f.title, url: f.url }; });
         return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files } }) })
           .then(function (r) { return r.json(); }).then(function (r) {
+            if (r.ok && c.job) { try { fetch(CHAT + '/api/dash/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, title: v.subject, to: to.join(', '), body: v.body, audience: c.audience || 'internal' }) }).catch(function () { }); } catch (e) { } }   // filed in the job's Messages with sender, time and Sent, like Buildertrend's correspondence list
             if (r.ok) return 'Sent to ' + to.join(', ') + (r.attached ? ' with ' + r.attached + ' file' + (r.attached > 1 ? 's' : '') + ' attached' : '') + (r.linked ? ' (' + r.linked + ' link' + (r.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
             if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
             if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
