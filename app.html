@@ -840,6 +840,12 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
     <div class="acts"><button type="button" class="pri" id="alertsBtn">Turn on alerts</button><button type="button" id="alertsSkip">Not now</button></div>
   </div>
 
+  <div class="alertcard" id="a2hs" hidden>
+    <b>Re-add BuildFlow to your Home Screen</b>
+    <span>Tap Share, then Add to Home Screen. The new icon opens full screen with no address bar. You can delete the old icon.</span>
+    <div class="acts"><button type="button" id="a2hsSkip">Got it</button></div>
+  </div>
+
   <!-- CHAT (home) -->
   <section class="chat" id="chat">
     <div class="hello">
@@ -4260,6 +4266,19 @@ window.dashJobMounted = function (el, job) {
 
   // ---------- tab name Ask BF for every signed-in person; Desk link only when the server says this key is Michael's ----------
   if (key) fetch(API + '?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { $('tabChat').textContent = 'Ask BF'; var showDesk = function (n) { if (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase())) { $('tabOwner').hidden = false; document.querySelector('.app').classList.add('owner'); } else if (n < 24) setTimeout(function () { showDesk(n + 1); }, 500); }; showDesk(0); /* the Desk tab is for the platform admin role, not a person name */ } }).catch(function () {});
+
+  // ---------- one-time nudge: on iPhone/iPad in Safari (not the Home Screen app), ask the person to re-add the icon so the app opens full screen ----------
+  (function () {
+    try {
+      var ios = /iphone|ipod|ipad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      if (!ios || standalone || window.top !== window || !key) return;
+      if (localStorage.getItem('abf_a2hs_skip') === '1') return;
+      var c = document.getElementById('a2hs'); if (!c) return;
+      c.hidden = false;
+      document.getElementById('a2hsSkip').onclick = function () { c.hidden = true; try { localStorage.setItem('abf_a2hs_skip', '1'); } catch (e) { } };
+    } catch (e) { }
+  })();
 
   // ---------- app alerts (web push; same service worker and server as before) ----------
   (function () {
