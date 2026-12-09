@@ -413,7 +413,7 @@
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
-    if (!S.ed.isNew) h += commentsBox(r);
+    if (!S.ed.isNew) h += (k === 'inv' || k === 'co') ? cmPanel(k, r) : commentsBox(r);
     h += '</div><div class="bf-foot">' + actions(k, r, locked, can) + '</div>';
     var m = S.el.querySelector('.bf-modal');
     if (!m) { m = document.createElement('div'); m.className = 'bf-modal'; m.setAttribute('data-editor', '1'); S.el.appendChild(m); document.documentElement.classList.add('bf-lock'); }
@@ -423,6 +423,41 @@
     var nb = m.querySelector('.bf-body'); if (nb) nb.scrollTop = st;
     refreshTotals();
   }
+  // BT-style comments side panel for an invoice or change order: Internal (team only) and Clients (the client's own conversation on this item, same as the portal).
+  var CMS = {}, CM_PORTAL = 'https://kdb-portal.mekovacs22.workers.dev', CM_TYPE = { inv: 'invoice', co: 'changeorder' };
+  function cmCall(method, path, body) {
+    return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { return { ok: false, error: 'Could not reach the client portal.' }; });
+  }
+  function cmLoad(st, k, r) {
+    if (st.busy) return; st.busy = true;
+    cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(S.job.id) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)).then(function (d) { st.busy = false; st.data = d; if (S.ed && S.ed.rec && S.ed.rec.id === r.id) drawEditor(); });
+  }
+  function cmPanel(k, r) {
+    var key = k + '|' + r.id, st = CMS[key] || (CMS[key] = { tab: 'clients' });
+    if (!st.data) cmLoad(st, k, r);
+    var cl = st.data && st.data.ok && st.data.found ? st.data.client : [], intl = r.comments || [];
+    var tabs = '<div class="bf-btabs"><button class="bf-btab" type="button" data-bf-cmtab="clients" data-cmk="' + key + '" aria-selected="' + (st.tab === 'clients') + '">Clients <span>' + cl.length + '</span></button><button class="bf-btab" type="button" data-bf-cmtab="internal" data-cmk="' + key + '" aria-selected="' + (st.tab === 'internal') + '">Internal <span>' + intl.length + '</span></button></div>';
+    var body;
+    if (st.tab === 'internal') body = '<p class="dk-m">Only your team sees these.</p>' + (intl.length ? '<ul class="bf-hist">' + intl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No internal comments yet.</p>') +
+      '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add an internal comment" required><button class="bf-btn alt" type="submit">Send</button></form>';
+    else if (r.status === 'draft') body = '<p class="dk-empty">Not sent to the client yet. Once it is sent, their comments on it show here.</p>';
+    else if (!st.data) body = '<p class="dk-empty">Loading the client conversation…</p>';
+    else if (!st.data.ok) body = '<p class="bf-warn">' + esc(st.data.error || 'Could not load the client comments.') + '</p>';
+    else if (!st.data.found) body = '<p class="dk-empty">This is not on the client portal yet, so there is no client conversation.</p>';
+    else body = '<p class="dk-m">Visible to the client and your team.</p>' + (cl.length ? '<ul class="bf-hist">' + cl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.from) + (c.by_client ? '' : ' (team)') + '</b> ' + esc(c.body) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments from the client yet.</p>') +
+      '<form class="bf-form bf-inline" data-bf-clcm="' + key + '"><input name="text" placeholder="Reply to the client on this ' + (k === 'inv' ? 'invoice' : 'change order') + '" required><button class="bf-btn" type="submit">Send</button></form>';
+    return '<aside class="bf-cmside"><h4>Comments</h4>' + tabs + body + '</aside>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-bf-cmtab]'); if (!t) return;
+    var st = CMS[t.getAttribute('data-cmk')]; if (st) { st.tab = t.getAttribute('data-bf-cmtab'); if (S.ed) drawEditor(); }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || !f.getAttribute || !f.getAttribute('data-bf-clcm')) return;
+    e.preventDefault(); var st = CMS[f.getAttribute('data-bf-clcm')], txt = f.text.value.trim(); if (!st || !st.data || !txt) return;
+    cmCall('POST', '/api/app/comment', { job: S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; if (S.ed) drawEditor(); });
+  });
   function commentsBox(r) {
     return '<h4>Comments</h4>' + ((r.comments || []).length ? '<ul class="bf-hist">' + r.comments.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments yet. These are for your team only.</p>') +
       '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add a comment for the team" required><button class="bf-btn alt" type="submit">Post</button></form>';
