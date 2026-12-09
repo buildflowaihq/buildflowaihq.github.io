@@ -105,7 +105,7 @@
     var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = cb; s.onerror = function () { }; document.head.appendChild(s);
   }
     // Where Google's pop-up sign-in does not work (Chrome and other browsers on iPhone, in-app browsers such as a link opened from another app), use Google's full-page sign-in instead. Only offered once the server says its address is registered with Google.
-  function needsFullPage() { var ua = navigator.userAgent || ''; return (/iPhone|iPad|iPod/.test(ua) && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) || /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(ua); }
+  function needsFullPage() { var ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(ua); }
   function gMode() { return q.get('gmode') || (needsFullPage() ? 'redirect' : 'popup'); }
   function randNonce() { try { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); } }
   function showSignIn(note) {
