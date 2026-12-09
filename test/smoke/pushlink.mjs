@@ -33,5 +33,9 @@ check(await page.evaluate(() => !document.getElementById('todo').hidden), 'a pus
 check(await page.evaluate(() => getComputedStyle(document.querySelector('#todoList [data-tid="T3-cccc"]')).outlineStyle !== 'none'), 'the exact to-do is highlighted');
 const p2 = await ctx.newPage(); await p2.goto(`${base}/app.html?k=${KEY}&bell=1`, { waitUntil: 'load' });
 await p2.waitForSelector('#bellPanel .pw, #bellPanel .bi', { timeout: 15000 }); check(true, '?bell=1 opens the alert list');
+const p3 = await ctx.newPage(); await p3.goto(`${base}/app.html?k=${KEY}`, { waitUntil: 'load' }); await p3.waitForTimeout(1500);
+await p3.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { deeplink: './?todo=T3-cccc&k=x' } })));
+await p3.waitForSelector('#todoList .item[data-tid="T3-cccc"]', { timeout: 15000 }); await p3.waitForTimeout(1500);
+check(await p3.evaluate(() => getComputedStyle(document.querySelector('#todoList [data-tid="T3-cccc"]')).outlineStyle !== 'none'), 'a tap on a running app (message from the service worker) opens the exact to-do in place');
 await browser.close(); srv.close();
 console.log(log.join('\n')); if (fails.length) { console.log(fails.join('\n')); console.log('DEEPLINK TEST FAILED'); process.exit(1); } console.log('DEEPLINK TEST PASSED');
