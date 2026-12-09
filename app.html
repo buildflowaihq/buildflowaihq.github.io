@@ -3046,6 +3046,8 @@ window.dashJobMounted = function (el, job) {
     });
   }
   // ---------- Action cards: the assistant prepares it, you edit and send (nothing goes out until you press Send) ----------
+  // An email draft is kept on the server until it is sent or discarded here (so it can be found again and nudged after 24h). Silent on failure.
+  function draftDone(c, st) { try { if (c && c.draftId) fetch(CHAT + '/api/maildraft/done', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.draftId, status: st }) }).catch(function () { }); } catch (e) { } }
   var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
@@ -3534,8 +3536,8 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
-      onDone: function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
-      onDiscard: function () { msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
+      onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
   function drawCard(host, msg) {
     if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
@@ -3597,7 +3599,7 @@ window.dashJobMounted = function (el, job) {
     var er = document.createElement('div'); er.className = 'bad'; er.hidden = true;
     go.onclick = function () {
       var v = {}; Object.keys(els).forEach(function (k) { v[k] = els[k].value.trim(); }); er.hidden = true; go.disabled = true; go.textContent = 'Sending…';
-      a.send(v, c, photos).then(function (m) { msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (x) {} } save(); redraw(); }, function (e) { go.disabled = false; go.textContent = a.btn || 'Send'; er.hidden = false; er.textContent = e.message || 'That didn’t send.'; });
+      a.send(v, c, photos).then(function (m) { draftDone(c, 'sent'); msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (x) {} } save(); redraw(); }, function (e) { go.disabled = false; go.textContent = a.btn || 'Send'; er.hidden = false; er.textContent = e.message || 'That didn’t send.'; });
     };
     acts.appendChild(go); acts.appendChild(cp); cbox.appendChild(acts); cbox.appendChild(er);
     var fn = document.createElement('div'); fn.className = 'fine'; fn.textContent = a.foot || ('Nothing is sent until you press Send. ' + a.hint); cbox.appendChild(fn);
