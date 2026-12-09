@@ -429,9 +429,22 @@
     return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { return { ok: false, error: 'Could not reach the client portal.' }; });
   }
+  // the finance job id and the portal job id can differ: match by id, else by the job's name
+  var CM_JOBS = null;
+  function cmPortalJob() {
+    if (CM_JOBS) return Promise.resolve(CM_JOBS);
+    return cmCall('GET', '/api/app/jobs').then(function (d) { CM_JOBS = (d && d.jobs) || []; return CM_JOBS; });
+  }
+  function cmJobId() {
+    return cmPortalJob().then(function (js) {
+      var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }, id = S.job.id, name = nm(S.job.name);
+      var hit = js.filter(function (j) { return j.id === id; })[0] || js.filter(function (j) { return !/^zz-/.test(j.id) && name && nm(j.name) === name; })[0];
+      return hit ? hit.id : id;
+    });
+  }
   function cmLoad(st, k, r) {
     if (st.busy) return; st.busy = true;
-    cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(S.job.id) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)).then(function (d) { st.busy = false; st.data = d; if (S.ed && S.ed.rec && S.ed.rec.id === r.id) drawEditor(); });
+    cmJobId().then(function (pj) { st.pj = pj; return cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(pj) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)); }).then(function (d) { st.busy = false; st.data = d; if (S.ed && S.ed.rec && S.ed.rec.id === r.id) drawEditor(); });
   }
   function cmPanel(k, r) {
     var key = k + '|' + r.id, st = CMS[key] || (CMS[key] = { tab: 'clients' });
@@ -456,7 +469,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!f || !f.getAttribute || !f.getAttribute('data-bf-clcm')) return;
     e.preventDefault(); var st = CMS[f.getAttribute('data-bf-clcm')], txt = f.text.value.trim(); if (!st || !st.data || !txt) return;
-    cmCall('POST', '/api/app/comment', { job: S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; if (S.ed) drawEditor(); });
+    cmCall('POST', '/api/app/comment', { job: st.pj || S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; if (S.ed) drawEditor(); });
   });
   function commentsBox(r) {
     return '<h4>Comments</h4>' + ((r.comments || []).length ? '<ul class="bf-hist">' + r.comments.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments yet. These are for your team only.</p>') +
