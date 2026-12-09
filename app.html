@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091735', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091750', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612091735";
+(function(){var BUILD="202612091750";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1220,9 +1220,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       Object.keys(AUD).filter(function (a) { return !(DATA.me && DATA.me.trade) || a === 'sub'; }).map(function (a) { return '<option value="' + a + '">' + AUD[a] + '</option>'; }).join('') + '</select>' + sendToHtml() + '<button type="submit" class="dk-chip">Send</button></form>';
     return h;
   }
+  /* "Send to" on a comment must work for anyone on the phone too, not only people who can view-as: fall back to the company team list (fetched once, from the company's own settings). */
+  var CM_TEAM = null, CM_TEAM_BUSY = false;
+  function cmTeamNames() {
+    if (CM_TEAM) return CM_TEAM;
+    if (!CM_TEAM_BUSY && S.base && S.key) {
+      CM_TEAM_BUSY = true;
+      fetch(S.base + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok && Array.isArray(d.team)) { CM_TEAM = d.team.map(function (x) { return x.full || x.name; }); render(); } else CM_TEAM_BUSY = false;
+      }).catch(function () { CM_TEAM_BUSY = false; });
+    }
+    return [];
+  }
   function sendToHtml() {
     if (DATA.me && DATA.me.trade) return '';
-    var me = String((DATA.me && DATA.me.name) || ''), seen = {}, names = (S.views || []).map(function (v) { return v.name; }).filter(function (nm) { if (!nm || nm === me || seen[nm]) return false; seen[nm] = 1; return true; });
+    var me = String((DATA.me && DATA.me.name) || ''), seen = {}, base = (S.views && S.views.length) ? S.views.map(function (v) { return v.name; }) : cmTeamNames();
+    var names = base.filter(function (nm) { if (!nm || nm === me || seen[nm] || /^zz\b/i.test(nm)) return false; seen[nm] = 1; return true; });
     if (!names.length) return '';
     return '<select name="r" aria-label="Who does this go to">' + '<option value="">Send to: just save it</option>' + names.map(function (nm) { return '<option value="' + esc(nm) + '">Send to ' + esc(nm) + '</option>'; }).join('') + '</select>';
   }
@@ -1232,7 +1245,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var arr = ((((DATA.history || {})[jid] || {}).notes || {}).site) || [], n = null;
     arr.forEach(function (x) { if (String(x.id) === nid) n = x; });
     if (!n) return;
-    var names = (S.views || []).map(function (v) { return v.name; }).filter(Boolean), men = [];
+    var names = ((S.views && S.views.length) ? S.views.map(function (v) { return v.name; }) : (CM_TEAM || [])).filter(Boolean), men = [];
     names.forEach(function (nm) { var f = String(nm).split(' ')[0]; if (new RegExp('@' + f.replace(/[^\w]/g, '') + '\\b', 'i').test(t)) men.push(nm); });
     var rc = form.r && form.r.value; if (rc && men.indexOf(rc) < 0) men.push(rc);
     var c = { id: 'c' + Date.now(), by: DATA.me.name || '', at: new Date().toISOString(), text: t, audience: a, mentions: men };
@@ -2440,15 +2453,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612091735"></script>
-<script src="auth.js?v=202612091735"></script>
-<script src="bell.js?v=202612091735"></script>
-<script src="bugs.js?v=202612091735"></script>
+<script src="askmd.js?v=202612091750"></script>
+<script src="auth.js?v=202612091750"></script>
+<script src="bell.js?v=202612091750"></script>
+<script src="bugs.js?v=202612091750"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612091735"></script>
+<script src="phoneshell.js?v=202612091750"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612091735"></script>
+<script src="entry-confirm.js?v=202612091750"></script>
 <script src="finance.js?v=202612080800"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
