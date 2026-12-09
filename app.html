@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090435', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612090435";
+(function(){var BUILD="202612090500";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1600,7 +1600,33 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
     if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
+    if (p === 'msgs' || p === 'comments') return allHead(PG[p], 'All jobs') + feedHtml(p, ids);
     return allHead(PG[p], 'Pick a job') + needJob(p);
+  }
+  // All jobs: one newest-first feed of Messages or Comments across the jobs this person can already see (DATA.history only holds what the server lets them read). Each row names its project and opens the original thread or record.
+  // Plans & Specifications > 3D Models: name, revision date and a viewer or source link. Internal only (never shown to a client from here); owners add and remove.
+  function modelsHtml(v) {
+    var H = (DATA.history || {})[v] || {}, ms = H.models || [], can = canEditJob() && !S.ro;
+    var form = can && S.modelForm ? '<div class="dk-ddb" data-mform><label class="jd-f"><span>Model name</span><input id="md-name" autocomplete="off"></label><label class="jd-f"><span>Revision date</span><input id="md-rev" type="date"></label><label class="jd-f"><span>Viewer or source link</span><input id="md-url" type="url" placeholder="https://" autocomplete="off"></label><p class="dk-err" id="md-err" hidden></p><div class="dk-acts"><button type="button" class="dk-chip on" data-modelsave="' + esc(v) + '">Save model</button><button type="button" class="dk-chip" data-modeladd="0">Cancel</button></div></div>' : '';
+    var list = ms.length ? '<ul class="dk-dl">' + ms.map(function (m) { return '<li><div class="dk-dh"><b>' + esc(m.name) + '</b></div><div class="dk-dm">' + (m.revised ? 'Revised ' + esc(fmtDT(m.revised)) : 'No revision date') + ' · Not shared with the client</div><a href="' + esc(m.url) + '" target="_blank" rel="noopener">Open model</a>' + (can ? ' · <button type="button" class="link" data-modelrm="' + esc(v) + '|' + esc(m.id) + '">Remove</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="dk-src">No models yet. Plans and Specifications keeps the 3D models KDB builds.</p>';
+    return '<section class="card" id="dk-c-models"><div class="ch"><h2>Plans and Specifications · 3D Models</h2>' + (can && !S.modelForm ? '<button class="link" data-modeladd="1">+ Add model</button>' : '') + '</div>' + form + list + '</section>';
+  }
+  function feedHtml(p, ids) {
+    var rows = [], sub = isSub(), isM = p === 'msgs';
+    ids.forEach(function (id) {
+      var H = (DATA.history || {})[id] || {}, j = job(id) || { contacts: [], name: id };
+      if (isM) (sentLoad(id).concat(H.messages || [])).forEach(function (m) { var a = msgAud(m, j); if (sub && a !== 'subs') return; rows.push({ job: id, jn: j.name, date: String(m.date || ''), who: m.from || '', title: m.title || '(no subject)', text: String(m.text || m.body || ''), aud: a }); });
+      else (H.comments || []).forEach(function (c) { rows.push({ job: id, jn: j.name, date: String(c.date || ''), who: c.by || c.from || '', title: String(c.where || 'Comment'), text: String(c.text || ''), aud: c.audience || '', pg: ({ 'Document': 'docs', 'Schedule Item': 'sched', 'Daily Log': 'logs', 'Selection': 'sel', 'Change Order': 'co', 'To-Do': 'todos', 'Message': 'msgs' })[(String(c.where || '').match(/^(Document|Schedule Item|Daily Log|Selection|Change Order|To-Do|Message)/) || [])[1]] || 'comments' }); });
+    });
+    rows.sort(function (a, b) { return b.date.localeCompare(a.date); });
+    var shown = rows.slice(0, S.feedAll ? 400 : 40), lab = isM ? 'message' : 'comment';
+    var h = '<section class="card" id="dk-c-feed"><div class="ch"><h2>' + (isM ? 'Messages' : 'Comments') + ' across all jobs</h2><span class="dk-src" style="margin:0">' + rows.length + ' ' + lab + (rows.length === 1 ? '' : 's') + ' · newest first</span></div>';
+    if (!shown.length) return h + '<p class="dk-src">Nothing here yet.</p></section>';
+    h += '<ul class="dk-dl dk-feed">' + shown.map(function (r) {
+      return '<li><div class="dk-dh"><span class="dk-tag j">' + esc(r.jn) + '</span> <b>' + esc(r.title) + '</b></div><div class="dk-dm">' + esc(r.who) + (r.who ? ' · ' : '') + esc(fmtDT(r.date)) + (r.aud && AUD[r.aud] ? ' · ' + esc(AUD[r.aud]) : '') + '</div>' + (r.text ? '<p>' + esc(r.text.slice(0, 280)) + (r.text.length > 280 ? '…' : '') + '</p>' : '') +
+        '<button type="button" class="link" data-feedopen="' + esc(r.job) + '|' + (r.pg || p) + '">' + (isM ? 'Open thread' : 'Open the record') + ' →</button></li>';
+    }).join('') + '</ul>' + (rows.length > shown.length ? '<button type="button" class="link" data-feedall="1">Show older</button>' : '') + '</section>';
+    return h;
   }
   function jobPage(v, p) {
     var j = job(v);
@@ -1621,6 +1647,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (p === 'det') b = '<div class="cols"><div>' + jobInfoHtml(j) + peopleHtml(j) + whereC + '</div><div>' + contC + (document.body.classList.contains('ps-on') ? remindersHtml(rem) : '') + '</div></div>';
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
+    else if (p === 'docs') b = modelsHtml(v) + (histPart(v, p) || '');
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
     else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + shortcutsHtml() + rcptCard() + btSummary(j, acts) + newHtml(v) + contractsHtml(v);   /* Site notes, Where it stands, Contacts, Updates, Reminders stay off the phone Home (BT's Home is short); they are on More: Site notes, Job details (also holds Where it stands, Contacts, Reminders), Client updates */   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
@@ -1763,6 +1790,23 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.gopen && !e.target.closest('.dk-dd')) { S.gopen = ''; render(); }
 
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
+    if ((b = e.target.closest('[data-modeladd]'))) { S.modelForm = b.getAttribute('data-modeladd') === '1'; render(); return; }
+    if ((b = e.target.closest('[data-modelsave]'))) {
+      var mj = b.getAttribute('data-modelsave'), mv = { name: ($('md-name') || {}).value || '', revised: ($('md-rev') || {}).value || '', url: ($('md-url') || {}).value || '' }, me2 = $('md-err');
+      b.disabled = true;
+      fetch(S.base + '/api/dash/model', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: mj, name: mv.name, revised: mv.revised, url: mv.url }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error || 'failed'); var hh = ((DATA.history = DATA.history || {})[mj] = DATA.history[mj] || {}); hh.models = [{ id: d.id, name: mv.name.trim(), revised: mv.revised, url: mv.url.trim(), shared: false }].concat(hh.models || []); S.modelForm = false; render(); toast('Model added.'); })
+        .catch(function (x) { b.disabled = false; if (me2) { me2.hidden = false; me2.textContent = x && x.message ? x.message : 'That did not save.'; } });
+      return;
+    }
+    if ((b = e.target.closest('[data-modelrm]'))) {
+      var rp = b.getAttribute('data-modelrm').split('|'), rj = rp[0], rid = rp[1];
+      fetch(S.base + '/api/dash/model', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: rj, remove: rid }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); var hh = DATA.history[rj]; hh.models = (hh.models || []).filter(function (m) { return m.id !== rid; }); render(); toast('Model removed.'); }).catch(function () { toast('Couldn’t remove that. Try again.'); });
+      return;
+    }
+    if ((b = e.target.closest('[data-feedall]'))) { S.feedAll = true; render(); return; }
+    if ((b = e.target.closest('[data-feedopen]'))) { var fo = b.getAttribute('data-feedopen').split('|'); S.view = fo[0]; S.page = fo[1]; remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
     if ((b = e.target.closest('[data-snall]'))) { S.snAll = !S.snAll; render(); return; }
@@ -2384,9 +2428,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612090435"></script>
+<script src="askmd.js?v=202612090500"></script>
 <script src="auth.js?v=202612080800"></script>
-<script src="bell.js?v=202612090435"></script>
+<script src="bell.js?v=202612090500"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612081010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
@@ -3867,13 +3911,19 @@ window.dashJobMounted = function (el, job) {
     var t = todos.filter(function (x) { return x.id === id; })[0]; if (!t) return;
     var before = t.status; // update the screen right away, then save
     t.status = { done: 'done', yes: 'done', doit: 'working', cancel: 'cancelled', snooze: 'snoozed', notyet: 'open', undo: 'open' }[op] || t.status;
-    t.updated = new Date().toISOString(); openSnooze = ''; drawTodos();
+    t.updated = new Date().toISOString(); if (op === 'done' || op === 'yes') t.by = me; openSnooze = ''; drawTodos();
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'todo', id: id, op: op, until: until }) })
       .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && assignedBy(t) && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
+  // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
+  function doneLine(t) {
+    var who = t.by ? (t.by === me ? 'you' : t.by) : (t.person === me ? 'you' : t.person), at = '';
+    try { if (t.updated) at = ' · ' + new Date(t.updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { }
+    return 'Done by ' + who + at;
+  }
   function drawTodos() {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
     if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); }); // Kyle, Mary and Sam never see Michael's name
@@ -3987,7 +4037,7 @@ window.dashJobMounted = function (el, job) {
     function small(t) {
       var c = document.createElement('div'); c.className = 'item finished';
       var label = t.status === 'cancelled' ? 'Cancelled' : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
-        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : 'Done' + (t.by && t.by !== me ? ' by ' + t.by : '');
+        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : doneLine(t);
       c.innerHTML = '<div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
       var u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = t.status === 'snoozed' ? 'Bring back' : 'Undo';
       u.onclick = function () { act(t.id, 'undo'); }; c.appendChild(u);
@@ -4004,7 +4054,7 @@ window.dashJobMounted = function (el, job) {
       sec('Assigned out');
       gaveOut.forEach(function (t) {
         var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
-        var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : 'Done by ' + (t.by && t.by !== me ? t.by : t.person)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
+        var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : doneLine(t)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
         c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
         out.appendChild(c);
       });
