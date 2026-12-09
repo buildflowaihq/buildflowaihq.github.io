@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612090530', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612090500";
+(function(){var BUILD="202612090530";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2428,9 +2428,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612090500"></script>
+<script src="askmd.js?v=202612090530"></script>
 <script src="auth.js?v=202612080800"></script>
-<script src="bell.js?v=202612090500"></script>
+<script src="bell.js?v=202612090530"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612081010"></script>
 <script src="phonemoney.js?v=202612072040"></script>
@@ -2482,6 +2482,20 @@ window.dashJobMounted = function (el, job) {
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
+  // Phone alert taps open the exact item: ?todo=<id> opens the To-do tab, shows everyone's list if needed and scrolls to it; ?bell=1 opens the alert list.
+  (function () { try {
+    var q = new URLSearchParams(location.search), tid = q.get('todo'), bell = q.get('bell') === '1'; if (!tid && !bell) return;
+    var tries = 0, shown = false, wide = false;
+    var iv = setInterval(function () {
+      tries++; if (tries > 40) { clearInterval(iv); return; }
+      if (!key) return;
+      if (bell) { if (window.__bfBell && window.__bfBell.open) { clearInterval(iv); window.__bfBell.open(); } return; }
+      if (!shown) { shown = true; show('todo'); return; }
+      var el = document.querySelector('#todoList [data-tid="' + tid.replace(/"/g, '') + '"]');
+      if (el) { clearInterval(iv); el.scrollIntoView({ block: 'center' }); el.style.outline = '2px solid #c6f432'; el.style.outlineOffset = '2px'; return; }
+      if (!wide && tries > 6 && (admin || team) && typeof who !== 'undefined') { wide = true; who = 'all'; drawTodos(); }
+    }, 500);
+  } catch (e) { } })();
   $('tabReq').onclick = function () { show('reqs'); };
   $('todoJob').onchange = function () { if (window.dashSetJob) window.dashSetJob($('todoJob').value); drawTodos(); };
   var lastJb = ''; window.onDashJob = function () { var j = window.dashJob ? window.dashJob() : 'all'; if (j !== lastJb) { lastJb = j; if (!$('todo').hidden) drawTodos(); } };
@@ -3960,6 +3974,7 @@ window.dashJobMounted = function (el, job) {
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
       var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
+      c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
