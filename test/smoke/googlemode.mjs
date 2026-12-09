@@ -24,7 +24,7 @@ let o = await run('safari, redirect not registered', UA.safari, base); check('Sa
 o = await run('chrome ios, redirect not registered', UA.chromeIos, base); check('Chrome iPhone before the Google address is registered: still pop-up (nothing breaks), email link shown', o.init && o.init.ux === 'popup' && o.email, o);
 o = await run('chrome ios', UA.chromeIos, withR); check('Chrome iPhone: full-page Google sign-in with nonce, no callback, email link shown', o.init && o.init.ux === 'redirect' && o.init.login_uri === withR.google_redirect_uri && o.init.nonce >= 16 && o.rn === o.init.nonce && o.email && o.trouble, o);
 o = await run('in-app', UA.inapp, withR); check('In-app browser: full-page', o.init && o.init.ux === 'redirect', o);
-o = await run('safari', UA.safari, withR); check('Safari iPhone: pop-up, with a "try the full-page way" link', o.init && o.init.ux === 'popup' && o.trouble, o);
+o = await run('safari', UA.safari, withR); check('Safari iPhone: full-page Google sign-in by default (12/9: the pop-up left a white Google page), with a way back to the pop-up', o.init && o.init.ux === 'redirect' && o.init.login_uri === withR.google_redirect_uri && o.init.nonce >= 16 && o.trouble, o);
 o = await run('android', UA.android, withR); check('Android Chrome: pop-up', o.init && o.init.ux === 'popup', o);
 o = await run('desktop', UA.desktop, withR); check('Desktop: pop-up', o.init && o.init.ux === 'popup', o);
 o = await run('desktop forced', UA.desktop, withR, '&gmode=redirect'); check('Anyone can switch to full-page', o.init && o.init.ux === 'redirect', o);
