@@ -207,7 +207,7 @@
     var selfEdit = T.me && T.me.email && p.email && String(T.me.email).toLowerCase() === String(p.email).toLowerCase();
     var roleSel = '<select name="role"' + (selfEdit ? ' disabled' : '') + '>' + as.map(function (x) { return '<option value="' + esc(x.role) + '"' + (x.role === r ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + (as.some(function (x) { return x.role === r; }) ? '' : '<option value="' + esc(r) + '" selected>' + esc(p.role_label || r) + '</option>') + '</select>';
     var allJobs = p.jobs === 'all' || (isNew && (cur.all_jobs || !cur.sub));
-    var js = jobsList(), picked = Array.isArray(p.jobs) ? p.jobs : [];
+    var js = jobsList(), picked = Array.isArray(p.jobs_dash) ? p.jobs_dash : (Array.isArray(p.jobs) ? p.jobs : []);   // jobs_dash: the same jobs under the dashboard's names, so a person saved under the portal's name still shows ticked
     var eff = p.effective_perms || cur.defaults || {};
     var perms = Object.keys(PERM).filter(function (k) { return k in eff || !isNew; }).map(function (k) { return '<label class="ck"><input type="checkbox" name="perm_' + k + '"' + (eff[k] ? ' checked' : '') + '><span>' + esc(PERM[k]) + '</span></label>'; }).join('');
     var audience = (cur.sub || r === 'sub') ? 'sub' : 'internal', fe = T.data.features || {};
