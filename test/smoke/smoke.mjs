@@ -51,6 +51,7 @@ await ctx.route('**/*', async (route) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/transcribe') { rec.tx = (rec.tx || 0) + 1; return json(route, { text: 'hello from the mic' }); }
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/meeting') { const b = JSON.parse(req.postData() || '{}'); rec.meeting.push(b); return json(route, { ok: true, meetLink: 'https://meet.google.com/abc-defg-hij' }); }   // meeting invites go through the chat worker (company clock)
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/chat') {
     const body = JSON.parse(req.postData() || '{}'); rec.chat.push(body); const last = body.messages.at(-1).text;
     return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: cors, body: chatReply(last) });
