@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091015', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612091455', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612091015";
+(function(){var BUILD="202612091455";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2435,15 +2435,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 })();
 </script>
 <link rel="stylesheet" href="finance.css?v=202612080800">
-<script src="askmd.js?v=202612091015"></script>
-<script src="auth.js?v=202612091015"></script>
-<script src="bell.js?v=202612091015"></script>
-<script src="bugs.js?v=202612091015"></script>
+<script src="askmd.js?v=202612091455"></script>
+<script src="auth.js?v=202612091455"></script>
+<script src="bell.js?v=202612091455"></script>
+<script src="bugs.js?v=202612091455"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612091015"></script>
+<script src="phoneshell.js?v=202612091455"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612091015"></script>
+<script src="entry-confirm.js?v=202612091455"></script>
 <script src="finance.js?v=202612080800"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
@@ -3538,9 +3538,14 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
-      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (e) {} } save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
       onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
+  // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
+  // Never because a reply says "completed", and never from a card that only saved or drafted something else (daily log, to-do, schedule change...): those leave the To-do open with its own Done button.
+  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1 };
+  function closeTodoOnSend(msg) { if (!msg || !msg.todo || !msg.card || !CLOSE_ON_SEND[msg.card.type]) return false; try { act(msg.todo, 'done'); } catch (e) { } return true; }
+  window.__bfCloseTodoOnSend = closeTodoOnSend;
   function drawCard(host, msg) {
     if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
     if (typeof ACT === 'undefined' || !ACT) return;
@@ -3601,7 +3606,7 @@ window.dashJobMounted = function (el, job) {
     var er = document.createElement('div'); er.className = 'bad'; er.hidden = true;
     go.onclick = function () {
       var v = {}; Object.keys(els).forEach(function (k) { v[k] = els[k].value.trim(); }); er.hidden = true; go.disabled = true; go.textContent = 'Sending…';
-      a.send(v, c, photos).then(function (m) { draftDone(c, 'sent'); msg.cardDone = m; if (msg.todo) { try { act(msg.todo, 'done'); } catch (x) {} } save(); redraw(); }, function (e) { go.disabled = false; go.textContent = a.btn || 'Send'; er.hidden = false; er.textContent = e.message || 'That didn’t send.'; });
+      a.send(v, c, photos).then(function (m) { draftDone(c, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); redraw(); }, function (e) { go.disabled = false; go.textContent = a.btn || 'Send'; er.hidden = false; er.textContent = e.message || 'That didn’t send.'; });
     };
     acts.appendChild(go); acts.appendChild(cp); cbox.appendChild(acts); cbox.appendChild(er);
     var fn = document.createElement('div'); fn.className = 'fine'; fn.textContent = a.foot || ('Nothing is sent until you press Send. ' + a.hint); cbox.appendChild(fn);
