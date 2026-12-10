@@ -177,6 +177,18 @@
     });
   }
 
+  // The dashboard's "View as <name>" picker uses this: open that person's real read-only session (every page re-scoped), not just a re-labelled Summary.
+  // Calls done(false) when it cannot (not a team manager, no unique match) so the dashboard falls back to its own light view.
+  window.bfViewAsName = function (name, done) {
+    var q = String(name || '').trim().toLowerCase(); if (!q) return done(false);
+    api('users').then(function (u) {
+      var ppl = (u && u._status === 200 && u.people) || [];
+      var hit = ppl.filter(function (p) { return !p.disabled && String(p.name || '').trim().toLowerCase().split(/\s+/)[0] === q.split(/\s+/)[0]; });
+      if (hit.length !== 1 || !hit[0].email) return done(false);
+      startViewAs(hit[0].email);
+    }).catch(function () { done(false); });
+  };
+
   // ---------------- Team screen (Contacts > Internal Users) ----------------
   var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', approve_draws: 'Approve draw invoices to send', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
