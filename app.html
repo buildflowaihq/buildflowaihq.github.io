@@ -3083,6 +3083,25 @@ window.dashJobMounted = function (el, job) {
   }
   // ---------- Action cards: the assistant prepares it, you edit and send (nothing goes out until you press Send) ----------
   // An email draft is kept on the server until it is sent or discarded here (so it can be found again and nudged after 24h). Silent on failure.
+  // After an email really goes out, look for it in the sender's Sent folder (read-only, own mail) and say so: "Confirmed in your Sent folder at 3:12 PM", or warn when it cannot be found.
+  function confirmSent(msg) {
+    try {
+      var c = msg && msg.card; if (!c || (c.type !== 'email' && c.type !== 'message') || !/^Sent to /.test(String(msg.cardDone || ''))) return;
+      var v = Object.assign({ to: (c.to && c.to.map ? c.to.map(function (x) { return x.email; }).join(',') : c.to) || '', subject: c.subject || '' }, msg.edits || {});
+      var to = String(v.to || '').split(/[,;\s]+/).filter(Boolean); if (!to.length || !v.subject) return;
+      var since = new Date(Date.now() - 90000).toISOString(), tries = 0, base = msg.cardDone;
+      (function go() {
+        tries++;
+        fetch(CHAT + '/api/maildraft/verify', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, subject: v.subject, since: since }) })
+          .then(function (r) { return r.json(); }).then(function (r) {
+            if (r && r.found) { msg.cardDone = base + ' \u2713 Confirmed in ' + r.where + ' at ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; save(); redraw(); }
+            else if (r && r.ok === false) { return; }
+            else if (tries < 4) setTimeout(go, 9000);
+            else { msg.cardDone = base + ' I could not find it in your Sent folder yet. Check it before you rely on it.'; save(); redraw(); }
+          }).catch(function () { });
+      })();
+    } catch (e) { }
+  }
   function draftDone(c, st, err) { try { if (c && c.draftId) fetch(CHAT + '/api/maildraft/done', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.draftId, status: st, error: err ? String(err).slice(0, 200) : undefined }) }).catch(function () { }); } catch (e) { } }
   var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
@@ -3576,7 +3595,7 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return Promise.resolve(a.send(v, card, x.photos, x)).catch(function (e) { draftDone(msg.card, 'failed', e && e.message); throw e; }); },   // a Send that fails is remembered on the draft (why, and how many tries)
-      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); confirmSent(msg); },
       onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
