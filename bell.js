@@ -5,6 +5,7 @@
   var FIN = 'https://kdb-finance.mekovacs22.workers.dev', q = new URLSearchParams(location.search), S = { items: [], unread: 0, open: false, msg: {}, pend: [], pmsg: {}, focus: q.get('bell') === '1' ? (q.get('job') || '') + ':' + (q.get('thread') || '') : '' };   // ?bell=1&job=..&thread=.. (a phone alert or email link) opens this panel on that exact comment or message
   var MONEY_CATS = { bill: 1, change_order: 1, invoice: 1 };   // money alerts get their own color so they stand out from messages and schedule
   function dupOfPending(it) { return /\.intake$/.test(it.type || '') && S.pend.some(function (p) { return p.id === it.ref; }); }   // the card above already says it
+  function isTest(it) { return /^zz-/.test(String(it.job || '')); }   // test-job alerts (role checks, portal tests) are kept out of the bell so real alerts are not buried; "Show" brings them back
   function isMoney(it) { return !!(MONEY_CATS[it.cat] || /^(bill|co|invoice)\./.test(it.type || '')); }
   function st(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function tok() { return q.get('k') || st('abf_k') || ''; }
@@ -74,6 +75,7 @@
       });
       h += '</div>';
     }
+    if (S.hiddenTest) h += '<p><small>' + S.hiddenTest + ' test alert' + (S.hiddenTest === 1 ? '' : 's') + ' hidden. <button type="button" data-x="showtest">Show</button></small></p>';
     if (!S.items.length && !S.pend.length) h += '<p style="opacity:.7">' + (S.err ? esc(S.err) : 'Nothing urgent. Money waiting for your OK, payments, change order signatures and security alerts show up here.' + (S.who && S.who.name ? ' Signed in as ' + S.who.name + (S.who.role ? ' (' + S.who.role + ')' : '') + '.' : '')) + '</p>';
     S.items.slice(0, 40).forEach(function (it, i) {
       if (dupOfPending(it)) return;
@@ -100,6 +102,7 @@
     if (!b) { if (e.target.id === 'bellPanel') { S.open = false; draw(); } return; }
     var x = b.getAttribute('data-x'), it = S.items[Number(b.getAttribute('data-i'))];
     if (x === 'close') { S.open = false; return draw(); }
+    if (x === 'showtest') { S.showTest = true; return refresh(); }
     if (x === 'cq') {
       var cp = S.pend[Number(b.getAttribute('data-i'))], op = cp && (cp.options || [])[Number(b.getAttribute('data-o'))]; if (!cp || !op) return;
       b.disabled = true;
@@ -141,7 +144,7 @@
   function refresh() {
     if (!tok()) return Promise.resolve();
     return call(NOTIFY, '/api/notify/inbox?limit=50').then(function (d) {
-      if (d._status === 200) { S.items = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.unread = d.unread || 0; S.who = d.who || S.who; S.err = ''; }
+      if (d._status === 200) { var all = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.items = S.showTest ? all : all.filter(function (i) { return !isTest(i); }); S.hiddenTest = all.length - S.items.length; S.unread = S.items.filter(function (i) { return !i.read; }).length; S.who = d.who || S.who; S.err = ''; }
       else { S.err = d._status === 401 ? 'Sign in with your own login to get notifications.' : ''; }
       badge(); if (S.focus && !S.focusDone && S.items.length) { S.focusDone = true; S.open = true; }   // opened from a phone alert: show the panel now
       if (S.open) { draw(); var f = document.querySelector('#bellPanel .bi.focus'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center' }); }
