@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612100655', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612100720', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612100655";
+(function(){var BUILD="202612100720";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1418,9 +1418,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function roleOf() { return String(window.__bfRole || '').toLowerCase(); }
   function isSub() { return !!(DATA.me && DATA.me.trade) || roleOf() === 'sub'; }
   function isField() { return roleOf() === 'field'; }
-  function noMoney() { return isSub() || isField(); }
+  function isPm() { return roleOf() === 'pm'; }   // project manager: schedule and job work, no money screens (the see-money switch is off by default)
+  function noMoney() { return isSub() || isField() || isPm(); }
   var SUB_NO = /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/;
-  var FIELD_NO = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|ctven|ctint|ctcl)$/;
+  var FIELD_NO = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|ctven|ctint|ctcl)$/, PM_NO = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|ctven|ctint|ctcl)$/;
   // Web meeting button: Michael (as before) and any staff login whose role allows it (setting schedule_meetings, per client and per person). Never subs.
   function canMeet() { var r = roleOf(); if (!r || r === 'sub') return false; if (DATA.me && DATA.me.trade) return false; var p = window.__bfPerms || {}; return p.schedule_meetings !== false; }
   function meetOn() { if (S.real && !S.ro && canMeet()) { S.real.lead = true; S.lead = true; } }
@@ -1431,7 +1432,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (BOOT && Date.now() - BOOT.t > 30000) BOOT = null;
     if (BOOT && S.view !== 'list' && S.view !== 'all' && S.view === BOOT.job) { S.page = BOOT.page; BOOT = null; }
     var pg = S.view === 'list' ? 'list' : (S.page || 'summary');
-    if ((isField() && FIELD_NO.test(pg)) || (isSub() && SUB_NO.test(pg))) { S.page = 'summary'; return 'summary'; }
+    if ((isField() && FIELD_NO.test(pg)) || (isPm() && PM_NO.test(pg)) || (isSub() && SUB_NO.test(pg))) { S.page = 'summary'; return 'summary'; }
     return pg;
   }
   // ---- Layout: phone or desktop, auto by screen width, person can override (remembered) ----
@@ -1462,7 +1463,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function navGroups() {
     var sub = isSub();
     var groups = [].concat([['Jobs', ['summary', 'det', 'fin', 'list', 'map']], ['Project Management', ['sched', 'logs', 'todos', 'co', 'sel', 'war', 'tc', 'plans', 'upd', 'subm', 'notes']], ['Files', ['docs', 'photos', 'vid']], ['Messaging', ['comments', 'msgs', 'rfi', 'nh', 'sur']], ['Financial', ['fbids', 'fest', 'fpo', 'fbills', 'fbud', 'finv', 'fpay']], ['Contacts', ['ctint', 'ctven', 'ctcl']]]);
-    var ok = function (p) { return !(sub && /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/.test(p)) && !(isField() && FIELD_NO.test(p)); };
+    var ok = function (p) { return !(sub && /^(sched|co|sel|fin|fbids|fest|fpo|fbills|fbud|finv|fpay|rfi|war|tc|plans|upd|subm|ctven|ctint|ctcl)$/.test(p)) && !(isField() && FIELD_NO.test(p)) && !(isPm() && PM_NO.test(p)); };
     return groups.map(function (g) { return [g[0], g[1].filter(ok).filter(function (p) { return !NS[p]; })]; }).filter(function (g) { return g[1].length; });
   }
   window.dashNav = function () { return navGroups().map(function (g) { return { name: g[0], pages: g[1].map(function (p) { return { id: p, label: PG[p] }; }) }; }); };
@@ -1619,7 +1620,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'notes') return allHead('Site notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
-    if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
+    if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || isPm() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
     if (p === 'msgs' || p === 'comments') return allHead(PG[p], 'All jobs') + feedHtml(p, ids);
     return allHead(PG[p], 'Pick a job') + needJob(p);
   }
@@ -1699,7 +1700,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       fld('name', 'Job name', j.name) + fld('addr', 'Street address', j.addr) + fld('city', 'City', j.city) + fld('zip', 'Zip code', j.zip) +
       fld('stage', 'Stage (shown on the job)', j.stage) +
       '<label class="jd-f"><span>Status</span><select id="jd-status" data-o="' + esc(cur) + '">' + st.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-      fld('prefix', 'Prefix', d.prefix) + fld('price', 'Contract price', d.price, '$0.00') + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
+      fld('prefix', 'Prefix', d.prefix) + (noMoney() ? '' : fld('price', 'Contract price', d.price, '$0.00')) + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
       fld('pstart', 'Projected start', d.pstart) + fld('astart', 'Actual start', d.astart) + fld('pend', 'Projected completion', d.pend) + fld('aend', 'Actual completion', d.aend) + fld('color', 'Schedule color', d.color || j.color) +
       '</div>' + clientRowsHtml(j) + '<h3>Project manager</h3><div class="jd-g"><label class="jd-f"><span>Name</span><input id="jd-pmname" list="jd-pmlist" value="' + esc(pm.name) + '" placeholder="Pick or type a name" autocomplete="off"></label><datalist id="jd-pmlist">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       fld('pmphone', 'Phone (shown to the client)', pm.phone, '', 'tel') + fld('pmemail', 'Email', pm.email, '', 'email') + '</div>' +
@@ -1711,7 +1712,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var st = j.presale ? 'Presale' : j.closed ? 'Closed' : 'Open';
     if (S.jdEdit === j.id && canEditJob()) return jobEditHtml(j);
     var pm = pmOf(j), edit = canEditJob() ? '<button type="button" class="dk-chip" data-jdedit="' + esc(j.id) + '">Edit</button>' : '';
-    return '<section class="card"><div class="ch"><h2>Job information</h2>' + edit + '</div><dl class="kv">' + row('Prefix', d.prefix) + row('Status', d.status || st) + row('Contract price', d.price) + row('Type', d.type) + row('Contract type', d.contract) + row('Project manager', pm.name ? pm.name + (pm.phone ? ' · ' + pm.phone : '') : '') + '</dl></section>' +
+    return '<section class="card"><div class="ch"><h2>Job information</h2>' + edit + '</div><dl class="kv">' + row('Prefix', d.prefix) + row('Status', d.status || st) + (noMoney() ? '' : row('Contract price', d.price)) + row('Type', d.type) + row('Contract type', d.contract) + row('Project manager', pm.name ? pm.name + (pm.phone ? ' · ' + pm.phone : '') : '') + '</dl></section>' +
       '<section class="card"><div class="ch"><h2>Schedule</h2></div><dl class="kv">' + row('Projected start', d.pstart) + row('Actual start', d.astart) + row('Projected completion', d.pend) + row('Actual completion', d.aend) + row('Schedule color', d.color) + row('Work days', d.work || 'Monday, Tuesday, Wednesday, Thursday, Friday') + '</dl></section>';
   }
   function ctHead(t) { return '<div class="dk-top"><div><h1>' + t + '</h1></div></div>'; }
@@ -2475,17 +2476,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612100655">
-<script src="askmd.js?v=202612100655"></script>
-<script src="auth.js?v=202612100655"></script>
-<script src="bell.js?v=202612100655"></script>
-<script src="bugs.js?v=202612100655"></script>
+<link rel="stylesheet" href="finance.css?v=202612100720">
+<script src="askmd.js?v=202612100720"></script>
+<script src="auth.js?v=202612100720"></script>
+<script src="bell.js?v=202612100720"></script>
+<script src="bugs.js?v=202612100720"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612100655"></script>
+<script src="phoneshell.js?v=202612100720"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612100655"></script>
-<script src="finance.js?v=202612100655"></script>
+<script src="entry-confirm.js?v=202612100720"></script>
+<script src="finance.js?v=202612100720"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
