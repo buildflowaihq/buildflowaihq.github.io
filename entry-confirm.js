@@ -148,7 +148,7 @@
     invoice: {
       review: 'full', area: 'Invoices', noun: 'Invoice', verb: 'New', confirm: 'Create draft invoice', twoStep: true, clientTab: true,
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'note', l: 'Description', v: c.note, area: 1 }]; },
-      effects: function (c, v, cfg) { return ['Creates a DRAFT invoice for ' + money(v.amount) + ' on ' + esc(c.jobName || c.job) + ' in QuickBooks.', 'Nothing goes to the client' + (cfg.holdClientSends ? ' (client sends are switched off)' : '') + '. No card is charged.']; },
+      effects: function (c, v, cfg) { return ['Creates a DRAFT invoice for ' + money(v.amount) + ' on ' + esc(c.jobName || c.job) + ' in BuildFlow for Kyle or Mary to review.', 'Nothing goes to the client' + (cfg.holdClientSends ? ' (client sends are switched off)' : '') + '. No card is charged.']; },
       client: function (c, v, cfg) { return '<h4>Invoice</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.note) + '</p><table><tr class="t"><td>Amount due</td><td class="r">' + money(v.amount) + '</td></tr></table><p class="m">Due ' + fmtDate(v.due) + '</p>'; }
     },
     po: {
