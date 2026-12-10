@@ -82,7 +82,7 @@
     meeting: {
       review: 'quick', area: 'Calendar', noun: 'Meeting', verb: 'New', confirm: 'Send invite',
       fields: function (c) { return [{ k: 'title', l: 'Title', v: c.title }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'time', l: 'Time', v: c.time, type: 'time', half: 1 }, { k: 'minutes', l: 'Minutes', v: String(c.minutes || 30), type: 'number', half: 1 }, { k: 'attendees', l: 'Who (emails)', v: (c.attendees || []).map(function (x) { return x.email; }).join(', ') }, { k: 'note', l: 'Note', v: c.note || '', area: 1 }]; },
-      effects: function (c, v) { return ['Puts the meeting on the calendars for ' + fmtDate(v.date) + ' at ' + esc(v.time) + ' and emails the invite.']; }
+      effects: function (c, v) { var who = String(v.attendees || '').split(/[,;\s]+/).filter(Boolean); return ['<b>' + esc(v.title || 'Meeting') + '</b> on ' + (v.date ? fmtDate(v.date) : 'no date yet') + ' at ' + (esc(v.time) || 'no time yet') + ' for ' + (Number(v.minutes) || 30) + ' minutes, with ' + (who.length ? esc(who.join(', ')) : 'nobody yet (tap Edit details and add who it is for)') + '. Sends the invite with a Google Meet link and puts it on the calendars.']; }
     },
     estimate: {
       review: 'full', area: 'Estimates', noun: 'Estimate', verb: 'New', confirm: 'Finalize estimate', twoStep: true, clientTab: true,
