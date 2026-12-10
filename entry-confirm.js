@@ -66,7 +66,7 @@
     email: {
       review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
-      effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from BuildFlowAI in your name to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'An address that is not on the approved list is saved as a draft in Gmail instead of sending.']; },
+      effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from your own email address to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'It lands in your Sent folder, and I check it is there after sending.']; },
       client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
     },
     invite: {
@@ -84,7 +84,7 @@
     meeting: {
       review: 'quick', area: 'Calendar', noun: 'Meeting', verb: 'New', confirm: 'Send invite',
       fields: function (c) { return [{ k: 'title', l: 'Title', v: c.title }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'time', l: 'Time', v: c.time, type: 'time', half: 1 }, { k: 'minutes', l: 'Minutes', v: String(c.minutes || 30), type: 'number', half: 1 }, { k: 'attendees', l: 'Who (emails)', v: (c.attendees || []).map(function (x) { return x.email; }).join(', ') }, { k: 'note', l: 'Note', v: c.note || '', area: 1 }]; },
-      effects: function (c, v) { return ['Puts the meeting on the calendars for ' + fmtDate(v.date) + ' at ' + esc(v.time) + ' and emails the invite.']; }
+      effects: function (c, v) { var who = String(v.attendees || '').split(/[,;\s]+/).filter(Boolean); return ['<b>' + esc(v.title || 'Meeting') + '</b> on ' + (v.date ? fmtDate(v.date) : 'no date yet') + ' at ' + (esc(v.time) || 'no time yet') + ' for ' + (Number(v.minutes) || 30) + ' minutes, with ' + (who.length ? esc(who.join(', ')) : 'nobody yet (tap Edit details and add who it is for)') + '. Sends the invite with a Google Meet link and puts it on the calendars.']; }
     },
     estimate: {
       review: 'full', area: 'Estimates', noun: 'Estimate', verb: 'New', confirm: 'Finalize estimate', twoStep: true, clientTab: true,

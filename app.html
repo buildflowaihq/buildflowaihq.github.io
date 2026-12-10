@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612100620', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612100630', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612100620";
+(function(){var BUILD="202612100630";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2475,17 +2475,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612100620">
-<script src="askmd.js?v=202612100620"></script>
-<script src="auth.js?v=202612100620"></script>
-<script src="bell.js?v=202612100620"></script>
-<script src="bugs.js?v=202612100620"></script>
+<link rel="stylesheet" href="finance.css?v=202612100630">
+<script src="askmd.js?v=202612100630"></script>
+<script src="auth.js?v=202612100630"></script>
+<script src="bell.js?v=202612100630"></script>
+<script src="bugs.js?v=202612100630"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612100620"></script>
+<script src="phoneshell.js?v=202612100630"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612100620"></script>
-<script src="finance.js?v=202612100620"></script>
+<script src="entry-confirm.js?v=202612100630"></script>
+<script src="finance.js?v=202612100630"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3088,7 +3088,26 @@ window.dashJobMounted = function (el, job) {
   }
   // ---------- Action cards: the assistant prepares it, you edit and send (nothing goes out until you press Send) ----------
   // An email draft is kept on the server until it is sent or discarded here (so it can be found again and nudged after 24h). Silent on failure.
-  function draftDone(c, st) { try { if (c && c.draftId) fetch(CHAT + '/api/maildraft/done', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.draftId, status: st }) }).catch(function () { }); } catch (e) { } }
+  // After an email really goes out, look for it in the sender's Sent folder (read-only, own mail) and say so: "Confirmed in your Sent folder at 3:12 PM", or warn when it cannot be found.
+  function confirmSent(msg) {
+    try {
+      var c = msg && msg.card; if (!c || (c.type !== 'email' && c.type !== 'message') || !/^Sent to /.test(String(msg.cardDone || ''))) return;
+      var v = Object.assign({ to: (c.to && c.to.map ? c.to.map(function (x) { return x.email; }).join(',') : c.to) || '', subject: c.subject || '' }, msg.edits || {});
+      var to = String(v.to || '').split(/[,;\s]+/).filter(Boolean); if (!to.length || !v.subject) return;
+      var since = new Date(Date.now() - 90000).toISOString(), tries = 0, base = msg.cardDone;
+      (function go() {
+        tries++;
+        fetch(CHAT + '/api/maildraft/verify', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, subject: v.subject, since: since }) })
+          .then(function (r) { return r.json(); }).then(function (r) {
+            if (r && r.found) { msg.cardDone = base + ' \u2713 Confirmed in ' + r.where + ' at ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; save(); redraw(); }
+            else if (r && r.ok === false) { return; }
+            else if (tries < 4) setTimeout(go, 9000);
+            else { msg.cardDone = base + ' I could not find it in your Sent folder yet. Check it before you rely on it.'; save(); redraw(); }
+          }).catch(function () { });
+      })();
+    } catch (e) { }
+  }
+  function draftDone(c, st, err) { try { if (c && c.draftId) fetch(CHAT + '/api/maildraft/done', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.draftId, status: st, error: err ? String(err).slice(0, 200) : undefined }) }).catch(function () { }); } catch (e) { } }
   var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
@@ -3104,6 +3123,7 @@ window.dashJobMounted = function (el, job) {
             if (r.ok) return 'Sent to ' + to.join(', ') + (r.attached ? ' with ' + r.attached + ' file' + (r.attached > 1 ? 's' : '') + ' attached' : '') + (r.linked ? ' (' + r.linked + ' link' + (r.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
             if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
             if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
+            if (r.error === 'no_own_mailbox') throw new Error('You have no company mailbox to send from yet, so nothing was sent. Tell BuildFlow and it will be set up.');
             throw new Error('That didn\u2019t send. Nothing went out. Try again in a moment.');
           });
       }
@@ -3364,23 +3384,37 @@ window.dashJobMounted = function (el, job) {
     });
   }
   try { redraw(); } catch (e) {}
-  var BFC_CFG = { holdClientSends: true, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
-  try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; } }).catch(function () {}); } catch (_) {}
+  var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
+  try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
     ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function (d) { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.' + (d && d.slow ? ' (The tracker is slow right now; it will show up shortly.)' : ''); }); } };
   });
+  // "Team", "everyone", "Sam", "Kyle and Sam" -> addresses from the team list the app already holds (never guesses; an unknown word stays and fails the address check)
+  function recipientsFrom(raw) {
+    var out = [], mine = String((window.__bfMe && window.__bfMe.email) || '').toLowerCase();
+    String(raw || '').split(/[,;\n]+|\s+and\s+/i).forEach(function (t) {
+      t = t.trim(); if (!t) return;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) { out.push(t); return; }
+      var k = t.toLowerCase().replace(/^the\s+/, '');
+      if (/^(team|everyone|everybody|all|staff|office)$/.test(k)) { (TEAM || []).forEach(function (m) { if (m.email && String(m.email).toLowerCase() !== mine) out.push(m.email); }); return; }
+      var hit = (TEAM || []).filter(function (m) { var n = String(m.name || '').toLowerCase(); return n === k || n.split(' ')[0] === k; });
+      if (hit.length === 1) out.push(hit[0].email); else t.split(/\s+/).forEach(function (w) { if (w) out.push(w); });
+    });
+    return out.filter(function (e, i) { return out.indexOf(e) === i; });
+  }
   ACT.message = {   // message pop-up: team and sub messages email out (held to approved addresses) and land in the job thread; anything to a client stays a draft until client sends are switched on
     send: function (v, c, photos, x) {
-      var held = (x && x.hold) || v.audience === 'client';
+      var held = !!(x && x.hold);   // held only when the company's own setting (holdClientSends) says so; a person's tap on Send is the approval (Michael 12/10)
       if (held) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. Save this as a DRAFT message to the CLIENT on ' + (c.jobName || c.job) + ' and do not send it: ' + JSON.stringify(v); return fileRequest(txt, []).then(function () { return 'Saved as a draft. Nothing was sent to the client.'; }); }
-      var to = String(v.to || '').split(/[,;\s]+/).filter(Boolean);
-      if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to as full email addresses.'));
+      var to = recipientsFrom(v.to);   // names and "team" become the team's real addresses; anything else must be a full address
+      if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to: a name from your team, "team", or full email addresses.'));
       if (!String(v.subject || '').trim() || !String(v.body || '').trim()) return Promise.reject(new Error('Add a subject and a message.'));
       return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: [] } }) }).then(function (r) { return r.json(); }).then(function (r) {
         if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
         if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
+            if (r.error === 'no_own_mailbox') throw new Error('You have no company mailbox to send from yet, so nothing was sent. Tell BuildFlow and it will be set up.');
         if (!r.ok) throw new Error('That didn\u2019t send. Nothing went out. Try again in a moment.');
         try { fetch(CHAT + '/api/dash/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, title: v.subject, to: to.join(', '), body: v.body, audience: v.audience }) }).catch(function () {}); } catch (e) {}
         return 'Sent to ' + to.join(', ') + '.';
@@ -3580,8 +3614,8 @@ window.dashJobMounted = function (el, job) {
       readPhotos: function (fs) { return Promise.all(fs.map(shrink)); },
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
-      execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return a.send(v, card, x.photos, x); },
-      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); },
+      execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return Promise.resolve(a.send(v, card, x.photos, x)).catch(function (e) { draftDone(msg.card, 'failed', e && e.message); throw e; }); },   // a Send that fails is remembered on the draft (why, and how many tries)
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); confirmSent(msg); },
       onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.

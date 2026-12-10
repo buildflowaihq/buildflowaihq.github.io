@@ -1,6 +1,6 @@
 {
   "client": "kdb",
-  "holdClientSends": true,
+  "holdClientSends": false,
   "brand": {
     "name": "Kovacs Design Build",
     "approver": "Kyle Kovacs"
