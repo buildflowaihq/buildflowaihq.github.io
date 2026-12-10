@@ -412,8 +412,8 @@
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
     if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
-    if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank. When it does, tap Funds cleared. There is no need to record the payment separately.</div>' + (S.cfg.can_approve ? '<button class="bf-btn" type="button" data-bf-act="confirm_payment">Funds cleared</button>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
-    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 && !r.pending_payment ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref"><button class="bf-btn" type="submit">Record payment</button></form>' : '');
+    if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank. When it does, tap Funds cleared. There is no need to record the payment separately.</div>' + (S.cfg.can_approve ? '<form class="bf-form" data-bf-clear="1">' + proofBox(r.pending_payment.amount, '') + '<button class="bf-btn" type="submit">Funds cleared</button></form>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
+    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 && !r.pending_payment ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref">' + proofBox(r.totals.balance, '') + '<button class="bf-btn" type="submit">Record payment</button></form>' : '');
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
@@ -478,6 +478,17 @@
   function commentsBox(r) {
     return '<h4>Comments</h4>' + ((r.comments || []).length ? '<ul class="bf-hist">' + r.comments.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments yet. These are for your team only.</p>') +
       '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add a comment for the team" required><button class="bf-btn alt" type="submit">Post</button></form>';
+  }
+  // Proof that the money is in the bank (bank-feed date, amount, description). Required only when the client setting payment_proof.enforce is on.
+  function proofOn() { return !!(S.cfg && S.cfg.settings && S.cfg.settings.payment_proof && S.cfg.settings.payment_proof.enforce); }
+  function proofBox(amount, date) {
+    var req = proofOn() ? ' required' : '';
+    return '<fieldset class="bf-proof"><legend>Proof it is in the bank' + (proofOn() ? '' : ' (recommended)') + '</legend><div class="bf-note">Copy the line from the QuickBooks bank feed that shows this money.</div><input name="pdate" type="date" aria-label="Bank-feed date" value="' + esc(date || ymd(new Date())) + '"' + req + '><input name="pamount" inputmode="decimal" aria-label="Bank-feed amount" placeholder="Bank-feed amount" value="' + esc(amount == null ? '' : amount) + '"' + req + '><input name="pdesc" aria-label="Bank-feed description" placeholder="Bank-feed description" maxlength="200"' + req + '></fieldset>';
+  }
+  function readProof(f) {
+    var d = f.pdate && f.pdate.value, a = f.pamount && f.pamount.value, t = f.pdesc && f.pdesc.value.trim();
+    if (!d && !a && !t) return null;
+    return { date: d, amount: a, description: t };
   }
   function payTable(rows, act, idf) {
     if (!rows || !rows.length) return '<p class="dk-empty">None recorded yet.</p>';
@@ -736,8 +747,13 @@
       e.preventDefault(); var vb = {}; ['id', 'name', 'trade', 'email', 'phone', 'insurance_expires', 'workers_comp_expires', 'payment_method', 'trade_agreement', 'notes'].forEach(function (n) { vb[n] = f[n].value.trim(); }); vb.w9_on_file = f.w9_on_file.checked; vb.contacts = f.contacts.value.split('\n').map(function (l) { var p = l.split(',').map(function (x) { return x.trim(); }); return { name: p[0] || '', role: p[1] || '', phone: p[2] || '', email: p[3] || '' }; }).filter(function (c) { return c.name || c.phone || c.email; }); if (!vb.id) delete vb.id;
       call('POST', 'vendor/save', vb).then(function (r) { if (!r.ok) return flash(r.error, true); S.vEdit = null; flash('Saved ' + r.vendor.name + '.'); load(); }); return;
     }
+    if (f.hasAttribute('data-bf-clear')) {
+      e.preventDefault(); var cp = readProof(f), cr = S.ed.rec;
+      if (!confirm('Confirm the money has reached the bank? This records ' + money(cr.pending_payment ? cr.pending_payment.amount : 0) + ' as paid.')) return;
+      actCall(S.ed.kind, 'confirm_payment', cp ? { proof: cp } : {}).then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); return;
+    }
     if (f.hasAttribute('data-bf-pay')) {
-      e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value };
+      e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value }; if (kind === 'payment') { var pr = readProof(f); if (pr) body.proof = pr; }
       var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
       actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
