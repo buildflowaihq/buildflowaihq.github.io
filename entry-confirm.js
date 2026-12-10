@@ -40,7 +40,7 @@
     },
     schedadd: {
       review: 'quick', area: 'Schedule', noun: 'Schedule item', verb: 'New', confirm: 'Add to schedule',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'title', l: 'Title', v: c.title }, { k: 'start', l: 'Start', v: c.start, type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), type: 'number', half: 1 }, { k: 'assignees', l: 'Assigned to (names, comma between)', v: (c.assignees || []).join(', ') }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }]; },
       effects: function (c, v) { return ['Adds “' + esc(v.title) + '” to the job’s schedule starting ' + fmtDate(v.start) + ' for ' + esc(v.days) + ' work day(s) (weekends skipped).', 'Shows on the calendar and the agenda. Activity feed records it.'].concat(wkWarn(v.start)); },
       valid: function (v) { return !v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start) ? 'Add a title and a start date.' : ''; }
     },
