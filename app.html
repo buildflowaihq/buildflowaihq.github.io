@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612102030', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612102100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612102030";
+(function(){var BUILD="202612102100";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2476,17 +2476,17 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612102030">
-<script src="askmd.js?v=202612102030"></script>
-<script src="auth.js?v=202612102030"></script>
-<script src="bell.js?v=202612102030"></script>
-<script src="bugs.js?v=202612102030"></script>
+<link rel="stylesheet" href="finance.css?v=202612102100">
+<script src="askmd.js?v=202612102100"></script>
+<script src="auth.js?v=202612102100"></script>
+<script src="bell.js?v=202612102100"></script>
+<script src="bugs.js?v=202612102100"></script>
 <script src="workweek.js?v=1"></script>
-<script src="phoneshell.js?v=202612102030"></script>
+<script src="phoneshell.js?v=202612102100"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612102030"></script>
-<script src="finance.js?v=202612102030"></script>
+<script src="entry-confirm.js?v=202612102100"></script>
+<script src="finance.js?v=202612102100"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3153,8 +3153,10 @@ window.dashJobMounted = function (el, job) {
       title: 'Schedule change', btn: 'Apply', foot: 'Nothing changes on the schedule until you press Apply. Items that depend on this one move with it.', hint: '',
       fields: function (c) {
         var ch = (c.changes || []).map(function (x) { return (x.title || x.id) + ': ' + (x.from || '?') + ' → ' + (x.to || '?'); }).join('\n');
-        return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'item', l: 'Item', v: c.title || '', ro: 1 }, { k: 'start', l: 'New start', v: c.to || '', ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from || '', ro: 1, half: 1 },
-          { k: 'chg', l: 'Everything that would shift (' + (c.changes || []).length + ')', v: ch, area: 1, ro: 1 }].concat(nzA(c.needsApproval) ? [{ k: 'ap', l: 'Needs an owner OK', v: 'This move needs approval from an owner (Kyle or Mary).', ro: 1 }] : []).concat(nzA(c.held) ? [{ k: 'hd', l: 'Held', v: String(typeof c.held === 'string' ? c.held : JSON.stringify(c.held)), ro: 1 }] : []);
+        var base = [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'item', l: 'Item', v: c.title || '', ro: 1 }, { k: 'start', l: 'New start', v: c.to || '', ro: 1, half: 1 }, { k: 'was', l: 'Was', v: c.from || '', ro: 1, half: 1 }];
+        if (wkendNote(c.to)) base.push({ k: 'wk', l: 'Heads up', v: wkendNote(c.to), ro: 1 });
+        base.push({ k: 'chg', l: 'Everything that would shift (' + (c.changes || []).length + ')', v: ch, area: 1, ro: 1 });
+        return base.concat(nzA(c.needsApproval) ? [{ k: 'ap', l: 'Needs an owner OK', v: 'This move needs approval from an owner (Kyle or Mary).', ro: 1 }] : []).concat(nzA(c.held) ? [{ k: 'hd', l: 'Held', v: String(typeof c.held === 'string' ? c.held : JSON.stringify(c.held)), ro: 1 }] : []);
       },
       send: function (v, c) {
         var go = function () { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'move', job: c.job, id: c.id, start: (v && /^\d{4}-\d\d-\d\d$/.test(v.start || '')) ? v.start : c.to }) })
@@ -3166,7 +3168,7 @@ window.dashJobMounted = function (el, job) {
     },
     schedadd: {
       title: 'New schedule item', btn: 'Add to schedule', foot: 'Adds the item to the job’s schedule when you press the button.', hint: '',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'assignees', l: 'Assigned to (names, comma between)', v: (c.assignees || []).join(', ') }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]; },
+      fields: function (c) { return (wkendNote(c.start) ? [{ k: 'wk', l: 'Heads up', v: wkendNote(c.start), ro: 1 }] : []).concat([{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1 }, { k: 'title', l: 'Title', v: c.title || '' }, { k: 'start', l: 'Start', v: c.start || '', type: 'date', half: 1 }, { k: 'time', l: 'Start time (optional)', v: c.time || '', type: 'time', half: 1 }, { k: 'days', l: 'Work days', v: String(c.workDays || 1), half: 1 }, { k: 'assignees', l: 'Assigned to (names, comma between)', v: (c.assignees || []).join(', ') }, { k: 'notes', l: 'Notes', v: c.notes || '', area: 1 }]); },
       send: function (v, c) {
         if (!v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start)) return Promise.reject(new Error('Add a title and a start date.'));
         return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'add', job: c.job, title: v.title, start: v.start, time: /^\d\d:\d\d$/.test(v.time || '') ? v.time : undefined, workDays: Number(v.days) || 1, assignees: String(v.assignees || '').split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean), notes: v.notes }) })
@@ -3191,6 +3193,7 @@ window.dashJobMounted = function (el, job) {
       }
     }
   };
+  var wkendNote = function (d) { var m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); if (!m) return ''; var g = new Date(+m[1], m[2] - 1, +m[3]).getDay(); return g === 6 || g === 0 ? 'That date is a ' + (g === 6 ? 'Saturday' : 'Sunday') + '. Change it if the crew is not working weekends.' : ''; };
   var FINW = 'https://kdb-finance.mekovacs22.workers.dev', finPost = function (path, body) { return fetch(FINW + '/api/' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer from finance.' }; }); }); };
   var moneyTxt = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
   ACT.staffinvite = {   // staff login invite: emails the person's one-use sign-in link (7 days). Only after Approve.
