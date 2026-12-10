@@ -28,4 +28,5 @@ jobs:
       - run: node test/smoke/oldkey.mjs
       - run: node test/smoke/googlemode.mjs
       - run: node test/smoke/cocard.mjs
+      - run: node test/smoke/proofbox.mjs
       - run: node test/smoke/finrefresh.mjs
