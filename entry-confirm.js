@@ -64,7 +64,7 @@
     email: {
       review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
-      effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from BuildFlowAI in your name to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'An address that is not on the approved list is saved as a draft in Gmail instead of sending.']; },
+      effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from your own email address to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'It lands in your Sent folder, and I check it is there after sending.']; },
       client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
     },
     invite: {

@@ -95,9 +95,9 @@ try {
   check(rec.mail.length === 1 && rec.mail[0].mail.to[0] === 'tony@example.com' && rec.mail[0].mail.subject === 'Delivery Friday', 'sub message is emailed to the typed address');
   check(rec.dash.length === 1 && rec.dash[0].job === 'zz-test-sched' && rec.dash[0].audience === 'subs', 'sent message is recorded in the job thread');
   c = await ask('tell Jaime on the test job tile arrives Friday', 4);
-  check(/not sent|draft/i.test(await c.innerText()), 'client message card says it is a draft and not sent');
-  await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (!rec.filed.length) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
-  check(rec.mail.length === 1 && rec.filed.length === 1 && /DRAFT message to the CLIENT/.test(rec.filed[0].what), 'client message was NOT emailed; saved as a draft request');
+  check(!/not sent/i.test(await c.innerText()), 'client message card no longer says it is held (the person\u2019s own Send is the approval)');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (rec.mail.length < 2) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
+  check(rec.mail.length === 2 && rec.mail[1].mail.to[0] === 'jaime@example.com' && rec.dash.length === 2 && rec.dash[1].audience === 'client', 'client message is emailed from the person and recorded in the job thread as a client message');
   // 4. to-do opens an editable card (does not apply on its own)
   const before = rec.filed.length;
   c = await ask('add a punch item on the test job: touch up paint in hall for Tony', 5);
