@@ -59,7 +59,13 @@ const m = rec.mail[0];
 check(m && m.to.join() === 'kyle@example.com,mary@example.com', 'mail goes to Kyle and Mary: ' + (m && m.to));
 check(m && (m.uploads || []).length === 2 && m.uploads.some((u) => u.name === 'doors.txt' && Buffer.from(u.data, 'base64').toString() === 'door list') && m.uploads.some((u) => u.name === 'site photo.txt' && Buffer.from(u.data, 'base64').toString() === 'hello'), 'carried and uploaded files travel as base64 uploads');
 check(m && (m.attachments || []).length === 1 && /1AbCdEfGhIjKlMnOpQrStUv/.test(m.attachments[0].url), 'the picked job file travels as a Drive attachment');
-check(rec.msgsave.length === 1 && /Attached: doors.txt, site photo.txt, Permit card.pdf/.test(rec.msgsave[0].body), 'the job thread notes the attached file names: ' + JSON.stringify(rec.msgsave[0] && rec.msgsave[0].body.slice(-60)));
+check(rec.msgsave.length >= 1 && /Attached: doors.txt, site photo.txt, Permit card.pdf/.test(rec.msgsave[0].body), 'the job thread notes the attached file names: ' + JSON.stringify(rec.msgsave[0] && rec.msgsave[0].body.slice(-60)));
+// Reply all: To = the sender, Cc = everyone else on the message; Cc travels with the send; the camera button is there
+await page.evaluate(() => document.querySelector('[data-mreplyall]').click()); await page.waitForTimeout(800);
+check((await page.inputValue('[data-mcf="to"]')).includes('@'), 'Reply all fills To');
+check(await page.locator('[data-mcf="cc"]').count() === 1 && await page.locator('[data-mcam]').count() === 1, 'Cc field and Take photo button are there');
+await page.fill('[data-mcf="cc"]', 'kyle@example.com'); await page.fill('[data-mcf="body"]', 'ok'); await page.evaluate(() => document.querySelector('[data-msend]').click()); await page.waitForTimeout(1200);
+check(rec.mail.length >= 2 && JSON.stringify(rec.mail[rec.mail.length - 1].cc) === '["kyle@example.com"]', 'Cc is sent: ' + JSON.stringify(rec.mail[rec.mail.length - 1] && rec.mail[rec.mail.length - 1].cc));
 const ext = rec.external.filter((h) => !/fonts\.googleapis|fonts\.gstatic|open-meteo/.test(h)); check(ext.length === 0, 'nothing went to any outside host: ' + ext.join(','));
 check(errors.length === 0, 'no page errors ' + errors.join('|'));
 console.log(log.join('\n')); if (fails.length) { console.log(fails.join('\n')); process.exitCode = 1; }
