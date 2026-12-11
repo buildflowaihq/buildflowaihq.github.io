@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112350', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612112330";
+(function(){var BUILD="202612112350";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2577,15 +2577,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612112330"></script>
+<script src="auth.js?v=202612112350"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612112330"></script>
-<script src="finance.js?v=202612112330"></script>
+<script src="entry-confirm.js?v=202612112350"></script>
+<script src="finance.js?v=202612112350"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3215,12 +3215,13 @@ window.dashJobMounted = function (el, job) {
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
       title: 'Email draft', files: 1, hint: 'Sends from BuildFlowAI in your name, with the files attached. Replies come to you.',
-      fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject || '' }, { k: 'body', l: 'Message', v: c.body || '', area: 1 }]; },
+      fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'cc', l: 'Cc (optional)', v: (c.cc || []).map(function (x) { return x.email || x; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject || '' }, { k: 'body', l: 'Message', v: c.body || '', area: 1 }]; },
       send: function (v, c) {
+        var ccl = String(v.cc || '').split(/[,;\s]+/).filter(Boolean); if (!ccl.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Check the Cc address.'));
         var to = v.to.split(/[,;\s]+/).filter(Boolean); if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to (a full email address).'));
         if (!v.subject.trim() || !v.body.trim()) return Promise.reject(new Error('Add a subject and a message.'));
         var files = (c.attachments || []).filter(function (f) { return !f.off; }).map(function (f) { return { title: f.title, url: f.url }; });
-        return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files, uploads: (c.__ups && c.__ups.length) ? c.__ups : undefined } }) })
+        return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, cc: ccl.length ? ccl : undefined, subject: v.subject, body: v.body, attachments: files, uploads: (c.__ups && c.__ups.length) ? c.__ups : undefined } }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r.ok && c.job) { try { fetch(CHAT + '/api/dash/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, title: v.subject, to: to.join(', '), body: v.body, audience: c.audience || 'internal' }) }).catch(function () { }); } catch (e) { } }   // filed in the job's Messages with sender, time and Sent, like Buildertrend's correspondence list
             if (r.ok) return 'Sent to ' + to.join(', ') + (r.attached ? ' with ' + r.attached + ' file' + (r.attached > 1 ? 's' : '') + ' attached' : '') + (r.linked ? ' (' + r.linked + ' link' + (r.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
@@ -3800,10 +3801,12 @@ window.dashJobMounted = function (el, job) {
     if (a.files) {   // any file from this computer or phone (Sam's new email with an attachment); held in memory, never saved with the chat
       var uw = document.createElement('div'); uw.style.marginTop = '8px'; var ul = document.createElement('div'); ul.className = 'fine';
       var uf = document.createElement('input'); uf.type = 'file'; uf.multiple = true; uf.hidden = true;
-      var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Attach files'; ub.onclick = function () { uf.click(); };
+      var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Upload'; ub.onclick = function () { uf.click(); };
+      var cb2 = document.createElement('button'); cb2.type = 'button'; cb2.textContent = 'Take photo'; cb2.style.marginLeft = '6px'; var cf2 = document.createElement('input'); cf2.type = 'file'; cf2.accept = 'image/*'; cf2.setAttribute('capture', 'environment'); cf2.hidden = true; cb2.onclick = function () { cf2.click(); };
       var drawUps = function () { ul.textContent = ups.length ? ups.length + ' file' + (ups.length > 1 ? 's' : '') + ' attached: ' + ups.map(function (u) { return u.name; }).join(', ') : ''; };
-      uf.onchange = function () { Promise.all(Array.prototype.slice.call(uf.files, 0, 6).map(function (f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); })).then(function (arr) { var tot = ups.reduce(function (n, u) { return n + u.data.length * 0.75; }, 0); arr.forEach(function (u) { if (ups.length >= 6 || tot + u.data.length * 0.75 > 15 * 1024 * 1024) { ul.textContent = 'Up to 6 files and 15 MB in all.'; return; } ups.push(u); tot += u.data.length * 0.75; }); drawUps(); }, function () { ul.textContent = 'A file could not be read.'; }); };
-      uw.appendChild(ub); uw.appendChild(uf); uw.appendChild(ul); cbox.appendChild(uw);
+      uf.onchange = function () { Promise.all(Array.prototype.slice.call((this && this.files) || uf.files, 0, 6).map(function (f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); })).then(function (arr) { var tot = ups.reduce(function (n, u) { return n + u.data.length * 0.75; }, 0); arr.forEach(function (u) { if (ups.length >= 6 || tot + u.data.length * 0.75 > 15 * 1024 * 1024) { ul.textContent = 'Up to 6 files and 15 MB in all.'; return; } ups.push(u); tot += u.data.length * 0.75; }); drawUps(); }, function () { ul.textContent = 'A file could not be read.'; }); };
+      uw.appendChild(ub); uw.appendChild(cb2); uw.appendChild(uf); uw.appendChild(cf2); uw.appendChild(ul); cbox.appendChild(uw);
+      cf2.onchange = function () { uf.onchange.call({ files: cf2.files }); };
     }
     var acts = document.createElement('div'); acts.className = 'acts';
     var go = document.createElement('button'); go.type = 'button'; go.className = 'pri'; go.textContent = a.btn || 'Send';
