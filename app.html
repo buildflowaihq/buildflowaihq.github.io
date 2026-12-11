@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120140', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -815,6 +815,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-mh{font-size:12px;opacity:.65;padding:8px 0;border-bottom:1px solid var(--line)}
 .dash .dk-mr{list-style:none;position:relative;padding-left:16px;cursor:pointer}.dash .dk-mr::-webkit-details-marker{display:none}.dash .dk-mr::marker{content:''}.dash .dk-mr::before{content:'\25B8';position:absolute;left:0;top:0;opacity:.6}.dash details[open]>.dk-mr::before{content:'\25BE'}.dash .dk-mh{padding-left:16px}
 .dash .dk-mcard{background:#fff;color:#202124;max-width:760px;border-radius:10px;padding:14px 20px 12px;margin:8px 0 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.dash .dk-mcard .dk-mhd{padding:0 0 8px;border-bottom:1px solid #e3e5e8}.dash .dk-mcard .dk-mhd b{color:#5f6368}.dash .dk-mcard .dk-mbody{padding-left:0;line-height:1.5;color:#202124}.dash .dk-mcard .dk-mnote{margin:6px 0 0;font-size:11px;color:#80868b}.dash .dk-mcard .dk-dm,.dash .dk-mcard .dk-src{color:#5f6368}.dash .dk-mcard a{color:#1a73e8}.dash .dk-mcard .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mcard .dk-chip:hover{background:#f1f3f4}.dash .dk-mcard .dk-bdg-client{background:#e6f4ea;color:#137333}.dash .dk-mcard .dk-bdg-internal,.dash .dk-mcard .dk-bdg-subs{background:#fef7e0;color:#b06000}@media (max-width:640px){.dash .dk-mcard{margin-left:0;padding:12px 14px}}
+.dash .dk-mp2{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}.dash .dk-mlist{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:70vh;overflow-y:auto}.dash .dk-mrow{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;font:inherit}.dash .dk-mrow.on{background:rgba(255,255,255,.07)}.dash .dk-mrl1{display:flex;justify-content:space-between;gap:8px}.dash .dk-mrl1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mdt{opacity:.6;font-size:12px;white-space:nowrap}.dash .dk-mrl2{display:block;margin-top:2px;font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mn{font-size:11px;opacity:.6}.dash .dk-mpane .dk-mcard{margin:0;max-width:760px}.dash .dk-mtt{margin:0 0 8px;font-size:17px}.dash .dk-mone+.dk-mone{border-top:1px solid #e3e5e8;margin-top:12px;padding-top:12px}.dash .dk-mback{display:none;background:none;border:0;color:#1a73e8;font-size:14px;padding:0 0 8px;cursor:pointer}.dash .dk-mpane .dk-mcard .dk-acts{margin-top:12px}@media (max-width:640px){.dash .dk-mp2{grid-template-columns:1fr}.dash .dk-mp2.sel .dk-mlist{display:none}.dash .dk-mp2:not(.sel) .dk-mpane{display:none}.dash .dk-mback{display:block}.dash .dk-mlist{max-height:none}}
 .dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .dk-fh,.dash .dk-fr{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:10px;align-items:baseline}
@@ -949,7 +950,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120140";
+(function(){var BUILD="202612120200";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1372,6 +1373,24 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     t = t.split('\n').filter(function (l) { var x = l.trim(); if (/^\[[^\]]*\bBT\b[^\]]*\]$/.test(x)) { notes.push(x.slice(1, -1)); return false; } return true; }).join('\n').trim();
     return '<p class="dk-mbody">' + esc(t) + '</p>' + (notes.length ? '<p class="dk-mnote">' + esc(notes.join(' · ')) + '</p>' : '');
   }
+  // Two-pane inbox: conversations on the left (newest first), the selected conversation stacked in a white email card on the right. On a phone only one pane shows at a time.
+  function msgKey(m) { var t = String(m.title || '').toLowerCase().trim(), p; do { p = t; t = t.replace(/^\s*(re|fwd?|fw)\s*:\s*/, '').replace(/^new message\s*["“](.*?)["”]\s*$/, '$1').trim(); } while (t !== p); return t.replace(/[^a-z0-9]+/g, ' ').trim() || String(m.mid || m.date || ''); }
+  function msgPerson(v) { return String(v || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim() || 'Unknown'; }
+  function msgCardOne(m) {
+    return '<div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '') + '</div></div>' + msgBodyHtml(m.body);
+  }
+  function msgInboxHtml(id, shown, sub) {
+    var order = [], by = {};
+    shown.forEach(function (m) { var k = msgKey(m); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(m); });   // shown is newest first, so each group's first item is its newest
+    var sel = S.mkey && by[S.mkey] ? S.mkey : order[0], rows = order.map(function (k) {
+      var g = by[k], last = g[0];
+      return '<button type="button" class="dk-mrow' + (k === sel ? ' on' : '') + '" data-msel="' + esc(k) + '"><span class="dk-mrl1"><b>' + esc(msgPerson(last.from)) + '</b><span class="dk-mdt">' + esc(fmtDT(last.date).replace(/, \d{4}/, '')) + '</span></span><span class="dk-mrl2">' + esc(last.title || '(no subject)') + (g.length > 1 ? ' <span class="dk-mn">' + g.length + '</span>' : '') + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(last._a) + '">' + (last._a === 'client' ? 'Client' : esc(AUD[last._a])) + '</span>') + '</span></button>';
+    }).join('');
+    var g = by[sel].slice().reverse(), lastM = g[g.length - 1], ix = shown.indexOf(lastM);
+    var card = '<div class="dk-mcard"><button type="button" class="dk-mback" data-mback="1">&#8249; Messages</button><h3 class="dk-mtt">' + esc(lastM.title || '(no subject)') + '</h3>' + g.map(function (m) { return '<div class="dk-mone">' + msgCardOne(m) + msgFilesHtml(id, m) + '</div>'; }).join('') +
+      (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + ix + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + ix + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + ix + '">Forward</button></div>') + '</div>';
+    return '<div class="dk-mp2' + (S.mkey ? ' sel' : '') + '"><div class="dk-mlist">' + rows + '</div><div class="dk-mpane">' + card + '</div></div>';
+  }
   function msgThreadHtml(id, H, jn) {
     var j = job(id) || { contacts: [] }, sub = isSub();
     var all = (sentLoad(id).concat(H.messages || [])).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });
@@ -1388,9 +1407,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         msgAttachHtml(id, c) + '<div class="dk-acts"><button type="button" class="dk-chip on" data-msend="' + esc(id) + '">Send</button><button type="button" class="dk-chip dk-mic" data-mmic="1" aria-label="Speak your message">Speak</button><button type="button" class="dk-chip" data-mcancel="1">Cancel</button></div><p class="dk-src" data-mhint hidden></p><p class="dk-src">Goes by email from your own address. Replies come back to this thread. Nothing is sent until you press Send.</p></form>';
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
-    var list = shown.length ? '<div class="dk-mh"><span>To</span><span>From</span><span>Subject</span><span>Date Received</span></div><ul class="dk-dl dk-ml">' + shown.map(function (m) {
-      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><div class="dk-mcard"><div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '')) + '</div></div>' + msgBodyHtml(m.body) + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + shown.indexOf(m) + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</div>'+ '</details></li>'; }).join('') + '</ul>'
-      : '<p class="dk-src">No messages here yet.</p>';
+    var list = shown.length ? msgInboxHtml(id, shown, sub) : '<p class="dk-src">No messages here yet.</p>';
     return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
   }
   function fmtDT(v) {
@@ -1995,6 +2012,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-ptab]'))) { S.ptab = b.getAttribute('data-ptab'); render(); return; }
     if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); S.tabUser = 1; render(); return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
+    if ((b = e.target.closest('[data-msel]'))) { S.mkey = b.getAttribute('data-msel'); render(); return; }
+    if (e.target.closest('[data-mback]')) { S.mkey = ''; render(); return; }
     if ((b = e.target.closest('[data-maud]'))) { S.maud = b.getAttribute('data-maud'); render(); return; }
     if ((b = e.target.closest('[data-mfwd]'))) { var fj = job(S.mjob || S.view), fm = (S.mshown || [])[+b.getAttribute('data-mfwd')]; if (!fj || !fm || S.ro) return; var fd = msgFwdDraft(fm, fj); S.mc = fd; render();
       if (fd.fwdFiles.length) { toast('Getting the attached files…'); Promise.all(fd.fwdFiles.map(function (f) { return fetch(S.base + '/api/photo/view?job=' + encodeURIComponent(S.mjob || S.view) + '&id=' + encodeURIComponent(f.id), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { return msgFileB64(new File([bl], f.name || 'file', { type: bl.type })); }); })).then(function (arr) { if (S.mc === fd) { msgAddUps(fd, arr); render(); } }, function () { toast('A file could not be copied. Attach it again with "Attach files".'); }); }
@@ -2588,15 +2607,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120140"></script>
+<script src="auth.js?v=202612120200"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120140"></script>
-<script src="finance.js?v=202612120140"></script>
+<script src="entry-confirm.js?v=202612120200"></script>
+<script src="finance.js?v=202612120200"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
