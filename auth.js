@@ -48,11 +48,12 @@
     var old = document.getElementById('tm-open'); if (old) old.remove();
     var o = document.createElement('div'); o.id = 'tm-open';
     o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px';
-    o.innerHTML = '<div style="background:#faf6ec;color:#1d1d1b;border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;font:16px/1.4 system-ui,-apple-system,sans-serif"><div style="font-weight:600;margin-bottom:6px">' + esc(title || 'Ready') + '</div><div style="font-size:14px;color:#5f6358;margin-bottom:16px">Read-only. Nothing is sent or changed.</div><a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:block;background:#00280f;color:#f2ebdd;border-radius:10px;padding:13px;text-decoration:none;font-weight:600">Open</a><button type="button" style="margin-top:10px;background:none;border:0;color:#5f6358;font:inherit;padding:8px">Close</button></div>';
+    o.innerHTML = '<div style="background:#faf6ec;color:#1d1d1b;border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;font:16px/1.4 system-ui,-apple-system,sans-serif"><div style="font-weight:600;margin-bottom:6px">' + esc(title || 'Ready') + '</div><div style="font-size:14px;color:#5f6358;margin-bottom:16px">Tap Open to view it.</div><a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:block;background:#00280f;color:#f2ebdd;border-radius:10px;padding:13px;text-decoration:none;font-weight:600">Open</a><button type="button" style="margin-top:10px;background:none;border:0;color:#5f6358;font:inherit;padding:8px">Close</button></div>';
     o.querySelector('a').addEventListener('click', function () { setTimeout(function () { o.remove(); }, 300); });
     o.querySelector('button').addEventListener('click', function () { o.remove(); });
     document.body.appendChild(o);
   }
+  window.bfIsIOS = isIOS; window.bfOpenCard = openCard;
   function viewClient(appName, jobId) {
     var w = isIOS() ? null : window.open('', '_blank');
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(appName); })[0] || null; };
