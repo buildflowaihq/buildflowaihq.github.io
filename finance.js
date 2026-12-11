@@ -176,7 +176,7 @@
     var rec = id ? (S.data.bills || []).filter(function (x) { return x.id === id; })[0] : null;
     var b = rec ? JSON.parse(JSON.stringify(rec)) : { title: '', vendor: { name: '' }, cost_code: '', amount: '', bill_date: ymd(new Date()), due_date: '', notes: '', status: 'draft', payments: [], events: [] };
     var m = document.createElement('div'); m.className = 'bf-modal'; document.documentElement.classList.add('bf-lock');
-    var can = S.cfg.can_approve, ro = b.status === 'void' || !!b.imported;
+    var can = S.cfg.can_approve, ro = b.status === 'void';
     function close() { m.remove(); document.documentElement.classList.remove('bf-lock'); }
     function paint() {
       var t = b.totals || { amount: n2(b.amount), paid: 0, remaining: n2(b.amount) };
@@ -700,7 +700,7 @@
     if (t.closest('[data-bf-addsg]')) { (S.ed.rec.signers_planned = S.ed.rec.signers_planned || []).push({ name: '', email: '' }); drawEditor(); return; }
     if ((b = t.closest('[data-bf-delline]'))) { S.ed.rec.lines.splice(+b.dataset.bfDelline, 1); if (!S.ed.rec.lines.length) S.ed.rec.lines.push(blankLine(S.ed.kind)); drawEditor(); return; }
     if (t.closest('[data-bf-addco]')) {
-      var cos = S.data.cos.filter(function (c) { return c.status === 'approved' && !c.imported && (S.ed.rec.co_ids || []).indexOf(c.id) < 0; });
+      var cos = S.data.cos.filter(function (c) { return c.status === 'approved' && (!c.imported || (c.bt_billing && c.bt_billing.status === 'not_billed')) && (S.ed.rec.co_ids || []).indexOf(c.id) < 0; });
       if (!cos.length) { flash('No approved change orders left to add.', true); return; }
       cos.forEach(function (c) { S.ed.rec.co_ids = (S.ed.rec.co_ids || []).concat(c.id); S.ed.rec.lines.push({ desc: c.number + ' ' + c.title, cost_type: '', cost_code: '', qty: 1, unit: '', unit_cost: c.totals.price, markup_pct: 0 }); });
       S.ed.rec.lines = S.ed.rec.lines.filter(function (l) { return l.desc || n2(l.unit_cost); }); drawEditor(); flash('Added ' + cos.length + ' approved change order(s) at their client price.'); return;
