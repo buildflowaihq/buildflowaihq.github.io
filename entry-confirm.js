@@ -113,6 +113,12 @@
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }, { k: 'share', l: 'Who sees it', v: c.share || 'internal', select: [['internal', 'Internal (team only)'], ['client', 'Client and team']] }]; },
       effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
     },
+    sitenote: {
+      review: 'quick', area: 'Site Notes', noun: 'Site Note', verb: 'New', confirm: 'Add site note',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'trade', l: 'Trade (optional)', v: c.trade || '', half: 1 }, { k: 'text', l: 'Note', v: c.text }, { k: 'detail', l: 'Detail (optional)', v: c.detail || '', area: 1 }, { k: 'audience', l: 'For', v: c.audience || 'internal', select: [['internal', 'Team only'], ['sub', 'A sub or trade']] }]; },
+      effects: function (c, v) { return ['Adds the site note \u201c' + esc(v.text) + '\u201d on ' + esc(c.jobName || c.job) + (v.trade ? ' (' + esc(v.trade) + ')' : '') + '. It shows on the job\u2019s Site Notes page and anyone on the team can tick it done.', v.audience === 'sub' ? 'Marked for a sub or trade. Nothing is sent to them.' : 'Team only. The client does not see it.']; },
+      valid: function (v) { return !String(v.text || '').trim() ? 'Write the note.' : ''; }
+    },
     todo: {
       review: 'quick', area: 'To-do', noun: 'To-do', verb: 'New', confirm: 'Add To-do',
       fields: function (c) { return [{ k: 'title', l: 'To-do', v: c.title }, { k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'assignee', l: 'Assigned to', v: c.assignee || '' }]; },

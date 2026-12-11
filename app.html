@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612111930', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112010', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612111930";
+(function(){var BUILD="202612112010";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2543,7 +2543,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
 <script src="entry-confirm.js?v=202612111900"></script>
-<script src="finance.js?v=202612111930"></script>
+<script src="finance.js?v=202612112010"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3424,6 +3424,18 @@ window.dashJobMounted = function (el, job) {
         });
     }
   };
+  ACT.sitenote = {   // site note pop-up: a real note on the job's Site Notes page (tickable by the team)
+    send: function (v, c) {
+      var text = String(v.text || '').trim(); if (!text) return Promise.reject(new Error('Write the note.'));
+      var d = new Date(); var date = d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+      return fetch(CHAT + '/api/dash/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, notes: [{ text: text, detail: String(v.detail || '').trim(), trade: String(v.trade || '').trim(), audience: v.audience === 'sub' ? 'sub' : 'internal', date: date, source: 'Ask BF' }] }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t add a site note on this job. Nothing was saved.' : r.error);
+          var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
+          return n ? 'Added the site note on ' + (c.jobName || c.job) + (v.audience === 'sub' ? ' (for a sub or trade).' : ' (team only).') : 'That exact note is already on ' + (c.jobName || c.job) + '. Nothing was added.';
+        });
+    }
+  };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount), nc = String(v.newcode || '').trim(), code = nc || v.code; if (!code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line (or type a new one) and add the new budget.'));
@@ -3451,7 +3463,7 @@ window.dashJobMounted = function (el, job) {
   var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
-  ['dailylog', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
+  ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
     ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function (d) { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.' + (d && d.slow ? ' (The tracker is slow right now; it will show up shortly.)' : ''); }); } };
   });
@@ -3657,14 +3669,14 @@ window.dashJobMounted = function (el, job) {
         el.classList.add('bf-seeflash'); if (!scrolled) { scrolled = true; t0 = Date.now(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
       }, 300);
     };
-    var SEE = { schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
+    var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';
       sb.onclick = function () {
         var pg = SEE[c.type], iid = c.type === 'schedmove' ? c.id : c.type === 'schedadd' ? c.itemId : '', v = msg.edits || c;
         // the words that find THIS record on the page it lands on (the schedule opens by id; the rest are found by their own title/notes and flashed)
-        var needle = c.type === 'todo' ? v.title : c.type === 'dailylog' ? String(v.notes || '').slice(0, 30) : c.type === 'changeorder' ? v.title : c.type === 'bill' ? (v.note || (v.vendor ? 'Bill from ' + v.vendor : '')) : '';
+        var needle = c.type === 'sitenote' ? String(v.text || '').slice(0, 30) : c.type === 'todo' ? v.title : c.type === 'dailylog' ? String(v.notes || '').slice(0, 30) : c.type === 'changeorder' ? v.title : c.type === 'bill' ? (v.note || (v.vendor ? 'Bill from ' + v.vendor : '')) : '';
         if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(c.job, pg, iid); } catch (e) { console.warn('See it (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
         try { if (window.dashRefresh) window.dashRefresh(); } catch (e) { }
         try { if (c.job && window.dashSetJob) window.dashSetJob(c.job); if (pg === 'todo') { showTab('todo'); } else { showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashSeeItem(pg, iid); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('See it', e); }
