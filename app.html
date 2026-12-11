@@ -1327,6 +1327,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var q = txt ? '\n\nOn ' + fmtDT(m.date) + ', ' + (m.from || 'they') + ' wrote:\n' + txt.split('\n').map(function (x) { return '> ' + x; }).join('\n') : '';
     return { a: a, to: to.join(', '), subject: subj, body: q, ref: m.mid || '' };
   }
+  /* files that came with an email (filed on the job by the mail filer): one link each, opened with the person's own sign-in like a filed photo */
+  function msgFilesHtml(jobId, m) {
+    var fl = (m.files || []).filter(function (f) { return f && /^[\w-]+$/.test(String(f.id || '')); });
+    if (!fl.length) return '';
+    return '<p class="dk-dm">Attachments: ' + fl.map(function (f) { return '<a href="' + esc(S.base + '/api/photo/view?job=' + encodeURIComponent(jobId) + '&id=' + encodeURIComponent(f.id)) + '" target="_blank" rel="noopener" data-pview="1">' + esc(f.name || 'File') + '</a>'; }).join(' · ') + '</p>';
+  }
   function msgThreadHtml(id, H, jn) {
     var j = job(id) || { contacts: [] }, sub = isSub();
     var all = (sentLoad(id).concat(H.messages || [])).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });
@@ -1344,7 +1350,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? '<div class="dk-mh"><span>To</span><span>From</span><span>Subject</span><span>Date Received</span></div><ul class="dk-dl dk-ml">' + shown.map(function (m) {
-      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><p>' + (sub ? '' : '<span class="dk-dm">' + esc(AUD[m._a]) + (m.sent ? ' · sent from here' : '') + '</span><br>') + esc(m.body || '') + '</p>' + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button></div>') + '</details></li>'; }).join('') + '</ul>'
+      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><p>' + (sub ? '' : '<span class="dk-dm">' + esc(AUD[m._a]) + (m.sent ? ' · sent from here' : '') + '</span><br>') + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '')) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button></div>') + '</details></li>'; }).join('') + '</ul>'
       : '<p class="dk-src">No messages here yet.</p>';
     return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
   }
