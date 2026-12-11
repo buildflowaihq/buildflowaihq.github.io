@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120220', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -815,6 +815,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-mh{font-size:12px;opacity:.65;padding:8px 0;border-bottom:1px solid var(--line)}
 .dash .dk-mr{list-style:none;position:relative;padding-left:16px;cursor:pointer}.dash .dk-mr::-webkit-details-marker{display:none}.dash .dk-mr::marker{content:''}.dash .dk-mr::before{content:'\25B8';position:absolute;left:0;top:0;opacity:.6}.dash details[open]>.dk-mr::before{content:'\25BE'}.dash .dk-mh{padding-left:16px}
 .dash .dk-mcard{background:#fff;color:#202124;max-width:760px;border-radius:10px;padding:14px 20px 12px;margin:8px 0 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.dash .dk-mcard .dk-mhd{padding:0 0 8px;border-bottom:1px solid #e3e5e8}.dash .dk-mcard .dk-mhd b{color:#5f6368}.dash .dk-mcard .dk-mbody{padding-left:0;line-height:1.5;color:#202124}.dash .dk-mcard .dk-mnote{margin:6px 0 0;font-size:11px;color:#80868b}.dash .dk-mcard .dk-dm,.dash .dk-mcard .dk-src{color:#5f6368}.dash .dk-mcard a{color:#1a73e8}.dash .dk-mcard .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mcard .dk-chip:hover{background:#f1f3f4}.dash .dk-mcard .dk-bdg-client{background:#e6f4ea;color:#137333}.dash .dk-mcard .dk-bdg-internal,.dash .dk-mcard .dk-bdg-subs{background:#fef7e0;color:#b06000}@media (max-width:640px){.dash .dk-mcard{margin-left:0;padding:12px 14px}}
+.dash .dk-mold{border-top:1px solid #e3e5e8;margin-top:10px;padding-top:8px}.dash .dk-mold>summary{cursor:pointer;list-style:none;font-size:13px;color:#202124;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mold>summary::-webkit-details-marker{display:none}.dash .dk-mold .dk-mdt{color:#80868b;margin:0 6px}.dash .dk-mold .dk-mfirst{color:#5f6368}.dash .dk-mold[open]>summary{margin-bottom:6px}.dash .dk-mold>.dk-mone{border-top:0;margin-top:0;padding-top:0}
 .dash .dk-mp2{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}.dash .dk-mlist{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:70vh;overflow-y:auto}.dash .dk-mrow{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;font:inherit}.dash .dk-mrow.on{background:rgba(255,255,255,.07)}.dash .dk-mrl1{display:flex;justify-content:space-between;gap:8px}.dash .dk-mrl1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mdt{opacity:.6;font-size:12px;white-space:nowrap}.dash .dk-mrl2{display:block;margin-top:2px;font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mn{font-size:11px;opacity:.6}.dash .dk-mpane .dk-mcard{margin:0;max-width:760px}.dash .dk-mtt{margin:0 0 8px;font-size:17px}.dash .dk-mone+.dk-mone{border-top:1px solid #e3e5e8;margin-top:12px;padding-top:12px}.dash .dk-mback{display:none;background:none;border:0;color:#1a73e8;font-size:14px;padding:0 0 8px;cursor:pointer}.dash .dk-mpane .dk-mcard .dk-acts{margin-top:12px}@media (max-width:640px){.dash .dk-mp2{grid-template-columns:1fr}.dash .dk-mp2.sel .dk-mlist{display:none}.dash .dk-mp2:not(.sel) .dk-mpane{display:none}.dash .dk-mback{display:block}.dash .dk-mlist{max-height:none}}
 .dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -950,7 +951,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120200";
+(function(){var BUILD="202612120220";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1387,7 +1388,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<button type="button" class="dk-mrow' + (k === sel ? ' on' : '') + '" data-msel="' + esc(k) + '"><span class="dk-mrl1"><b>' + esc(msgPerson(last.from)) + '</b><span class="dk-mdt">' + esc(fmtDT(last.date).replace(/, \d{4}/, '')) + '</span></span><span class="dk-mrl2">' + esc(last.title || '(no subject)') + (g.length > 1 ? ' <span class="dk-mn">' + g.length + '</span>' : '') + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(last._a) + '">' + (last._a === 'client' ? 'Client' : esc(AUD[last._a])) + '</span>') + '</span></button>';
     }).join('');
     var g = by[sel].slice().reverse(), lastM = g[g.length - 1], ix = shown.indexOf(lastM);
-    var card = '<div class="dk-mcard"><button type="button" class="dk-mback" data-mback="1">&#8249; Messages</button><h3 class="dk-mtt">' + esc(lastM.title || '(no subject)') + '</h3>' + g.map(function (m) { return '<div class="dk-mone">' + msgCardOne(m) + msgFilesHtml(id, m) + '</div>'; }).join('') +
+    var card = '<div class="dk-mcard"><button type="button" class="dk-mback" data-mback="1">&#8249; Messages</button><h3 class="dk-mtt">' + esc(lastM.title || '(no subject)') + '</h3>' + g.map(function (m, i) {
+        if (i === g.length - 1) return '<div class="dk-mone">' + msgCardOne(m) + msgFilesHtml(id, m) + '</div>';   // the newest is open; earlier ones fold to one line and open on a tap, like Gmail
+        var first = String(m.body || '').replace(/^\s*View the full email:\s*\S+\s*/im, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+        return '<details class="dk-mold"><summary><b>' + esc(msgPerson(m.from)) + '</b> <span class="dk-mdt">' + esc(fmtDT(m.date)) + '</span> <span class="dk-mfirst">' + esc(first) + '</span></summary><div class="dk-mone">' + msgCardOne(m) + msgFilesHtml(id, m) + '</div></details>';
+      }).join('') +
       (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + ix + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + ix + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + ix + '">Forward</button></div>') + '</div>';
     return '<div class="dk-mp2' + (S.mkey ? ' sel' : '') + '"><div class="dk-mlist">' + rows + '</div><div class="dk-mpane">' + card + '</div></div>';
   }
@@ -2607,15 +2612,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120200"></script>
+<script src="auth.js?v=202612120220"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120200"></script>
-<script src="finance.js?v=202612120200"></script>
+<script src="entry-confirm.js?v=202612120220"></script>
+<script src="finance.js?v=202612120220"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
