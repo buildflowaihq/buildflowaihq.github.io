@@ -357,6 +357,11 @@
     return { builder: r2(b), price: r2(p), lt: lt, bc: bcs };
   }
   // read-only record from the old system: a plain summary instead of a form full of empty fields
+  function billingBox(r) {
+    var out = ''; { var BB = [['unknown', 'Not checked yet'], ['not_billed', 'Not billed'], ['partly_billed', 'Partly billed'], ['billed', 'Billed']], cur = (r.bt_billing && r.bt_billing.status) || 'unknown'; out += '<div class="bf-sum"><p><b>Billed in the old system?</b> ' + esc((BB.filter(function (x) { return x[0] === cur; })[0] || BB[0])[1]) + (r.bt_billing && r.bt_billing.note ? ' <span class="dk-m">(' + esc(r.bt_billing.note) + ')</span>' : '') + '</p>' + (S.cfg.can_approve ? '<div class="bf-row"><select data-bf-btb>' + BB.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><button class="bf-btn alt" type="button" data-bf-act="co_billing">Save</button></div>' : '') + '<p class="dk-m">Only change orders marked "Not billed" are added to a new draw invoice. The old invoices are not linked to them, so this is how we avoid billing one twice.</p></div>'; 
+ }
+    return out;
+  }
   function importedSummary(k, r) {
     var t = r.totals || {}, total = k === 'inv' ? t.total : (t.price != null ? t.price : t.total), nm = k === 'po' ? 'purchase order' : k === 'co' ? 'change order' : 'invoice';
     var st = k === 'co' ? ({ draft: 'Draft', pending: 'Waiting on client', approved: 'Approved', declined: 'Declined', void: 'Void' }[r.status]) : (r.display || r.status);
@@ -365,12 +370,11 @@
       '<p><b>Next step:</b> ' + esc(next) + '</p>' + (r.approval_deadline ? '<p class="dk-m">Respond by ' + fdate(r.approval_deadline) + '</p>' : '') + (r.description ? '<p>' + esc(r.description) + '</p>' : '') + '</div>';
     var ls = (r.lines || []).filter(function (l) { return !/^Imported from your current software/.test(l.desc || ''); });
     if (ls.length) out += '<h4>What it covers</h4><ul class="bf-sum-lines">' + ls.map(function (l, i) { var pr = l.price_override != null ? l.price_override : r2(n2(l.unit_cost) * (l.qty == null || l.qty === '' ? 1 : n2(l.qty)) * (1 + n2(l.markup_pct) / 100)); return '<li><span>' + esc(l.desc) + (l.cost_code ? '<small>' + esc(l.cost_code) + '</small>' : '') + '</span><b>' + money(pr) + '</b></li>'; }).join('') + '</ul>';
-    if (k === 'co' && r.status === 'approved') { var BB = [['unknown', 'Not checked yet'], ['not_billed', 'Not billed'], ['partly_billed', 'Partly billed'], ['billed', 'Billed']], cur = (r.bt_billing && r.bt_billing.status) || 'unknown'; out += '<div class="bf-sum"><p><b>Billed in the old system?</b> ' + esc((BB.filter(function (x) { return x[0] === cur; })[0] || BB[0])[1]) + (r.bt_billing && r.bt_billing.note ? ' <span class="dk-m">(' + esc(r.bt_billing.note) + ')</span>' : '') + '</p>' + (S.cfg.can_approve ? '<div class="bf-row"><select data-bf-btb>' + BB.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><button class="bf-btn alt" type="button" data-bf-act="co_billing">Save</button></div>' : '') + '<p class="dk-m">Only change orders marked "Not billed" are added to a new draw invoice. The old invoices are not linked to them, so this is how we avoid billing one twice.</p></div>'; }
     return out;
   }
   function drawEditor() {
     var ed = S.ed; if (!ed) return; var k = ed.kind, r = ed.rec, d = S.data, can = S.cfg.can_approve;
-    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void') || (r.imported && k === 'co');   // invoices copied from the old system are edited like any other; the other types stay a read-only summary for now
+    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void');   // invoices copied from the old system are edited like any other; the other types stay a read-only summary for now
     var title = (k === 'po' ? 'Purchase order' : k === 'co' ? 'Change order' : 'Invoice') + (r.number ? ' ' + r.number : ' (new)');
     var stat = k === 'po' ? r.display || 'Draft' : k === 'co' ? ({ draft: 'Draft', pending: 'Waiting on client', approved: 'Approved', declined: 'Declined', void: 'Void' }[r.status]) : r.display || 'Draft';
     var h = '<div class="bf-head"><div><b>' + esc(title) + '</b> ' + badge(stat) + (r.imported ? ' <small class="bf-imp">from your current software</small>' : '') + '</div><button class="bf-x big" data-bf-close aria-label="Close">×</button></div><div class="bf-body">';
@@ -409,7 +413,7 @@
         ((d.pos || []).length ? '<h4>Related purchase orders</h4><div class="bf-checks">' + d.pos.map(function (x) { return '<label class="bf-chk"><input type="checkbox" data-poid="' + esc(x.id) + '"' + ((r.po_ids || []).indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.number + ' ' + x.title) + '</label>'; }).join('') + '</div>' : '');
     }
     h += '</fieldset></form>';
-    if (r.imported && k === 'co') h = h.slice(0, hForm) + importedSummary(k, r);
+    if (k === 'co' && r.imported && r.status === 'approved') h += billingBox(r);
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
     if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
@@ -499,12 +503,11 @@
     var h0 = actions0(k, r, locked, can);
     if (k !== 'co' || S.ed.isNew) return h0;
     var bb = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
-    return bb('contract', 'Preview contract', 'alt') + (r.imported && r.status === 'draft' ? bb('finish', 'Finish in BuildFlow') : '') + h0;
+    return bb('contract', 'Preview contract', 'alt') + h0;
   }
   function actions0(k, r, locked, can) {
     var b = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
     var h = '';
-    if (r.imported && k === 'co') return b('close', 'Close', 'alt');
     if (k === 'po') {
       if (r.status === 'draft') h += b('save', 'Save') + (can && !S.ed.isNew ? b('approve', 'Approve') : '') + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       if (r.status === 'approved') h += b('save', 'Save (needs re-approval)', 'alt') + b('send', 'Send to vendor') + b('work', r.work_status === 'complete' ? 'Reopen work' : 'Mark work complete', 'alt') + b('void', 'Void', 'alt');
