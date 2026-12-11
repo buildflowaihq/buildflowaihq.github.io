@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120140', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -814,6 +814,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-mh,.dash .dk-mr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,2fr) 200px;gap:10px;align-items:baseline}
 .dash .dk-mh{font-size:12px;opacity:.65;padding:8px 0;border-bottom:1px solid var(--line)}
 .dash .dk-mr{list-style:none;position:relative;padding-left:16px;cursor:pointer}.dash .dk-mr::-webkit-details-marker{display:none}.dash .dk-mr::marker{content:''}.dash .dk-mr::before{content:'\25B8';position:absolute;left:0;top:0;opacity:.6}.dash details[open]>.dk-mr::before{content:'\25BE'}.dash .dk-mh{padding-left:16px}
+.dash .dk-mcard{background:#fff;color:#202124;max-width:760px;border-radius:10px;padding:14px 20px 12px;margin:8px 0 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.dash .dk-mcard .dk-mhd{padding:0 0 8px;border-bottom:1px solid #e3e5e8}.dash .dk-mcard .dk-mhd b{color:#5f6368}.dash .dk-mcard .dk-mbody{padding-left:0;line-height:1.5;color:#202124}.dash .dk-mcard .dk-mnote{margin:6px 0 0;font-size:11px;color:#80868b}.dash .dk-mcard .dk-dm,.dash .dk-mcard .dk-src{color:#5f6368}.dash .dk-mcard a{color:#1a73e8}.dash .dk-mcard .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mcard .dk-chip:hover{background:#f1f3f4}.dash .dk-mcard .dk-bdg-client{background:#e6f4ea;color:#137333}.dash .dk-mcard .dk-bdg-internal,.dash .dk-mcard .dk-bdg-subs{background:#fef7e0;color:#b06000}@media (max-width:640px){.dash .dk-mcard{margin-left:0;padding:12px 14px}}
 .dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .dk-fh,.dash .dk-fr{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:10px;align-items:baseline}
@@ -948,7 +949,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120100";
+(function(){var BUILD="202612120140";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1365,6 +1366,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<p class="dk-dm">Attachments: ' + fl.map(function (f) { return '<a href="' + esc(S.base + '/api/photo/view?job=' + encodeURIComponent(jobId) + '&id=' + encodeURIComponent(f.id)) + '" target="_blank" rel="noopener" data-pview="1">' + esc(f.name || 'File') + '</a>'; }).join(' · ') + '</p>';
   }
   function msgClientAddrs(j) { return (j.contacts || []).filter(function (c) { return String(c[0]).indexOf('Client') === 0 && c[2]; }).map(function (c) { return String(c[2]).trim().toLowerCase(); }); }
+  // The text of an opened message: the email body, then one small gray line for sync notes ("[Quoted in BT ...]", "[... inline images in BT, not downloaded]")
+  function msgBodyHtml(raw) {
+    var t = String(raw || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim(), notes = [];
+    t = t.split('\n').filter(function (l) { var x = l.trim(); if (/^\[[^\]]*\bBT\b[^\]]*\]$/.test(x)) { notes.push(x.slice(1, -1)); return false; } return true; }).join('\n').trim();
+    return '<p class="dk-mbody">' + esc(t) + '</p>' + (notes.length ? '<p class="dk-mnote">' + esc(notes.join(' · ')) + '</p>' : '');
+  }
   function msgThreadHtml(id, H, jn) {
     var j = job(id) || { contacts: [] }, sub = isSub();
     var all = (sentLoad(id).concat(H.messages || [])).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });
@@ -1382,7 +1389,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? '<div class="dk-mh"><span>To</span><span>From</span><span>Subject</span><span>Date Received</span></div><ul class="dk-dl dk-ml">' + shown.map(function (m) {
-      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '')) + '</div></div><p class="dk-mbody">' + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim()) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + shown.indexOf(m) + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</details></li>'; }).join('') + '</ul>'
+      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><div class="dk-mcard"><div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '')) + '</div></div>' + msgBodyHtml(m.body) + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + shown.indexOf(m) + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</div>'+ '</details></li>'; }).join('') + '</ul>'
       : '<p class="dk-src">No messages here yet.</p>';
     return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
   }
@@ -2581,15 +2588,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120100"></script>
+<script src="auth.js?v=202612120140"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120100"></script>
-<script src="finance.js?v=202612120100"></script>
+<script src="entry-confirm.js?v=202612120140"></script>
+<script src="finance.js?v=202612120140"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
