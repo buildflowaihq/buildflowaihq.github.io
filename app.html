@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612102330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612110330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -1643,6 +1643,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return allHead(PG[p], 'Pick a job') + needJob(p);
   }
   // All jobs: one newest-first feed of Messages or Comments across the jobs this person can already see (DATA.history only holds what the server lets them read). Each row names its project and opens the original thread or record.
+  // Plan status (every client): each plan file is Draft, Approved or Superseded. Clients only ever see Approved plans. Owners and office people tap to change it; approving supersedes the older approved plan of the same set.
+  function plansHtml(v) {
+    S.plans = S.plans || {};
+    if (S.plans[v] === undefined) {
+      S.plans[v] = null;
+      fetch(S.base + '/api/file/plans?job=' + encodeURIComponent(v), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) { S.plans[v] = d && d.ok ? d : { plans: [] }; render(); }).catch(function () { S.plans[v] = { plans: [] }; });
+      return '';
+    }
+    var d = S.plans[v]; if (!d || !d.plans || !d.plans.length) return '';
+    var can = d.can_set && !S.ro, order = { approved: 0, draft: 1, superseded: 2 }, lab = { approved: 'Approved', draft: 'Draft', superseded: 'Superseded' };
+    var rows = d.plans.slice().sort(function (a, b) { return (order[a.plan_status] - order[b.plan_status]) || String(b.added).localeCompare(String(a.added)); }).map(function (x) {
+      var btns = can ? ['approved', 'draft', 'superseded'].filter(function (st) { return st !== x.plan_status; }).map(function (st) { return '<button type="button" class="link" data-planset="' + esc(v) + '|' + esc(x.id) + '|' + st + '">' + (st === 'approved' ? 'Make approved' : st === 'draft' ? 'Make draft' : 'Mark superseded') + '</button>'; }).join(' · ') : '';
+      return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b> <span class="dk-chip' + (x.plan_status === 'approved' ? ' on' : '') + '" style="margin-left:6px">' + lab[x.plan_status] + '</span></div><div class="dk-dm">' + (x.plan_status === 'approved' ? 'Shown to the client' : 'Not shown to the client') + (x.shared ? '' : ' · file is not shared') + '</div>' + btns + '</li>';
+    }).join('');
+    return '<section class="card" id="dk-c-plans"><div class="ch"><h2>Plans</h2><span class="dk-src" style="margin:0">Clients see only the approved plan</span></div><ul class="dk-dl">' + rows + '</ul>' + (S.planErr ? '<p class="dk-err">' + esc(S.planErr) + '</p>' : '') + '</section>';
+  }
   // Plans & Specifications > 3D Models: name, revision date and a viewer or source link. Internal only (never shown to a client from here); owners add and remove.
   function modelsHtml(v) {
     var H = (DATA.history || {})[v] || {}, ms = H.models || [], can = canEditJob() && !S.ro;
@@ -1686,7 +1702,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     else if (p === 'det') b = '<div class="cols"><div>' + jobInfoHtml(j) + peopleHtml(j) + whereC + '</div><div>' + contC + (document.body.classList.contains('ps-on') ? remindersHtml(rem) : '') + '</div></div>';
     else if (FTAB[p]) b = '<div id="dash-ext"></div>';
     else if (p === 'fin') b = '<div id="dk-c-money">' + (j.fin ? finHtml(j) : moneyHtml(j.money, 'Job price summary')) + '</div><div id="dash-ext"></div>';
-    else if (p === 'docs') b = modelsHtml(v) + (histPart(v, p) || '');
+    else if (p === 'docs') b = plansHtml(v) + modelsHtml(v) + (histPart(v, p) || '');
     else if (HKEY[p]) b = histPart(v, p) || '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Nothing here yet for this job.</p></section>';
     else if (p === 'summary' && document.body.classList.contains('ps-on')) b = curJobCard(j) + shortcutsHtml() + rcptCard() + btSummary(j, acts) + newHtml(v) + contractsHtml(v);   /* Site notes, Where it stands, Contacts, Updates, Reminders stay off the phone Home (BT's Home is short); they are on More: Site notes, Job details (also holds Where it stands, Contacts, Reminders), Client updates */   /* phone: one column in BT's Home order (Current Job, My Tasks, Upcoming, Documents, Photos, Messages, Comments), then the rest of the desktop cards; the feed has its own tab */
     else b = '<div class="cols"><div>' + rcptCard() + actionsHtml(acts) + weekHtml(sch) + siteNotesHtml([v]) + (histPart(v, 'logs') || '') + (histPart(v, 'photos') || '') + '</div><div>' + (histPart(v, 'comments') || '') + (histPart(v, 'msgs') || '') + (histPart(v, 'docs') || '') + whereC + newHtml(v) + updatesHtml() + contractsHtml(v) + contC + (act.length ? activityGrouped(act) : '') + remindersHtml(rem) + '</div></div>'; // order follows Buildertrend Home: Actions, Upcoming schedule, Site notes, Daily logs, Photos, Comments, Messages, Documents
@@ -1834,6 +1850,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.gopen && !e.target.closest('.dk-dd')) { S.gopen = ''; render(); }
 
     if ((b = e.target.closest('[data-mtoggle]'))) { S.menu = !S.menu; render(); return; }
+    if ((b = e.target.closest('[data-planset]'))) {
+      var pp = b.getAttribute('data-planset').split('|'); b.disabled = true; S.planErr = '';
+      fetch(S.base + '/api/file/plan-status', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: pp[0], id: pp[1], status: pp[2] }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error || 'failed'); S.plans[pp[0]] = undefined; render(); })
+        .catch(function (er) { S.planErr = 'Not changed: ' + (er && er.message || 'try again'); S.plans[pp[0]] = undefined; render(); });
+      return;
+    }
     if ((b = e.target.closest('[data-modeladd]'))) { S.modelForm = b.getAttribute('data-modeladd') === '1'; render(); return; }
     if ((b = e.target.closest('[data-modelsave]'))) {
       var mj = b.getAttribute('data-modelsave'), mv = { name: ($('md-name') || {}).value || '', revised: ($('md-rev') || {}).value || '', url: ($('md-url') || {}).value || '' }, me2 = $('md-err');
