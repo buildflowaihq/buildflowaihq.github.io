@@ -2507,6 +2507,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         if (d.people && !opts.people) PEOPLE = d.people;
         SNAP = DATA.schedule;
     };
+    window.dashRefresh = function () { return dashTry(0).then(function (d) { applyDash(d); render(); return true; }, function () { return false; }); };   // after a card saves in Ask BF the lists were stale until a page reload (QA 12/11): re-read the job list and redraw
     dashTry(0).then(function (d) { applyDash(d); dashBanner(false); }, function () { dashBanner(true); /* no private data: the dashboard shows what it can, and says so */ })
       .then(function () { var gq = new URLSearchParams(location.search), gj = gq.get('job') || gq.get('dv'); if (gj && (gj === 'list' || job(gj))) S.view = gj; else if (!dl && S.view === 'all') { var sv = recall(); if (sv && sv !== 'all' && job(sv) && shown(job(sv))) { S.view = sv; S.last = sv; } }   /* open on the job you were last working on (All jobs stays All jobs); runs after the jobs have loaded */
         render(); loadCal(); loadSnap(); loadFin(); });
@@ -3665,6 +3666,7 @@ window.dashJobMounted = function (el, job) {
         // the words that find THIS record on the page it lands on (the schedule opens by id; the rest are found by their own title/notes and flashed)
         var needle = c.type === 'todo' ? v.title : c.type === 'dailylog' ? String(v.notes || '').slice(0, 30) : c.type === 'changeorder' ? v.title : c.type === 'bill' ? (v.note || (v.vendor ? 'Bill from ' + v.vendor : '')) : '';
         if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(c.job, pg, iid); } catch (e) { console.warn('See it (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
+        try { if (window.dashRefresh) window.dashRefresh(); } catch (e) { }
         try { if (c.job && window.dashSetJob) window.dashSetJob(c.job); if (pg === 'todo') { showTab('todo'); } else { showTab('dash'); if (c.job && window.dashSetJob) window.dashSetJob(c.job); window.dashSeeItem(pg, iid); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('See it', e); }
       };
       host.appendChild(sb);
@@ -3678,7 +3680,7 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return Promise.resolve(a.send(v, card, x.photos, x)).catch(function (e) { draftDone(msg.card, 'failed', e && e.message); throw e; }); },   // a Send that fails is remembered on the draft (why, and how many tries)
-      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(addSee, 60); confirmSent(msg); },
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(function () { try { window.dashRefresh && window.dashRefresh(); } catch (e) { } }, 1200); setTimeout(addSee, 60); confirmSent(msg); },
       onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
