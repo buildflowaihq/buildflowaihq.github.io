@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612110330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612110345', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -1652,7 +1652,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '';
     }
     var d = S.plans[v]; if (!d || !d.plans || !d.plans.length) return '';
-    var can = d.can_set && !S.ro, order = { approved: 0, draft: 1, superseded: 2 }, lab = { approved: 'Approved', draft: 'Draft', superseded: 'Superseded' };
+    var can = d.can_set && !S.ro, order = { approved: 0, unmarked: 1, draft: 2, superseded: 3 }, lab = { approved: 'Approved', unmarked: 'Not marked', draft: 'Draft', superseded: 'Superseded' };
     var rows = d.plans.slice().sort(function (a, b) { return (order[a.plan_status] - order[b.plan_status]) || String(b.added).localeCompare(String(a.added)); }).map(function (x) {
       var btns = can ? ['approved', 'draft', 'superseded'].filter(function (st) { return st !== x.plan_status; }).map(function (st) { return '<button type="button" class="link" data-planset="' + esc(v) + '|' + esc(x.id) + '|' + st + '">' + (st === 'approved' ? 'Make approved' : st === 'draft' ? 'Make draft' : 'Mark superseded') + '</button>'; }).join(' · ') : '';
       return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b> <span class="dk-chip' + (x.plan_status === 'approved' ? ' on' : '') + '" style="margin-left:6px">' + lab[x.plan_status] + '</span></div><div class="dk-dm">' + (x.plan_status === 'approved' ? 'Shown to the client' : 'Not shown to the client') + (x.shared ? '' : ' · file is not shared') + '</div>' + btns + '</li>';
