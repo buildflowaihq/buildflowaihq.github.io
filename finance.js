@@ -369,7 +369,7 @@
   }
   function drawEditor() {
     var ed = S.ed; if (!ed) return; var k = ed.kind, r = ed.rec, d = S.data, can = S.cfg.can_approve;
-    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void') || r.imported;
+    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void') || (r.imported && k !== 'inv');   // invoices copied from the old system are edited like any other; the other types stay a read-only summary for now
     var title = (k === 'po' ? 'Purchase order' : k === 'co' ? 'Change order' : 'Invoice') + (r.number ? ' ' + r.number : ' (new)');
     var stat = k === 'po' ? r.display || 'Draft' : k === 'co' ? ({ draft: 'Draft', pending: 'Waiting on client', approved: 'Approved', declined: 'Declined', void: 'Void' }[r.status]) : r.display || 'Draft';
     var h = '<div class="bf-head"><div><b>' + esc(title) + '</b> ' + badge(stat) + (r.imported ? ' <small class="bf-imp">from your current software</small>' : '') + '</div><button class="bf-x big" data-bf-close aria-label="Close">×</button></div><div class="bf-body">';
@@ -408,7 +408,7 @@
         ((d.pos || []).length ? '<h4>Related purchase orders</h4><div class="bf-checks">' + d.pos.map(function (x) { return '<label class="bf-chk"><input type="checkbox" data-poid="' + esc(x.id) + '"' + ((r.po_ids || []).indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.number + ' ' + x.title) + '</label>'; }).join('') + '</div>' : '');
     }
     h += '</fieldset></form>';
-    if (r.imported) h = h.slice(0, hForm) + importedSummary(k, r);
+    if (r.imported && k !== 'inv') h = h.slice(0, hForm) + importedSummary(k, r);
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
     if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
@@ -503,7 +503,7 @@
   function actions0(k, r, locked, can) {
     var b = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
     var h = '';
-    if (r.imported) return b('close', 'Close', 'alt');
+    if (r.imported && k !== 'inv') return b('close', 'Close', 'alt');
     if (k === 'po') {
       if (r.status === 'draft') h += b('save', 'Save') + (can && !S.ed.isNew ? b('approve', 'Approve') : '') + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       if (r.status === 'approved') h += b('save', 'Save (needs re-approval)', 'alt') + b('send', 'Send to vendor') + b('work', r.work_status === 'complete' ? 'Reopen work' : 'Mark work complete', 'alt') + b('void', 'Void', 'alt');
