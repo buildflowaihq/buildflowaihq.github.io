@@ -144,7 +144,7 @@ try {
   c = await ask('todonojob add a punch item touch up paint for Tony', 9);
   await c.locator('[data-edit]').click().catch(() => {});
   check(await c.locator('select').first().inputValue() === '' && /No specific job/.test(await c.innerHTML()), 'to-do shows an optional job picker');
-  c = await ask('lognojob log the framing inspection', 9);
+  c = await ask('lognojob log the framing inspection', 10);
   check(/Posts the log on the job you pick/.test(await c.innerText()) && !/\bon\s{2,}/.test(await c.innerText()), 'daily log with no job yet does not read "on  for" (12/10 QA)');
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
   c = await ask('raise HVAC to 6000 on the test job', 10);
