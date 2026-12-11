@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120020', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -701,6 +701,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 @media(max-width:700px){.dash .dk-trip{grid-template-columns:1fr}.dash .dk-tc{border-left:0;padding:8px 0}.dash .dk-pr{grid-template-columns:1fr}}
 .dash .dk-fd li{display:block;grid-template-columns:none}.dash .dk-fd li span{display:block}
 .dash .dk-dl{list-style:none;margin:0;padding:0}.dash .dk-dl li{padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}.dash .dk-dl li:first-child{border-top:0}
+.dash .dk-ptags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.dash .dk-ptag{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:.85}.dash .dk-ptag.st-approved{background:var(--accent);color:#000;border-color:var(--accent);opacity:1}.dash .dk-ptag.st-superseded{text-decoration:line-through;opacity:.6}.dash .dk-ptag.st-draft{border-style:dashed}.dash .dk-ptag.vis.on{border-color:var(--accent);color:var(--accent)}.dash .dk-pact{font-size:11px;opacity:.65;margin:2px 0 4px}.dash .dk-pact .link{font-size:11px;font-weight:400;opacity:.9}
 .dash .dk-dh{font-size:14px}.dash .dk-dm{font-size:12px;opacity:.7;margin:2px 0 6px}.dash .dk-dl p{margin:0;font-size:13px;white-space:pre-wrap}
 .dash .dk-dl summary{cursor:pointer;list-style:none}.dash .dk-dl summary .dk-dm{display:block;margin:2px 0 0}.dash .dk-dl details[open] summary{margin-bottom:6px}
 .dash .dk-nbs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.dash .dk-nb h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:0 0 6px}.dash .dk-nb ul{margin:0 0 6px;padding-left:16px;font-size:13px}.dash .dk-nb small{opacity:.6}
@@ -947,7 +948,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120020";
+(function(){var BUILD="202612120100";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1689,10 +1690,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '';
     }
     var d = S.plans[v]; if (!d || !d.plans || !d.plans.length) return '';
-    var can = d.can_set && !S.ro, order = { approved: 0, unmarked: 1, draft: 2, superseded: 3 }, lab = { approved: 'Approved', unmarked: 'Not marked', draft: '', superseded: 'Superseded' }, hasAp = {}; d.plans.forEach(function (p) { if (p.plan_status === 'approved') hasAp[p.plan_set || ''] = true; });   // Draft is internal: never shown as a badge. Never-empty rule: with no approved plan in a set, its shared files still show to the client
+    var can = d.can_set && !S.ro, order = { approved: 0, unmarked: 1, draft: 2, superseded: 3 }, lab = { approved: 'Approved', unmarked: 'Not marked', draft: 'Draft', superseded: 'Superseded' }, hasAp = {}; d.plans.forEach(function (p) { if (p.plan_status === 'approved') hasAp[p.plan_set || ''] = true; });   // Staff card only: every plan shows its real status tag + a separate client-visibility tag. Never-empty rule: with no approved plan in a set, its shared files still show to the client
     var rows = d.plans.slice().sort(function (a, b) { return (order[a.plan_status] - order[b.plan_status]) || String(b.added).localeCompare(String(a.added)); }).map(function (x) {
-      var btns = can ? ['approved', 'draft', 'superseded'].filter(function (st) { return st !== x.plan_status; }).map(function (st) { return '<button type="button" class="link" data-planset="' + esc(v) + '|' + esc(x.id) + '|' + st + '">' + (st === 'approved' ? 'Make approved' : st === 'draft' ? 'Make draft' : 'Mark superseded') + '</button>'; }).join(' · ') : '';
-      return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b> ' + (lab[x.plan_status] ? '<span class="dk-chip' + (x.plan_status === 'approved' ? ' on' : '') + '" style="margin-left:6px">' + lab[x.plan_status] + '</span>' : '') + '</div><div class="dk-dm">' + (x.plan_status === 'approved' || (x.shared && !hasAp[x.plan_set || ''] && x.plan_status !== 'unmarked') ? 'Shown to the client' : 'Not shown to the client') + (x.shared ? '' : ' · file is not shared') + '</div>' + btns + '</li>';
+      var shown = x.plan_status === 'approved' || (x.shared && !hasAp[x.plan_set || ''] && x.plan_status !== 'unmarked');
+      var btns = can ? '<div class="dk-pact"><span>Change to:</span> ' + ['approved', 'draft', 'superseded'].filter(function (st) { return st !== x.plan_status; }).map(function (st) { return '<button type="button" class="link" data-planset="' + esc(v) + '|' + esc(x.id) + '|' + st + '">' + lab[st] + '</button>'; }).join(' · ') + '</div>' : '';
+      return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b></div><div class="dk-ptags"><span class="dk-ptag st-' + esc(x.plan_status) + '">' + (lab[x.plan_status] || esc(x.plan_status)) + '</span><span class="dk-ptag vis' + (shown ? ' on' : '') + '">' + (shown ? 'Shown to the client' : 'Not shown to the client') + '</span>' + (x.shared ? '' : '<span class="dk-ptag">File not shared</span>') + '</div>' + btns + '</li>';
     }).join('');
     return '<section class="card" id="dk-c-plans"><div class="ch"><h2>Plans</h2><span class="dk-src" style="margin:0">Clients see the approved plan, or the latest files until one is approved</span></div><ul class="dk-dl">' + rows + '</ul>' + (S.planErr ? '<p class="dk-err">' + esc(S.planErr) + '</p>' : '') + '</section>';
   }
@@ -2579,15 +2581,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120020"></script>
+<script src="auth.js?v=202612120100"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120020"></script>
-<script src="finance.js?v=202612120020"></script>
+<script src="entry-confirm.js?v=202612120100"></script>
+<script src="finance.js?v=202612120100"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
