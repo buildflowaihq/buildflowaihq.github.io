@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112110', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112135', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612112110";
+(function(){var BUILD="202612112135";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1311,6 +1311,34 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '';
   }
   // Reply on a message: opens the composer already filled in. To = the person it came from (a client message goes back to that client's address from the job's contacts; a message we sent goes to the same people), Subject = Re: the same subject, with the original quoted below. Nothing is sent until Send.
+
+  // ---------- Attach files and Forward in the message composer (BT has both) ----------
+  var MAXUP = 15 * 1024 * 1024;
+  function msgStaffChips() {   // one tap adds a team member's address to To (Forward to Kyle and Mary)
+    var me = String((DATA.me && PEOPLE[DATA.me.id]) || '').toLowerCase();
+    return Object.keys(PEOPLE).filter(function (k) { return /@/.test(PEOPLE[k]) && String(PEOPLE[k]).toLowerCase() !== me && !/\+zz|^zz/i.test(PEOPLE[k]); }).slice(0, 12).map(function (k) { return '<button type="button" class="dk-chip" data-mto="' + esc(PEOPLE[k]) + '">+ ' + esc(String(k).charAt(0).toUpperCase() + String(k).slice(1)) + '</button>'; }).join('');
+  }
+  function msgPickList(id, c) {
+    var H = (DATA.history && DATA.history[id]) || {}, q = String(c.pq || '').toLowerCase(), fl = (H.files || []).filter(function (f) { return f && /\/d\/[\w-]+/.test(String(f.url || '')) && (!q || (String(f.name || '') + ' ' + String(f.folder || '')).toLowerCase().indexOf(q) >= 0); }).slice(0, 40);
+    return fl.length ? fl.map(function (f) { var fo = String(f.folder || '').split(' / ').slice(1).join(' / '); return '<button type="button" class="dk-chip" style="display:block;text-align:left;margin:3px 0" data-mpf="' + esc(f.url) + '" data-mpn="' + esc(f.name || 'File') + '">' + esc(f.name || 'File') + (fo ? ' <span class="dk-dm">' + esc(fo) + '</span>' : '') + '</button>'; }).join('') : '<p class="dk-src">No job file matches.</p>';
+  }
+  function msgAttachHtml(id, c) {
+    var ups = c.ups || [], drv = c.drv || [];
+    var list = ups.map(function (u, i) { return '<span class="dk-chip on">' + esc(u.name) + ' <a href="#" data-mrm="u' + i + '" aria-label="Remove">×</a></span>'; }).concat(drv.map(function (u, i) { return '<span class="dk-chip on">' + esc(u.title) + ' <a href="#" data-mrm="d' + i + '" aria-label="Remove">×</a></span>'; })).join(' ');
+    return '<div class="dk-acts"><button type="button" class="dk-chip" data-mattach="1">Attach files</button><button type="button" class="dk-chip" data-mpick="1">From job files</button>' + msgStaffChips() + '</div><input type="file" multiple hidden data-mfiles="1">' + (list ? '<div class="dk-acts">' + list + '</div>' : '') +
+      (c.pick ? '<div class="dk-mp"><input type="text" data-mps="1" placeholder="Search this job’s files" aria-label="Search job files" value="' + esc(c.pq || '') + '"><div data-mpl="1" style="max-height:220px;overflow:auto">' + msgPickList(id, c) + '</div></div>' : '');
+  }
+  function msgFileB64(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); }
+  function msgUpBytes(c) { return (c.ups || []).reduce(function (n, u) { return n + Math.ceil(String(u.data || '').length * 0.75); }, 0); }
+  function msgAddUps(c, arr) {   // arr: [{name,type,data}] ; keeps within 6 files / 15 MB
+    arr.forEach(function (u) { if ((c.ups || []).length + (c.drv || []).length >= 6) { toast('Up to 6 files per email.'); return; } if (msgUpBytes(c) + Math.ceil(u.data.length * 0.75) > MAXUP) { toast(u.name + ' is too big to add (15 MB total). Use "From job files" or share a link.'); return; } (c.ups = c.ups || []).push(u); });
+  }
+  // Forward: the message's text quoted below a Fwd: subject, its attached files carried along (fetched with the person's sign-in), To left for the person (Kyle, Mary chips).
+  function msgFwdDraft(m, j) {
+    var txt = String(m.body || '').replace(/^View the full email:.*$/m, '').replace(/[￼�]/g, '').replace(/\r/g, '').trim().slice(0, 4000), t = String(m.title || '').trim() || '(no subject)';
+    var body = '\n\n---------- Forwarded message ----------\nFrom: ' + (m.from || '') + '\nDate: ' + fmtDT(m.date) + '\nSubject: ' + t + '\nTo: ' + (m.to || '') + '\n\n' + txt;
+    return { a: 'internal', to: '', subject: /^fwd?:/i.test(t) ? t : 'Fwd: ' + t, body: body, ups: [], drv: [], fwdFiles: (m.files || []).filter(function (f) { return f && /^[\w-]+$/.test(String(f.id || '')); }) };
+  }
   function msgReplyDraft(m, j) {
     var EM = /[\w.+'-]+@[\w.-]+\.[A-Za-z]{2,}/g, mine = String((DATA.me && PEOPLE[DATA.me.id]) || '').toLowerCase(), a = m._a || msgAud(m, j);
     var fromE = String(m.from || '').match(EM) || [], toE = String(m.to || '').match(EM) || [], fl = String(m.from || '').toLowerCase();
@@ -1346,11 +1374,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (c && !S.ro && !sub) {
       comp = '<form class="dk-mc" data-mcform="' + esc(id) + '"><div class="dk-acts">' + ['client', 'internal', 'subs'].map(function (a) { return '<button type="button" class="dk-chip' + (c.a === a ? ' on' : '') + '" data-mca="' + a + '">' + AUD[a] + '</button>'; }).join('') + '</div>' +
         '<input type="text" data-mcf="to" placeholder="To (email addresses)" aria-label="To" value="' + esc(c.to) + '"><input type="text" data-mcf="subject" placeholder="Subject" aria-label="Subject" value="' + esc(c.subject) + '"><textarea data-mcf="body" rows="4" placeholder="Message" aria-label="Message">' + esc(c.body) + '</textarea>' +
-        '<div class="dk-acts"><button type="button" class="dk-chip on" data-msend="' + esc(id) + '">Send</button><button type="button" class="dk-chip dk-mic" data-mmic="1" aria-label="Speak your message">Speak</button><button type="button" class="dk-chip" data-mcancel="1">Cancel</button></div><p class="dk-src" data-mhint hidden></p><p class="dk-src">Goes by email from your own address. Replies come back to this thread. Nothing is sent until you press Send.</p></form>';
+        msgAttachHtml(id, c) + '<div class="dk-acts"><button type="button" class="dk-chip on" data-msend="' + esc(id) + '">Send</button><button type="button" class="dk-chip dk-mic" data-mmic="1" aria-label="Speak your message">Speak</button><button type="button" class="dk-chip" data-mcancel="1">Cancel</button></div><p class="dk-src" data-mhint hidden></p><p class="dk-src">Goes by email from your own address. Replies come back to this thread. Nothing is sent until you press Send.</p></form>';
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? '<div class="dk-mh"><span>To</span><span>From</span><span>Subject</span><span>Date Received</span></div><ul class="dk-dl dk-ml">' + shown.map(function (m) {
-      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><p>' + (sub ? '' : '<span class="dk-dm">' + esc(AUD[m._a]) + (m.sent ? ' · sent from here' : '') + '</span><br>') + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '')) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button></div>') + '</details></li>'; }).join('') + '</ul>'
+      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><p>' + (sub ? '' : '<span class="dk-dm">' + esc(AUD[m._a]) + (m.sent ? ' · sent from here' : '') + '</span><br>') + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '')) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</details></li>'; }).join('') + '</ul>'
       : '<p class="dk-src">No messages here yet.</p>';
     return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
   }
@@ -1956,6 +1984,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); S.tabUser = 1; render(); return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-maud]'))) { S.maud = b.getAttribute('data-maud'); render(); return; }
+    if ((b = e.target.closest('[data-mfwd]'))) { var fj = job(S.mjob || S.view), fm = (S.mshown || [])[+b.getAttribute('data-mfwd')]; if (!fj || !fm || S.ro) return; var fd = msgFwdDraft(fm, fj); S.mc = fd; render();
+      if (fd.fwdFiles.length) { toast('Getting the attached files…'); Promise.all(fd.fwdFiles.map(function (f) { return fetch(S.base + '/api/photo/view?job=' + encodeURIComponent(S.mjob || S.view) + '&id=' + encodeURIComponent(f.id), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { return msgFileB64(new File([bl], f.name || 'file', { type: bl.type })); }); })).then(function (arr) { if (S.mc === fd) { msgAddUps(fd, arr); render(); } }, function () { toast('A file could not be copied. Attach it again with "Attach files".'); }); }
+      return; }
+    if (e.target.closest('[data-mattach]')) { var fi = root.querySelector('[data-mfiles]'); if (fi) fi.click(); return; }
+    if (e.target.closest('[data-mpick]')) { if (S.mc) { S.mc.pick = !S.mc.pick; render(); } return; }
+    if ((b = e.target.closest('[data-mpf]'))) { var pc = S.mc; if (!pc) return; pc.drv = pc.drv || []; if (pc.drv.length + (pc.ups || []).length >= 6) { toast('Up to 6 files per email.'); return; } pc.drv.push({ title: b.getAttribute('data-mpn'), url: b.getAttribute('data-mpf') }); render(); return; }
+    if ((b = e.target.closest('[data-mrm]'))) { e.preventDefault(); var rc = S.mc, rk = b.getAttribute('data-mrm'); if (rc) { (rk.charAt(0) === 'u' ? rc.ups : rc.drv).splice(+rk.slice(1), 1); render(); } return; }
+    if ((b = e.target.closest('[data-mto]'))) { var tc = S.mc; if (!tc) return; var ad = b.getAttribute('data-mto'); if (String(tc.to || '').toLowerCase().indexOf(ad.toLowerCase()) < 0) tc.to = (tc.to ? tc.to + ', ' : '') + ad; render(); return; }
     if ((b = e.target.closest('[data-mreply]'))) { var rj = job(S.mjob || S.view), rm = (S.mshown || [])[+b.getAttribute('data-mreply')]; if (!rj || !rm || S.ro) return; S.mc = msgReplyDraft(rm, rj); render(); var rf = root.querySelector('form[data-mcform]'); if (rf) { rf.scrollIntoView({ block: 'center' }); var rb = rf.querySelector('[data-mcf=body]'); if (rb) { rb.focus(); rb.setSelectionRange(0, 0); } } return; }
     if ((b = e.target.closest('[data-mnew]'))) { var mj = job(S.view); if (!mj) return; var a0 = S.maud && S.maud !== 'all' ? S.maud : 'client'; S.mc = { a: a0, to: msgDefaultTo(a0, mj), subject: '', body: '' }; render(); return; }
     if ((b = e.target.closest('[data-mca]'))) { var mj2 = job(S.view); S.mc.a = b.getAttribute('data-mca'); S.mc.to = msgDefaultTo(S.mc.a, mj2 || { contacts: [] }); render(); return; }
@@ -1972,7 +2008,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!ta || !window.bfDictate) { toast('Talking to type isn\'t available here.'); return; }
     m._d = window.bfDictate(m, ta, hint); m.onclick();
   });
-  root.addEventListener('input', function (e) { var f = e.target && e.target.getAttribute && e.target.getAttribute('data-mcf'); if (f && S.mc) S.mc[f] = e.target.value; });
+  root.addEventListener('input', function (e) { var f = e.target && e.target.getAttribute && e.target.getAttribute('data-mcf'); if (f && S.mc) S.mc[f] = e.target.value;
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-mps') && S.mc) { S.mc.pq = e.target.value; var pl = root.querySelector('[data-mpl]'); if (pl) pl.innerHTML = msgPickList(S.mjob || S.view, S.mc); } });
+  root.addEventListener('change', function (e) { if (!(e.target && e.target.getAttribute && e.target.getAttribute('data-mfiles')) || !S.mc) return; var c0 = S.mc; Promise.all(Array.prototype.slice.call(e.target.files || [], 0, 6).map(msgFileB64)).then(function (arr) { msgAddUps(c0, arr); if (S.mc === c0) render(); }, function () { toast('A file could not be read.'); }); });
   function sendThreadMsg(id, btn) {
     if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; }
     var c = S.mc; if (!c) return;
@@ -1987,18 +2025,19 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     branded.then(function (bm) {
       if (bm.status === 422) { btn.disabled = false; btn.textContent = 'Send'; toast(bm.o.error || 'Not sent.'); return null; }
       var ok = bm.status === 200 && bm.o && bm.o.html;
-      return window.bfSendMail(to, ok ? (bm.o.subject || c.subject) : c.subject, ok ? bm.o.text : c.body, { inReplyTo: c.ref || '', html: ok ? bm.o.html : '' });
+      return window.bfSendMail(to, ok ? (bm.o.subject || c.subject) : c.subject, ok ? bm.o.text : c.body, { inReplyTo: c.ref || '', html: ok ? bm.o.html : '', uploads: c.ups || [], attachments: c.drv || [] });
     }).then(function (r) {
       if (r === null) return;
       if (r && r.ok) {
-        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: c.body, audience: c.a, sent: 1 };
+        var attN = (c.ups || []).map(function (u) { return u.name; }).concat((c.drv || []).map(function (u) { return u.title; })), sbody = c.body + (attN.length ? '\n\nAttached: ' + attN.join(', ') : '');
+        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: sbody, audience: c.a, sent: 1 };
         // The sent message is saved on the server for the job, so everyone who sees the job sees it (Buildertrend does the same). This browser keeps a copy only if the save fails.
         var done = function (saved) {
           if (saved) { try { var hh = (DATA.history = DATA.history || {}); hh[id] = hh[id] || {}; hh[id].messages = [rec].concat(hh[id].messages || []); } catch (x) { } }
           else { var list = sentLoad(id); list.unshift(rec); try { localStorage.setItem(sentKey(id), JSON.stringify(list.slice(0, 50))); } catch (x) { } }
           S.mc = null; S.maud = 'all'; render(); toast('Sent to ' + to.join(', ') + '.');
         };
-        fetch(S.base + '/api/dash/message', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: id, title: c.subject, to: to.join(', '), body: c.body, audience: c.a }) })
+        fetch(S.base + '/api/dash/message', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: id, title: c.subject, to: to.join(', '), body: sbody, audience: c.a }) })
           .then(function (x) { return x.json().catch(function () { return {}; }); }).then(function (x) { done(!!(x && x.ok)); }, function () { done(false); });
       } else {
         btn.disabled = false; btn.textContent = 'Send';
@@ -2542,8 +2581,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612112110"></script>
-<script src="finance.js?v=202612112110"></script>
+<script src="entry-confirm.js?v=202612112135"></script>
+<script src="finance.js?v=202612112135"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2585,7 +2624,7 @@ window.dashJobMounted = function (el, job) {
     if ((tab === 'dash' || tab === 'todo') && !dashReady && window.dashInit) { dashReady = true; var __go = function () { window.__bfMe = String(me || '').toLowerCase(); window.dashInit({ presale: true, key: key, api: CHAT, cal: CAL, who: String(me || '').toLowerCase(), lead: String(me || '').toLowerCase() === 'michael', wx: { lat: 34.19, lon: -118.13 }, fin: 'https://kdb-finance.mekovacs22.workers.dev', tz: 'America/Los_Angeles', viewAs: (String(me || '').toLowerCase() === 'michael' ? [{ id: 'michael', name: 'Michael', lead: true, contract: true, presale: true }, { id: 'kyle', name: 'Kyle', presale: true }, { id: 'mary', name: 'Mary', presale: true }, { id: 'sam', name: 'Sam', presale: true }, { id: 'julio', name: 'Julio', presale: true }, { id: 'tony', name: 'Tony', presale: true }] : undefined) }); }; if (!me) { try { var __o = JSON.parse(localStorage.getItem('abf_me') || '{}'); if (__o && __o.k === String(key).slice(-6) && __o.me) me = __o.me; } catch (e) { } } if (me) { __go(); if (tab === 'dash') loadTodos(); } else { var __p = loadTodos(); Promise.resolve(__p).then(function () { if (me) return; return fetch(CHAT + '/api/me', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { var f = String((d && d.name) || '').trim().split(/\s+/)[0]; if (f) me = f; }).catch(function () { }); }).then(__go, __go); } /* if the to-do service does not answer, the sign-in service still knows who this is: never open the dashboard as nobody */ }
   }
   window.showTab = show;
-  window.bfSendMail = function (to, subject, body, opt) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: [], inReplyTo: opt && opt.inReplyTo ? String(opt.inReplyTo).slice(0, 300) : undefined, html: opt && opt.html ? opt.html : undefined } }) }).then(function (r) { return r.json(); }); };
+  window.bfSendMail = function (to, subject, body, opt) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: opt && opt.attachments ? opt.attachments : [], uploads: opt && opt.uploads && opt.uploads.length ? opt.uploads : undefined, inReplyTo: opt && opt.inReplyTo ? String(opt.inReplyTo).slice(0, 300) : undefined, html: opt && opt.html ? opt.html : undefined } }) }).then(function (r) { return r.json(); }); };
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
@@ -3172,13 +3211,13 @@ window.dashJobMounted = function (el, job) {
   var nzA = function (v) { return Array.isArray(v) ? v.length > 0 : !!v; };   // the schedule service sends lists of ids; an empty list means none
   var ACT = {   // one executor per card type; new kinds (PO, estimate...) only add an entry here
     email: {
-      title: 'Email draft', hint: 'Sends from BuildFlowAI in your name, with the files attached. Replies come to you.',
+      title: 'Email draft', files: 1, hint: 'Sends from BuildFlowAI in your name, with the files attached. Replies come to you.',
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject || '' }, { k: 'body', l: 'Message', v: c.body || '', area: 1 }]; },
       send: function (v, c) {
         var to = v.to.split(/[,;\s]+/).filter(Boolean); if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to (a full email address).'));
         if (!v.subject.trim() || !v.body.trim()) return Promise.reject(new Error('Add a subject and a message.'));
         var files = (c.attachments || []).filter(function (f) { return !f.off; }).map(function (f) { return { title: f.title, url: f.url }; });
-        return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files } }) })
+        return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: files, uploads: (c.__ups && c.__ups.length) ? c.__ups : undefined } }) })
           .then(function (r) { return r.json(); }).then(function (r) {
             if (r.ok && c.job) { try { fetch(CHAT + '/api/dash/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, title: v.subject, to: to.join(', '), body: v.body, audience: c.audience || 'internal' }) }).catch(function () { }); } catch (e) { } }   // filed in the job's Messages with sender, time and Sent, like Buildertrend's correspondence list
             if (r.ok) return 'Sent to ' + to.join(', ') + (r.attached ? ' with ' + r.attached + ' file' + (r.attached > 1 ? 's' : '') + ' attached' : '') + (r.linked ? ' (' + r.linked + ' link' + (r.linked > 1 ? 's' : '') + ' in the message)' : '') + '.';
@@ -3481,13 +3520,14 @@ window.dashJobMounted = function (el, job) {
     return out.filter(function (e, i) { return out.indexOf(e) === i; });
   }
   ACT.message = {   // message pop-up: team and sub messages email out (held to approved addresses) and land in the job thread; anything to a client stays a draft until client sends are switched on
+    files: 1,
     send: function (v, c, photos, x) {
       var held = !!(x && x.hold);   // held only when the company's own setting (holdClientSends) says so; a person's tap on Send is the approval (Michael 12/10)
       if (held) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. Save this as a DRAFT message to the CLIENT on ' + (c.jobName || c.job) + ' and do not send it: ' + JSON.stringify(v); return fileRequest(txt, []).then(function () { return 'Saved as a draft. Nothing was sent to the client.'; }); }
       var to = recipientsFrom(v.to);   // names and "team" become the team's real addresses; anything else must be a full address
       if (!to.length || !to.every(function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) return Promise.reject(new Error('Add who it goes to: a name from your team, "team", or full email addresses.'));
       if (!String(v.subject || '').trim() || !String(v.body || '').trim()) return Promise.reject(new Error('Add a subject and a message.'));
-      return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: [] } }) }).then(function (r) { return r.json(); }).then(function (r) {
+      return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: v.subject, body: v.body, attachments: [], uploads: (c.__ups && c.__ups.length) ? c.__ups : undefined } }) }).then(function (r) { return r.json(); }).then(function (r) {
         if (r.error === 'held_for_approval') throw new Error('That address isn\u2019t on the approved list yet, so I saved it as a draft in your Gmail instead of sending. Nothing went out.');
         if (r.error === 'not_enabled') throw new Error('One-tap sending isn\u2019t switched on for you yet. Nothing was sent.');
             if (r.error === 'no_own_mailbox') throw new Error('You have no company mailbox to send from yet, so nothing was sent. Tell BuildFlow and it will be set up.');
@@ -3753,6 +3793,15 @@ window.dashJobMounted = function (el, job) {
       pf.onchange = function () { pl.textContent = 'Preparing photos…'; Promise.all(Array.prototype.slice.call(pf.files, 0, 4).map(shrink)).then(function (d) { photos = d; pl.textContent = d.length ? d.length + ' photo' + (d.length > 1 ? 's' : '') + ' attached (up to 4)' : ''; }); };
       pw.appendChild(pb); pw.appendChild(pf); pw.appendChild(pl); cbox.appendChild(pw);
     }
+    var ups = [];
+    if (a.files) {   // any file from this computer or phone (Sam's new email with an attachment); held in memory, never saved with the chat
+      var uw = document.createElement('div'); uw.style.marginTop = '8px'; var ul = document.createElement('div'); ul.className = 'fine';
+      var uf = document.createElement('input'); uf.type = 'file'; uf.multiple = true; uf.hidden = true;
+      var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Attach files'; ub.onclick = function () { uf.click(); };
+      var drawUps = function () { ul.textContent = ups.length ? ups.length + ' file' + (ups.length > 1 ? 's' : '') + ' attached: ' + ups.map(function (u) { return u.name; }).join(', ') : ''; };
+      uf.onchange = function () { Promise.all(Array.prototype.slice.call(uf.files, 0, 6).map(function (f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); })).then(function (arr) { var tot = ups.reduce(function (n, u) { return n + u.data.length * 0.75; }, 0); arr.forEach(function (u) { if (ups.length >= 6 || tot + u.data.length * 0.75 > 15 * 1024 * 1024) { ul.textContent = 'Up to 6 files and 15 MB in all.'; return; } ups.push(u); tot += u.data.length * 0.75; }); drawUps(); }, function () { ul.textContent = 'A file could not be read.'; }); };
+      uw.appendChild(ub); uw.appendChild(uf); uw.appendChild(ul); cbox.appendChild(uw);
+    }
     var acts = document.createElement('div'); acts.className = 'acts';
     var go = document.createElement('button'); go.type = 'button'; go.className = 'pri'; go.textContent = a.btn || 'Send';
     var cp = document.createElement('button'); cp.type = 'button'; cp.textContent = 'Copy text';
@@ -3760,6 +3809,7 @@ window.dashJobMounted = function (el, job) {
     var er = document.createElement('div'); er.className = 'bad'; er.hidden = true;
     go.onclick = function () {
       var v = {}; Object.keys(els).forEach(function (k) { v[k] = els[k].value.trim(); }); er.hidden = true; go.disabled = true; go.textContent = 'Sending…';
+      try { Object.defineProperty(c, '__ups', { value: ups, enumerable: false, configurable: true }); } catch (e0) { }
       a.send(v, c, photos).then(function (m) { draftDone(c, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); redraw(); }, function (e) { go.disabled = false; go.textContent = a.btn || 'Send'; er.hidden = false; er.textContent = e.message || 'That didn’t send.'; });
     };
     acts.appendChild(go); acts.appendChild(cp); cbox.appendChild(acts); cbox.appendChild(er);
