@@ -945,7 +945,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612102340";
+(function(){var BUILD="202612110254";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1952,7 +1952,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!String(c.subject).trim() || !String(c.body).trim()) { toast('Add a subject and a message.'); return; }
     if (!window.bfSendMail) { toast('Sending isn’t available here yet. Nothing was sent.'); return; }
     var j = job(id); btn.disabled = true; btn.textContent = 'Sending…';
-    window.bfSendMail(to, c.subject, c.body, c.ref ? { inReplyTo: c.ref } : null).then(function (r) {
+    // A message to the client goes out as the branded notice (logo, title, "View in client portal" button, text); anything else stays plain.
+    var branded = /^client/i.test(String(c.a || '')) ? fetch(S.base + '/api/dash/client-mail', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: id, title: c.subject, body: c.body, audience: c.a }) })
+      .then(function (x) { return x.json().catch(function () { return {}; }).then(function (o) { return { status: x.status, o: o || {} }; }); }, function () { return { status: 0, o: {} }; }) : Promise.resolve({ status: 200, o: {} });
+    branded.then(function (bm) {
+      if (bm.status === 422) { btn.disabled = false; btn.textContent = 'Send'; toast(bm.o.error || 'Not sent.'); return null; }
+      var ok = bm.status === 200 && bm.o && bm.o.html;
+      return window.bfSendMail(to, ok ? (bm.o.subject || c.subject) : c.subject, ok ? bm.o.text : c.body, { inReplyTo: c.ref || '', html: ok ? bm.o.html : '' });
+    }).then(function (r) {
+      if (r === null) return;
       if (r && r.ok) {
         var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: c.body, audience: c.a, sent: 1 };
         // The sent message is saved on the server for the job, so everyone who sees the job sees it (Buildertrend does the same). This browser keeps a copy only if the save fails.
@@ -2505,7 +2513,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
 <script src="entry-confirm.js?v=202612102330"></script>
-<script src="finance.js?v=202612102340"></script>
+<script src="finance.js?v=202612110254"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2547,7 +2555,7 @@ window.dashJobMounted = function (el, job) {
     if ((tab === 'dash' || tab === 'todo') && !dashReady && window.dashInit) { dashReady = true; var __go = function () { window.__bfMe = String(me || '').toLowerCase(); window.dashInit({ presale: true, key: key, api: CHAT, cal: CAL, who: String(me || '').toLowerCase(), lead: String(me || '').toLowerCase() === 'michael', wx: { lat: 34.19, lon: -118.13 }, fin: 'https://kdb-finance.mekovacs22.workers.dev', tz: 'America/Los_Angeles', viewAs: (String(me || '').toLowerCase() === 'michael' ? [{ id: 'michael', name: 'Michael', lead: true, contract: true, presale: true }, { id: 'kyle', name: 'Kyle', presale: true }, { id: 'mary', name: 'Mary', presale: true }, { id: 'sam', name: 'Sam', presale: true }, { id: 'julio', name: 'Julio', presale: true }, { id: 'tony', name: 'Tony', presale: true }] : undefined) }); }; if (!me) { try { var __o = JSON.parse(localStorage.getItem('abf_me') || '{}'); if (__o && __o.k === String(key).slice(-6) && __o.me) me = __o.me; } catch (e) { } } if (me) { __go(); if (tab === 'dash') loadTodos(); } else { var __p = loadTodos(); Promise.resolve(__p).then(function () { if (me) return; return fetch(CHAT + '/api/me', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { var f = String((d && d.name) || '').trim().split(/\s+/)[0]; if (f) me = f; }).catch(function () { }); }).then(__go, __go); } /* if the to-do service does not answer, the sign-in service still knows who this is: never open the dashboard as nobody */ }
   }
   window.showTab = show;
-  window.bfSendMail = function (to, subject, body, opt) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: [], inReplyTo: opt && opt.inReplyTo ? String(opt.inReplyTo).slice(0, 300) : undefined } }) }).then(function (r) { return r.json(); }); };
+  window.bfSendMail = function (to, subject, body, opt) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: [], inReplyTo: opt && opt.inReplyTo ? String(opt.inReplyTo).slice(0, 300) : undefined, html: opt && opt.html ? opt.html : undefined } }) }).then(function (r) { return r.json(); }); };
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
