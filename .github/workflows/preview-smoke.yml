@@ -4,6 +4,7 @@ on:
   push: { paths: ['requests-preview/**', 'app.html', 'voice/**', 'voice-preview/**', 'test/smoke/**'] }
   pull_request: { paths: ['requests-preview/**', 'app.html', 'voice/**', 'test/smoke/**'] }
   workflow_dispatch: {}
+  schedule: [{ cron: '30 9 * * *' }]   # nightly: card pickers are operated, not just photographed
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -28,5 +29,6 @@ jobs:
       - run: node test/smoke/oldkey.mjs
       - run: node test/smoke/googlemode.mjs
       - run: node test/smoke/cocard.mjs
+      - run: node test/smoke/cardpickers.mjs app.html
       - run: node test/smoke/proofbox.mjs
       - run: node test/smoke/finrefresh.mjs
