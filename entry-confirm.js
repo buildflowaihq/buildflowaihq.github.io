@@ -194,6 +194,7 @@
     var baseLabel = tc.confirm || T.confirm, label = baseLabel, area = tc.area || T.area, noun = tc.noun || T.noun;
     var compact = rv === 'quick' && !(o.values && Object.keys(o.values).length), vals = {}, fields = T.fields(card), tab = 'details', state = 'edit', armed = 0, photos = (o.initPhotos && o.initPhotos(card)) || [], timer = null, rt = null;
     var needJob = !card.job && (card.jobs || []).length > 0 && card.type !== 'changeorder';
+    var fxCard = function () { return needJob && !card.job && !card.jobName ? Object.assign({}, card, { jobName: 'the job you pick' }) : card; };   // before a job is picked the effects line read "Posts the log on  for ..." (12/10 QA)
     if (needJob) { compact = false; fields = fields.map(function (f) { return f.k === 'job' ? { k: 'job', l: 'Job', v: '', half: f.half, select: [['', card.type === 'todo' ? 'No specific job' : 'Pick the job\u2026']].concat(card.jobs.map(function (j) { return [j.id, j.name || j.id]; })) } : f; }); }
     fields.forEach(function (f) { vals[f.k] = (o.values && o.values[f.k] != null) ? o.values[f.k] : (f.v == null ? '' : String(f.v)); });
     var orig = {}; fields.forEach(function (f) { orig[f.k] = f.v == null ? '' : String(f.v); });
@@ -236,7 +237,7 @@
         if (rp && rp.rows.length) h += '<div class="bfc-rip"><h5>' + esc(rp.head) + '</h5><div class="sc"><table><tr>' + rp.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' + rp.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
         if ((card.attachments || []).length) h += '<div class="bfc-fx" style="background:none;border-style:solid"><h5>Attached (untick to leave one out)</h5>' + card.attachments.map(function (f, i) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--ink)"><input type="checkbox" data-att="' + i + '" style="width:auto"' + (f.off ? '' : ' checked') + '> ' + esc(f.title) + '</label>'; }).join('') + '</div>';
         if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">' + (card.type === 'bill' ? 'Add proof of payment' : 'Add photos') + '</button><input type="file" accept="image/*,application/pdf" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
-        var fx = T.effects ? T.effects(card, vals, cfg) : [];
+        var fx = T.effects ? T.effects(fxCard(), vals, cfg) : [];
         h += '<div class="bfc-fx' + (hi.hold ? ' hold' : '') + '"><h5>' + esc(T.effectsHead || 'When you press ' + label) + '</h5><ul>' + fx.map(function (x) { return '<li>' + x + '</li>'; }).join('') + (hi.hold ? '<li><b>' + esc(hi.hold) + '</b></li>' : '') + (hi.note ? '<li><b>' + esc(hi.note) + '</b></li>' : '') + '</ul></div>';
       }
       h += '</div>';
@@ -256,7 +257,7 @@
       });
       el.querySelectorAll('[data-cl]').forEach(function (box) {
         var k = box.getAttribute('data-cl'), sync = function () { vals[k] = Array.prototype.map.call(box.querySelectorAll('.bfc-clr'), function (r) { var g = function (c) { var x = r.querySelector('[data-c="' + c + '"]').value; return c === 'd' ? x.replace(/[|\n]+/g, ' ').trim() : x.replace(/[$,\s]/g, ''); }; var d = g('d'); return d ? d + ' | ' + g('p') + (g('c') ? ' | ' + g('c') : '') : ''; }).filter(Boolean).join('\n'); armed = 0; if (o.onEdit) o.onEdit(vals); };
-        box.querySelectorAll('input').forEach(function (i) { i.oninput = function () { sync(); var ul = el.querySelector('.bfc-fx ul'); if (ul && T.effects) ul.innerHTML = T.effects(card, vals, cfg).map(function (x) { return '<li>' + x + '</li>'; }).join(''); }; });   // no redraw while typing or on blur: a redraw would swallow the tap on Save
+        box.querySelectorAll('input').forEach(function (i) { i.oninput = function () { sync(); var ul = el.querySelector('.bfc-fx ul'); if (ul && T.effects) ul.innerHTML = T.effects(fxCard(), vals, cfg).map(function (x) { return '<li>' + x + '</li>'; }).join(''); }; });   // no redraw while typing or on blur: a redraw would swallow the tap on Save
         box.querySelectorAll('[data-cx]').forEach(function (b) { b.onclick = function () { var r = b.parentNode; if (box.querySelectorAll('.bfc-clr').length > 1) r.parentNode.removeChild(r); else r.querySelectorAll('input').forEach(function (i) { i.value = ''; }); sync(); draw(); }; });
       });
       el.querySelectorAll('[data-cadd]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-cadd'); vals[k] = String(vals[k] || '').replace(/\s+$/, '') + (vals[k] ? '\n' : '') + ' | '; draw(); var ins = el.querySelectorAll('.bfc-clr'); var last = ins[ins.length - 1]; if (last) last.querySelector('input').focus(); }; });
