@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612112350', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120020', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -810,8 +810,10 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-ph.dk-nothumb .dk-pn{position:static;background:none;padding:0;white-space:normal;color:inherit}
 .dash .dk-ln{margin-top:6px;font-size:14px}.dash .dk-ln b{display:block;margin-bottom:2px}.dash .dk-ln div{min-height:1.2em}.dash .dk-ln span{opacity:.75}
 /* old-system table looks for Messages / Documents / Comments */
-.dash .dk-mh,.dash .dk-mr{display:grid;grid-template-columns:1.1fr 1.1fr 2fr 1.2fr;gap:10px;align-items:baseline}
+.dash .dk-mh,.dash .dk-mr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,2fr) 200px;gap:10px;align-items:baseline}
 .dash .dk-mh{font-size:12px;opacity:.65;padding:8px 0;border-bottom:1px solid var(--line)}
+.dash .dk-mr{list-style:none;position:relative;padding-left:16px;cursor:pointer}.dash .dk-mr::-webkit-details-marker{display:none}.dash .dk-mr::marker{content:''}.dash .dk-mr::before{content:'\25B8';position:absolute;left:0;top:0;opacity:.6}.dash details[open]>.dk-mr::before{content:'\25BE'}.dash .dk-mh{padding-left:16px}
+.dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .dk-fh,.dash .dk-fr{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:10px;align-items:baseline}
 .dash .dk-fh{font-size:12px;opacity:.65;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -945,7 +947,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612112350";
+(function(){var BUILD="202612120020";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1379,7 +1381,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? '<div class="dk-mh"><span>To</span><span>From</span><span>Subject</span><span>Date Received</span></div><ul class="dk-dl dk-ml">' + shown.map(function (m) {
-      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><p>' + (sub ? '' : '<span class="dk-dm">' + esc(AUD[m._a]) + (m.sent ? ' · sent from here' : '') + '</span><br>') + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '')) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + shown.indexOf(m) + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</details></li>'; }).join('') + '</ul>'
+      return '<li><details><summary class="dk-mr"><span>' + esc(m.to || '') + '</span><span>' + esc(m.from || '') + '</span><span><b>' + esc(m.title || '(no subject)') + '</b></span><span>' + esc(fmtDT(m.date)) + '</span></summary><div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '')) + '</div></div><p class="dk-mbody">' + esc(String(m.body || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim()) + '</p>' + msgFilesHtml(id, m) + (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + shown.indexOf(m) + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + shown.indexOf(m) + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + shown.indexOf(m) + '">Forward</button></div>') + '</details></li>'; }).join('') + '</ul>'
       : '<p class="dk-src">No messages here yet.</p>';
     return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
   }
@@ -2577,15 +2579,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612112350"></script>
+<script src="auth.js?v=202612120020"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="phoneshell.js?v=202612102330"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612112350"></script>
-<script src="finance.js?v=202612112350"></script>
+<script src="entry-confirm.js?v=202612120020"></script>
+<script src="finance.js?v=202612120020"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
