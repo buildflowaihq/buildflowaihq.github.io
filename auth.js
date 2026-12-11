@@ -42,11 +42,21 @@
   }
   function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   // "View as client": a read-only portal view of one job (2 hours, nothing is sent, never signs in as the client). Works from the job page and the Team screen.
+  // iPhone/iPad: a blank window opened first and pointed at the link later ends up white (home-screen app and Safari both); the link is opened from a fresh tap instead
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function openCard(url, title) {
+    var old = document.getElementById('tm-open'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'tm-open';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px';
+    o.innerHTML = '<div style="background:#faf6ec;color:#1d1d1b;border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;font:16px/1.4 system-ui,-apple-system,sans-serif"><div style="font-weight:600;margin-bottom:6px">' + esc(title || 'Ready') + '</div><div style="font-size:14px;color:#5f6358;margin-bottom:16px">Read-only. Nothing is sent or changed.</div><a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:block;background:#00280f;color:#f2ebdd;border-radius:10px;padding:13px;text-decoration:none;font-weight:600">Open</a><button type="button" style="margin-top:10px;background:none;border:0;color:#5f6358;font:inherit;padding:8px">Close</button></div>';
+    o.querySelector('a').addEventListener('click', function () { setTimeout(function () { o.remove(); }, 300); });
+    o.querySelector('button').addEventListener('click', function () { o.remove(); });
+    document.body.appendChild(o);
+  }
   function viewClient(appName, jobId) {
-    var w = window.open('', '_blank');
-    var fail = function (m) { if (w) w.close(); var msg = m || 'Could not open the preview.'; if (document.getElementById('tm-pv')) { var el = document.getElementById('tm-pv'); el.textContent = msg; el.className = 'msg bad'; } else { try { alert(msg); } catch (e) { } } };
+    var w = isIOS() ? null : window.open('', '_blank');
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(appName); })[0] || null; };
-    var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
+    var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url) { if (w) w.location = d.url; else openCard(d.url, 'Client view ready'); var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
     if (T.portalJobs) return go(find(T.portalJobs));
     return papi('jobs').then(function (d) { if (d._status !== 200) return fail(d.error || 'Could not reach the client portal.'); T.portalJobs = d.jobs || []; return go(find(T.portalJobs)); });
   }
@@ -359,8 +369,8 @@
       return papi('reply', 'POST', { job: T.portalJob, text: txt }).then(function (d) { T.replyBad = d._status !== 200 || !!d.error; T.replyMsg = T.replyBad ? (d.error || 'Could not send.') : 'Sent. The client sees it in their portal.'; return T.replyBad ? draw() : loadThread(); });
     }
     if (x === 'preview') {
-      var w = window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
-      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
+      var w = isIOS() ? null : window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
+      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url) { if (w) w.location = d.url; else openCard(d.url, 'Client view ready'); T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
     }
     if (x === 'viewas') return startViewAs(t.getAttribute('data-email'));
     if (x === 'askpriv') return setAskPrivacy(!(T.data.ask_privacy && T.data.ask_privacy.enabled));
