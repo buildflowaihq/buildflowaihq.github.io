@@ -1652,12 +1652,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '';
     }
     var d = S.plans[v]; if (!d || !d.plans || !d.plans.length) return '';
-    var can = d.can_set && !S.ro, order = { approved: 0, unmarked: 1, draft: 2, superseded: 3 }, lab = { approved: 'Approved', unmarked: 'Not marked', draft: 'Draft', superseded: 'Superseded' };
+    var can = d.can_set && !S.ro, order = { approved: 0, unmarked: 1, draft: 2, superseded: 3 }, lab = { approved: 'Approved', unmarked: 'Not marked', draft: '', superseded: 'Superseded' }, hasAp = {}; d.plans.forEach(function (p) { if (p.plan_status === 'approved') hasAp[p.plan_set || ''] = true; });   // Draft is internal: never shown as a badge. Never-empty rule: with no approved plan in a set, its shared files still show to the client
     var rows = d.plans.slice().sort(function (a, b) { return (order[a.plan_status] - order[b.plan_status]) || String(b.added).localeCompare(String(a.added)); }).map(function (x) {
       var btns = can ? ['approved', 'draft', 'superseded'].filter(function (st) { return st !== x.plan_status; }).map(function (st) { return '<button type="button" class="link" data-planset="' + esc(v) + '|' + esc(x.id) + '|' + st + '">' + (st === 'approved' ? 'Make approved' : st === 'draft' ? 'Make draft' : 'Mark superseded') + '</button>'; }).join(' · ') : '';
-      return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b> <span class="dk-chip' + (x.plan_status === 'approved' ? ' on' : '') + '" style="margin-left:6px">' + lab[x.plan_status] + '</span></div><div class="dk-dm">' + (x.plan_status === 'approved' ? 'Shown to the client' : 'Not shown to the client') + (x.shared ? '' : ' · file is not shared') + '</div>' + btns + '</li>';
+      return '<li><div class="dk-dh"><b>' + esc(x.title) + '</b> ' + (lab[x.plan_status] ? '<span class="dk-chip' + (x.plan_status === 'approved' ? ' on' : '') + '" style="margin-left:6px">' + lab[x.plan_status] + '</span>' : '') + '</div><div class="dk-dm">' + (x.plan_status === 'approved' || (x.shared && !hasAp[x.plan_set || ''] && x.plan_status !== 'unmarked') ? 'Shown to the client' : 'Not shown to the client') + (x.shared ? '' : ' · file is not shared') + '</div>' + btns + '</li>';
     }).join('');
-    return '<section class="card" id="dk-c-plans"><div class="ch"><h2>Plans</h2><span class="dk-src" style="margin:0">Clients see only the approved plan</span></div><ul class="dk-dl">' + rows + '</ul>' + (S.planErr ? '<p class="dk-err">' + esc(S.planErr) + '</p>' : '') + '</section>';
+    return '<section class="card" id="dk-c-plans"><div class="ch"><h2>Plans</h2><span class="dk-src" style="margin:0">Clients see the approved plan, or the latest files until one is approved</span></div><ul class="dk-dl">' + rows + '</ul>' + (S.planErr ? '<p class="dk-err">' + esc(S.planErr) + '</p>' : '') + '</section>';
   }
   // Plans & Specifications > 3D Models: name, revision date and a viewer or source link. Internal only (never shown to a client from here); owners add and remove.
   function modelsHtml(v) {
