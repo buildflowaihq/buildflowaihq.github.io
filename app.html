@@ -3942,6 +3942,14 @@ window.dashJobMounted = function (el, job) {
   function drawConfirm(host, msg) {
     var c = msg.card;
     if (c.type === 'po' && c.vendor && !c.vendorEmail && !c._vl && !(msg.edits && msg.edits.vendorEmail)) { c._vl = 1; vendorEmailFor(c.vendor).then(function (em) { if (em) { c.vendorEmail = em; if (msg.edits && !msg.edits.vendorEmail) msg.edits.vendorEmail = em; save(); redraw(); } }); }
+    if (c.type === 'creditmemo' && c.job && c.line && !c._lk) {   // "credit for the air system, line 11.5": find the matching line(s) in the job's approved contract/estimate and show them on the card, reason prefilled from the line
+      c._lk = 1; c.checking = true;
+      fetch(FINW + '/api/contract/lines?job=' + encodeURIComponent(c.job) + '&q=' + encodeURIComponent(c.line + ' ' + (c.reason || '')), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        c.checking = false; if (!r.ok) throw new Error(r.error || 'finance'); c.matches = (r.matches || []).slice(0, 5); c.hasEstimate = !!r.has_estimate;
+        var top = c.matches[0]; if (top) { var tag = top.code + (top.title && top.code.indexOf(top.title) < 0 ? ' ' + top.title : ''); if (!c.reason || c.reason.indexOf(top.code) < 0) c.reason = (c.reason ? c.reason + ' ' : '') + '(line ' + tag + ')'; if (!(c.amount > 0) && top.client_price) c.amount = top.client_price; }
+        save(); redraw();
+      }).catch(function (e) { c.checking = false; c.lookupError = 'Could not look up the contract line (' + ((e && e.message) || 'finance') + '). You can still type the reason.'; save(); redraw(); });
+    }
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
