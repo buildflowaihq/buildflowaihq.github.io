@@ -10,7 +10,8 @@ const fails = [], log = [], rec = { save: [], invite: [], external: [], chat: []
 const KEY = 'bf_smoketestkey0123456789abcdef';
 const jobs = [{ id: 'sample-a', name: '100 Sample St', client: 'Sample Owner One (to confirm)', city: 'Town', color: '#8DB8F2', stage: 'Building', build: true, team: ['kyle'], addr: '100 Sample St', zip: '90000', contacts: [['Client', 'Sample Owner One (to confirm)'], ['Project lead', 'Kyle']], waiting: [], next: '', said: null, money: [], jd: {} },
   { id: 'sample-b', name: '200 Sample Ave', client: 'Pat Two & Lee Two', city: 'Town', color: '#D9A7C7', stage: 'Building', build: true, team: ['kyle'], addr: '200 Sample Ave', zip: '90000', contacts: [['Clients', 'Pat Two & Lee Two'], ['Project lead', 'Kyle']], waiting: [], next: '', said: null, money: [], jd: {} }];
-const owners = { 'sample-b': [{ name: 'Pat Two', email: 'pat.two@example.com' }, { name: 'Lee Two', email: 'lee.two@example.com' }] };
+const owners = { 'sample-b': [{ name: 'Pat Two', email: 'pat.two@example.com' }, { name: 'Lee Two', email: 'lee.two@example.com' }, { name: 'Lee Two', email: 'lee.second@example.com' }] };
+const people = { 'sample-b': [{ name: 'Pat Two', emails: ['pat.two@example.com'], active_since: '2026-12-03T18:00:00Z' }, { name: 'Lee Two', emails: ['lee.two@example.com', 'lee.second@example.com'] }] };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('dk-layout', 'desktop'); } catch (e) {} }, { key: KEY });
@@ -22,7 +23,7 @@ await ctx.route('**/*', async (route) => {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname.endsWith('workers.dev')) {
     if (u.pathname === '/api/auth/me') return json(route, { ok: true, user: { name: 'Kyle', email: 'kyle@example.com', role: 'owner', login_role: 'owner' }, role: 'owner', login_role: 'owner', name: 'Kyle' });
-    if (u.pathname === '/api/dash/jobdetails' && req.method() === 'GET') { const j = u.searchParams.get('job'); return json(route, { ok: true, portal: !!owners[j], live: false, owners: owners[j] || [] }); }
+    if (u.pathname === '/api/dash/jobdetails' && req.method() === 'GET') { const j = u.searchParams.get('job'); return json(route, { ok: true, portal: !!owners[j], live: false, owners: owners[j] || [], people: people[j] || [] }); }
     if (u.pathname === '/api/dash/jobdetails') { const b = JSON.parse(req.postData() || '{}'); rec.save.push(b); const j = jobs.find((x) => x.id === b.job); if (b.fields.clients) { j.client = b.fields.clients.map((c) => c.name).join(' & '); j.contacts = b.fields.clients.map((c) => ['Client', c.name, c.email, c.phone]).concat(j.contacts.filter((c) => !/^clients?$/i.test(c[0]))); } return json(route, { ok: true, job: j, changed: ['clients'], portal: 'updated' }); }
     if (u.pathname === '/api/chat') { try { rec.chat.push(JSON.stringify(JSON.parse(req.postData() || '{}'))); } catch (e) { rec.chat.push(String(req.postData())); } }
     if (/invite/.test(u.pathname)) rec.invite.push(u.pathname);
@@ -44,6 +45,7 @@ const vals = () => page.evaluate(() => Array.from(document.querySelectorAll('[id
 await go('sample-a'); check(await page.locator('[data-jdedit]').count() === 1, 'owner sees the Edit button on Job information'); await openEdit();
 check(!(await page.locator('#jd-client').count()), 'the single "Clients" text box is gone');
 let v = await vals(); check(/jd-cn0 Sample Owner One/.test(v) && !/to confirm/.test(v) && /jd-cn1\s+;/.test(v), 'A: client name has no "(to confirm)" and a blank row waits for another client: ' + v);
+check((await page.locator('[data-clstatus="0"] button[disabled]').count()) === 1, 'C: a client with no email has the invite button greyed out');
 if (process.env.SHOT) await page.screenshot({ path: '/tmp/jc-a.png', fullPage: false });
 await page.fill('#jd-ce0', 'owner.one@example.com'); await page.fill('#jd-cp0', '555-010-0101'); await page.fill('#jd-cn1', 'Sample Owner Three'); await page.fill('#jd-ce1', 'owner.three@example.com');
 await page.evaluate(() => document.querySelector('[data-jdsave]').click()); await page.waitForTimeout(700);
@@ -54,10 +56,14 @@ check(/jd-cn0 Pat Two ; jd-ce0 pat.two@example.com/.test(v) && /jd-cn1 Lee Two ;
 if (process.env.SHOT) await page.screenshot({ path: '/tmp/jc-b.png', fullPage: false });
 await page.evaluate(() => document.querySelector('[data-jdcancel]').click()); await page.waitForTimeout(300);
 check(rec.save.length === 1, 'Cancel saves nothing');
-// C: the Send portal invite button asks Ask BF for that job's invite card (nothing is sent by the button itself)
-await go('sample-b'); await openEdit(); check(await page.locator('[data-askbf="send the portal invite for job sample-b"]').count() === 1, 'C: Clients section has a Send portal invite button for this job');
+// C: like BT, each client PERSON shows a portal status once (two addresses = one person); the invite button is only on people who are not active yet, greyed without an email; it opens the invite card for that person (nothing is sent by the button itself)
+await go('sample-b'); await openEdit();
+const st0 = await page.locator('[data-clstatus="0"]').innerText(), st1 = await page.locator('[data-clstatus="1"]').innerText();
+check(/Active since/.test(st0) && !(await page.locator('[data-clstatus="0"] button').count()), 'C: an active client shows "Active since" and no invite button: ' + st0.replace(/\s+/g, ' '));
+check(/Not invited yet/.test(st1) && /lee.second@example.com/.test(st1) && (await page.locator('[data-clstatus="1"] button:not([disabled])').count()) === 1, 'C: a client not active yet shows "Not invited yet", both addresses, one enabled Send invite button: ' + st1.replace(/\s+/g, ' '));
+check((await page.locator('[data-clstatus]').count()) === 2, 'C: three rows but two people: the second address of Lee has no second status or button');
 await page.evaluate(() => document.querySelector('[data-askbf]').click()); await page.waitForTimeout(900);
-check(rec.chat.some((t) => /send the portal invite for job sample-b/.test(t)), 'C: the button sends the invite request to Ask BF: ' + rec.chat.join(' || ').slice(0, 160));
+check(rec.chat.some((t) => /send the portal invite for job sample-b to Lee Two/.test(t)), 'C: the button asks Ask BF to invite that person only: ' + rec.chat.join(' || ').slice(0, 160));
 check(rec.invite.length === 0, 'no invite call was made');
 const ext = rec.external.filter((h) => !/fonts\.googleapis|fonts\.gstatic|open-meteo/.test(h)); check(ext.length === 0, 'nothing went to any outside host (page fonts and weather aside): ' + ext.join(','));
 check(errors.length === 0, 'no page errors ' + errors.join('|'));
