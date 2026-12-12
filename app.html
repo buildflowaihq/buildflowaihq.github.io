@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121725', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121830', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -968,7 +968,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612121725";
+(function(){var BUILD="202612121830";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1002,6 +1002,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   var job = function (id) { return DATA.jobs.filter(function (j) { return j.id === id; })[0]; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(c) { return c <= 1 ? '☀️' : c <= 3 ? '☁️' : c <= 48 ? '🌫️' : (c <= 67 || c >= 80) ? '🌧️' : '❄️'; }
+  /* The person's own clock, not UTC: a 5 PM send must not be dated tomorrow or read 6 AM (staging test 12/12). */
+  function lz(n) { return (n < 10 ? '0' : '') + n; }
+  function localToday() { var d = new Date(); return d.getFullYear() + '-' + lz(d.getMonth() + 1) + '-' + lz(d.getDate()); }
+  window.bfLocalToday = localToday;
+  function localStampNow() { var d = new Date(); return localToday() + ' ' + lz(d.getHours()) + ':' + lz(d.getMinutes()); }
   function dayName(iso, opt) { return new Date(iso + 'T12:00').toLocaleDateString('en-US', opt || { weekday: 'short' }); }
   function tag(id) { var j = job(id); return j ? '<span class="tag"><i style="background:' + j.color + '"></i>' + esc(j.name.replace(/^\d+\s+(W |E )?/, '')) + '</span>' : '<span class="tag">KDB</span>'; }
   var SVG = {
@@ -1295,7 +1300,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     arr.forEach(function (x) { if (String(x.id) === nid) n = x; });
     if (!n) return;
     var nd = !n.done, prev = { done: n.done, doneBy: n.doneBy, doneAt: n.doneAt };
-    n.done = nd; n.doneBy = nd ? (DATA.me.name || '') : ''; n.doneAt = nd ? new Date().toISOString().slice(0, 16).replace('T', ' ') : ''; render();
+    n.done = nd; n.doneBy = nd ? (DATA.me.name || '') : ''; n.doneAt = nd ? localStampNow() : ''; render();
     if (!noUndo) toastUndo(nd ? 'Marked done.' : 'Reopened.', function () { toggleNote(k, true); });
     if (!S.base) return;
     fetch(S.base + '/api/dash/note', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: jid, id: n.id, done: nd }) })
@@ -1405,7 +1410,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function msgBodyHtml(raw, flow) {
     if (flow) raw = String(raw || '').replace(/([^\n]{55,})\n(?=[a-z("'])/g, '$1 ');   // plain-text email is hard-wrapped at ~70 characters: join those lines so the text fills the phone
-    var t = String(raw || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim(), notes = [];
+    var t = String(raw || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim().replace(/&(lt|gt|quot|#39|amp);/g, function (m, e) { return { lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' }[e]; }), notes = [];
     t = t.split('\n').filter(function (l) { var x = l.trim(); if (/^\[[^\]]*\bBT\b[^\]]*\]$/.test(x)) { notes.push(x.slice(1, -1)); return false; } return true; }).join('\n').trim();
     return '<p class="dk-mbody">' + msgLinkify(t) + '</p>' + (notes.length ? '<p class="dk-mnote">' + esc(notes.join(' · ')) + '</p>' : '');
   }
@@ -2241,7 +2246,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       if (r === null) return;
       if (r && r.ok) {
         var attN = (c.ups || []).map(function (u) { return u.name; }).concat((c.drv || []).map(function (u) { return u.title; })), sbody = c.body + (attN.length ? '\n\nAttached: ' + attN.join(', ') : '');
-        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), cc: ccl.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: sbody, audience: c.a, sent: 1 };
+        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), cc: ccl.join(', '), date: localStampNow(), body: sbody, audience: c.a, sent: 1 };
         // The sent message is saved on the server for the job, so everyone who sees the job sees it (Buildertrend does the same). This browser keeps a copy only if the save fails.
         var done = function (saved) {
           if (saved) { try { var hh = (DATA.history = DATA.history || {}); hh[id] = hh[id] || {}; hh[id].messages = [rec].concat(hh[id].messages || []); } catch (x) { } }
@@ -2842,7 +2847,7 @@ window.dashJobMounted = function (el, job) {
   window.bfOpenForm = function (type, jobId, jobName, pre) {
     var js = (window.dashJobs ? window.dashJobs() : []), jj = js.filter(function (j) { return j.id === jobId; })[0] || {}, card = Object.assign({ type: type, job: jobId || '', jobName: jobName || jj.name || '', manual: true }, pre || {});
     if (!card.job && type !== 'todo') { card.jobs = js; }
-    if (type === 'dailylog' && !card.date) card.date = new Date().toISOString().slice(0, 10);
+    if (type === 'dailylog' && !card.date) card.date = window.bfLocalToday();
     hist.push({ role: 'assistant', text: 'Fill this in and press the green button to save.', card: card }); save(); show('chat'); redraw();
   };
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
@@ -3675,7 +3680,7 @@ window.dashJobMounted = function (el, job) {
   ACT.dailylog = {   // daily log pop-up: saves a real log on the job (shows in Daily Logs). Visible to the client only if you pick Client and team.
     send: function (v, c) {
       var notes = String(v.notes || '').trim(); if (!notes) return Promise.reject(new Error('Write what happened on site.'));
-      var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : new Date().toISOString().slice(0, 10);
+      var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : window.bfLocalToday();
       return fetch(CHAT + '/api/dash/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, entries: [{ date: date, title: 'Daily log', author: '', visibility: v.share === 'client' ? 'Client' : 'Internal', text: notes, source: 'Ask BF' }] }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : r.error);

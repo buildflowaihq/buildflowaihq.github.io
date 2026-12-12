@@ -35,9 +35,9 @@ iframe{width:100%;height:100%;border:0;display:block}
 /* Frames the app (same page, ?u=) in a phone-sized window on a big screen. Only this site's own app pages are allowed. */
 (function () {
   var u = new URLSearchParams(location.search).get('u') || '', ok = false, t;
-  try { t = new URL(u, location.href); ok = t.origin === location.origin && /\/app\.html$/.test(t.pathname); } catch (e) {}
+  try { t = new URL(u, location.href); ok = t.origin === location.origin && /\/app(\.html)?$/.test(t.pathname); } catch (e) {}
   var l = ''; try { l = localStorage.getItem('dk-layout') || ''; } catch (e) {}
-  if (!ok) { location.replace('app.html'); return; }
+  if (!ok) { try { localStorage.setItem('dk-layout', 'd'); } catch (e) {} location.replace('app.html' + location.hash); return; }   /* never loop back here: the desktop layout is the safe fallback */
   if (l !== 'm' || window.innerWidth <= 720) { location.replace(t.href); return; }
   var h = Math.max(560, Math.min(860, window.innerHeight - 76));
   document.getElementById('ph').style.height = h + 'px';
