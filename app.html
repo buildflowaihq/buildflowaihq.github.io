@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120521', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120546', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -958,7 +958,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120521";
+(function(){var BUILD="202612120546";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1565,12 +1565,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // One photo tile. A picture kept in the company Drive (loaded from Buildertrend) shows a small copy fetched through the app's own sign-in (/api/photo/drive): drive.google.com/thumbnail needs Google cookies, which iPhone Safari blocks, so those tiles were blank. On a phone a tap opens the screen-size copy the same way; the desktop keeps opening the original in Drive.
   function photoTile(x) {
     var u = String(x.url || ''), did = (u.match(/\/d\/([\w-]+)/) || [])[1] || '', phone = window.innerWidth <= 720 || (window.bfIsIOS && window.bfIsIOS()), dsrc = did ? S.base + '/api/photo/drive?id=' + encodeURIComponent(did) : '';
-    var href = (did && phone) ? dsrc + '&w=1600' : (u || '#'), view = (x.pid || (did && phone)) ? ' data-pview="1"' : '';
-    var tsrc = x.thumb ? '' : (did ? dsrc + '&w=480' : '');
+    var sz = function (q) { return u + (u.indexOf('?') < 0 ? '?' : '&') + 'size=' + q; }, href = (did && phone) ? dsrc + '&w=1600' : (x.pid && u && phone ? sz('screen') : (u || '#')), view = (x.pid || (did && phone)) ? ' data-pview="1"' : '';
+    var tsrc = x.thumb ? '' : (did ? dsrc + '&w=480' : (x.pid && /\/api\/photo\/view/.test(u) ? sz('thumb') : ''));   // photos filed from the app: the small preview (never the original) in the tile
     var img = x.thumb ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()">' : (tsrc ? '<img alt="' + esc(x.name || 'Photo') + '" data-tsrc="' + esc(tsrc) + '">' : '');
     return '<a href="' + esc(href) + '" target="_blank" rel="noopener" class="dk-ph' + (img ? '' : ' dk-nothumb') + '"' + view + '>' + (img ? img + '<span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
   }
-  // Small pictures that need the person's sign-in (Drive copies): fetched a few at a time as they scroll into view, kept as blob links so a re-draw does not fetch again.
+  // Small pictures that need the person's sign-in (Drive copies and photos filed from the app): fetched a few at a time as they scroll into view, kept as blob links so a re-draw does not fetch again.
   (function () {
     var cache = {}, q = [], busy = 0, io = null;
     function pump() {
@@ -2741,16 +2741,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120521"></script>
+<script src="auth.js?v=202612120546"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120521"></script>
-<script src="phoneshell.js?v=202612120521"></script>
+<script src="msgstatus.js?v=202612120546"></script>
+<script src="phoneshell.js?v=202612120546"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120521"></script>
-<script src="finance.js?v=202612120521"></script>
+<script src="entry-confirm.js?v=202612120546"></script>
+<script src="finance.js?v=202612120546"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
