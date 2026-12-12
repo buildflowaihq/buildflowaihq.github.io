@@ -436,6 +436,7 @@
     m.innerHTML = '<div class="bf-panel" role="dialog" aria-modal="true">' + h + '</div>';
     lockRo();
     var nb = m.querySelector('.bf-body'); if (nb) nb.scrollTop = st;
+    if (S.review && !S.review.seen) { S.review.seen = true; var rvb = m.querySelector('.bf-review'); if (rvb && rvb.scrollIntoView) setTimeout(function () { rvb.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30); }   // Resend: the preview opens below the form; bring it into view so the tap visibly does something (iPad 12/12)
     refreshTotals();
   }
   // BT-style comments side panel for an invoice or change order: Internal (team only) and Clients (the client's own conversation on this item, same as the portal).
