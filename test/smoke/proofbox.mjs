@@ -31,9 +31,12 @@ await pg.fill('form[data-bf-clear] input[name=pdesc]', 'BofA wire 12/5 Glenrose'
 const c = posts.find(p => p.action === 'confirm_payment'); res.clearProof = c && c.proof && c.proof.description === 'BofA wire 12/5 Glenrose' && c.proof.amount === '750' && /^\d{4}-/.test(c.proof.date);
 await open('i2');
 res.payBox = await pg.locator('form[data-bf-pay=payment] input[name=pamount]').count();
+res.payBlank = await pg.inputValue('form[data-bf-pay=payment] input[name=amount]') === '';   // 12/12: the row starts blank so Return cannot record the balance by accident
+let asked = ''; pg.once('dialog', d => { asked = d.message(); d.accept(); });
+await pg.fill('form[data-bf-pay=payment] input[name=amount]', '750'); await pg.fill('form[data-bf-pay=payment] input[name=pamount]', '750');
 await pg.fill('form[data-bf-pay=payment] input[name=pdesc]', 'BofA deposit check 1042'); await pg.click('form[data-bf-pay=payment] button[type=submit]'); await pg.waitForTimeout(600);
 const p = posts.find(x => x.action === 'payment'); res.payProof = p && p.proof && p.proof.description === 'BofA deposit check 1042';
-console.log(res, errs);
+res.asked = /as paid/.test(asked); console.log(res, errs);
 await b.close(); srv.close();
-if (res.clearBox !== 1 || res.clearRequired !== 1 || !res.clearProof || res.payBox !== 1 || !res.payProof || errs.length) { console.error('FAIL'); process.exit(1); }
+if (res.clearBox !== 1 || res.clearRequired !== 1 || !res.clearProof || res.payBox !== 1 || !res.payBlank || !res.asked || !res.payProof || errs.length) { console.error('FAIL'); process.exit(1); }
 console.log('OK');
