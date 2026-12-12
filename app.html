@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121640', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121655', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -968,7 +968,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612121640";
+(function(){var BUILD="202612121655";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1777,9 +1777,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>';
   }
   function schedLink(id) {
-    var al = { glenrose: 1, loma: 1, harriet: 1, alameda700: 1, palm1026: 1 }, vw = S.sview || 'month';
+    var al = { glenrose: '3501-glenrose-ave', loma: '320-w-loma-alta-rd', harriet: '422-w-harriet', alameda700: '700-alameda-st', palm1026: '1026-e-palm' }, vw = S.sview || 'month';
     var tabs = ['month', 'week', 'list', 'gantt'].map(function (v) { return '<button type="button" class="dk-chip' + (vw === v ? ' on' : '') + '" data-sview="' + v + '">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>'; }).join('');
-    var url = 'https://kdb-schedule.mekovacs22.workers.dev/?k=' + encodeURIComponent(S.key || '') + (id && al[id] ? '&job=' + id : '') + '&view=' + vw + '&embed=1' + (S.openItem ? '&item=' + encodeURIComponent(S.openItem) : '');
+    var url = 'https://kdb-schedule.mekovacs22.workers.dev/?k=' + encodeURIComponent(S.key || '') + (id && al[id] ? '&job=' + al[id] : '')   /* the schedule's own job id: a short name can match a stray one-item job and hide the real schedule */ + '&view=' + vw + '&embed=1' + (S.openItem ? '&item=' + encodeURIComponent(S.openItem) : '');
     return '<section class="card dk-sch"><iframe class="dk-schf" title="Schedule" src="' + url + '" loading="lazy"></iframe><p class="dk-src">Use Push a trade or Move a date inside the calendar: it shows what moves and asks OK first. <a target="_blank" rel="noopener" href="' + url.replace('&embed=1', '') + '">Open full screen</a></p></section>';
   }
   function jobHead(j) {
