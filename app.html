@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121725', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121950', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -834,6 +834,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 .dk-att{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.dk-att a,.dash .dk-mcard .dk-att a,.dk-mfs-m .dk-att a{display:flex;box-sizing:border-box;border-radius:12px;background:#fff;border:1px solid #cfd1d6;color:#202124;text-decoration:none;font-size:14px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
 .dk-att .dk-ap{width:140px;flex-direction:column}.dk-att .dk-api{display:block;height:96px;background:#d5d8dd}.dk-att .dk-api img{display:block;width:100%;height:100%;object-fit:cover}.dk-att .dk-ap.dk-nothumb .dk-api{display:flex;align-items:center;justify-content:center}.dk-att .dk-ap.dk-nothumb .dk-api:before{content:"PHOTO";font-weight:700;font-size:12px;color:#6b7078}.dk-att .dk-ap b{padding:6px 10px;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dk-att .dk-af{align-items:center;min-height:48px;min-width:220px;max-width:100%;padding:0 12px 0 0}.dk-att .dk-af i{flex:none;width:44px;align-self:stretch;margin-right:10px;background:#5b6068;color:#fff;font-style:normal;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center}.dk-att .dk-af[href] i{background:#5b6068}.dk-att .dk-af b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-att .dk-af small{display:block;color:#6b7078;font-size:12px}.dk-att .dk-af span{min-width:0}
+.dash .dk-selrow{cursor:pointer}.dash .dk-seld{white-space:normal;max-width:520px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.dash .dk-selrow.open .dk-seld{-webkit-line-clamp:unset;display:block}
 .dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .dk-fh,.dash .dk-fr{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:10px;align-items:baseline}
@@ -968,7 +969,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612121725";
+(function(){var BUILD="202612121950";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1002,6 +1003,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   var job = function (id) { return DATA.jobs.filter(function (j) { return j.id === id; })[0]; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(c) { return c <= 1 ? '☀️' : c <= 3 ? '☁️' : c <= 48 ? '🌫️' : (c <= 67 || c >= 80) ? '🌧️' : '❄️'; }
+  /* The person's own clock, not UTC: a 5 PM send must not be dated tomorrow or read 6 AM (staging test 12/12). */
+  function lz(n) { return (n < 10 ? '0' : '') + n; }
+  function localToday() { var d = new Date(); return d.getFullYear() + '-' + lz(d.getMonth() + 1) + '-' + lz(d.getDate()); }
+  window.bfLocalToday = localToday;
+  /* A date in any of the shapes the data carries ("2026-12-11 17:02", "Sep 5, 2026, 11:32 AM", "Fri, Dec 11, 2026") as a number, so lists sort by real time and not by the spelling. */
+  function tsOf(d) { var t = String(d || '').trim(); if (!t) return 0; var n = /^\d{4}-\d\d-\d\d/.test(t) ? Date.parse(t.replace(' ', 'T')) : Date.parse(t.replace(/^\w+, (?=\w+ \d)/, '')); return isNaN(n) ? 0 : n; }
+  function newestOf(list, f) { var m = 0, o = ''; (list || []).forEach(function (x) { var v = tsOf(f(x)); if (v > m) { m = v; o = String(f(x) || ''); } }); return o; }
+  function newestTs(list, f) { var m = 0; (list || []).forEach(function (x) { var v = tsOf(f(x)); if (v > m) m = v; }); return m; }
+  function localStampNow() { var d = new Date(); return localToday() + ' ' + lz(d.getHours()) + ':' + lz(d.getMinutes()); }
   function dayName(iso, opt) { return new Date(iso + 'T12:00').toLocaleDateString('en-US', opt || { weekday: 'short' }); }
   function tag(id) { var j = job(id); return j ? '<span class="tag"><i style="background:' + j.color + '"></i>' + esc(j.name.replace(/^\d+\s+(W |E )?/, '')) + '</span>' : '<span class="tag">KDB</span>'; }
   var SVG = {
@@ -1295,7 +1305,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     arr.forEach(function (x) { if (String(x.id) === nid) n = x; });
     if (!n) return;
     var nd = !n.done, prev = { done: n.done, doneBy: n.doneBy, doneAt: n.doneAt };
-    n.done = nd; n.doneBy = nd ? (DATA.me.name || '') : ''; n.doneAt = nd ? new Date().toISOString().slice(0, 16).replace('T', ' ') : ''; render();
+    n.done = nd; n.doneBy = nd ? (DATA.me.name || '') : ''; n.doneAt = nd ? localStampNow() : ''; render();
     if (!noUndo) toastUndo(nd ? 'Marked done.' : 'Reopened.', function () { toggleNote(k, true); });
     if (!S.base) return;
     fetch(S.base + '/api/dash/note', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: jid, id: n.id, done: nd }) })
@@ -1405,7 +1415,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function msgBodyHtml(raw, flow) {
     if (flow) raw = String(raw || '').replace(/([^\n]{55,})\n(?=[a-z("'])/g, '$1 ');   // plain-text email is hard-wrapped at ~70 characters: join those lines so the text fills the phone
-    var t = String(raw || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim(), notes = [];
+    var t = String(raw || '').replace(/[\uFFFC\uFFFD]/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').trim().replace(/&(lt|gt|quot|#39|amp);/g, function (m, e) { return { lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' }[e]; }), notes = [];
     t = t.split('\n').filter(function (l) { var x = l.trim(); if (/^\[[^\]]*\bBT\b[^\]]*\]$/.test(x)) { notes.push(x.slice(1, -1)); return false; } return true; }).join('\n').trim();
     return '<p class="dk-mbody">' + msgLinkify(t) + '</p>' + (notes.length ? '<p class="dk-mnote">' + esc(notes.join(' · ')) + '</p>' : '');
   }
@@ -1560,8 +1570,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (H.files && H.files.length) {
       var fg = {}, ford = [];
       H.files.forEach(function (f) { var p = String(f.folder || '').split(' / '), k = p[2] || p[1] || p[0] || 'Documents'; if (!fg[k]) { fg[k] = []; ford.push(k); } fg[k].push(f); });
+      var fnew = function (k) { return newestTs(fg[k], function (f) { return f.date; }); };
+      ford.sort(function (a, b) { return fnew(b) - fnew(a); });   // newest on top, everywhere (Michael 12/12)
+      ford.forEach(function (k) { fg[k].sort(function (a, b) { return tsOf(b.date) - tsOf(a.date); }); });
       h += '<section class="card" id="dk-c-files"><div class="ch"><h2>Documents</h2><span class="dk-src" style="margin:0">' + ford.length + ' folders · ' + H.files.length + ' files</span></div><div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div><ul class="dk-dl dk-fl">' + ford.map(function (k) {
-        var fs = fg[k], last = fs.map(function (f) { return String(f.date || ''); }).sort().pop();
+        var fs = fg[k], last = newestOf(fs, function (f) { return f.date; });
         return '<li><details><summary class="dk-fr"><span>📁 <b>' + esc(k) + '</b></span><span>' + esc(fmtDT(last)) + '</span><span>' + fs.length + ' file' + (fs.length === 1 ? '' : 's') + '</span></summary><table class="dk-tbl"><thead><tr><th>Name</th><th>Folder</th><th>Date</th></tr></thead><tbody>' + fs.map(function (f) {
           return '<tr><td>' + (f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(String(f.name).replace(/\r$/, '')) + '</a>' : esc(f.name)) + '</td><td>' + esc(String(f.folder || '').split(' / ').slice(3).join(' / ')) + '</td><td>' + esc(fmtDT(f.date)) + '</td></tr>';
         }).join('') + '</tbody></table></details></li>';
@@ -1570,25 +1583,30 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (H.comments && H.comments.length) {
       var th = {}, ord = [];
       H.comments.forEach(function (c) { if (!th[c.where]) { th[c.where] = []; ord.push(c.where); } th[c.where].push(c); });
+      var cnew = function (w) { return newestTs(th[w], function (c) { return c.date; }); };
+      ord.sort(function (a, b) { return cnew(b) - cnew(a); });
       var men = function (t) { return esc(t).replace(/@([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)/g, '<span class="dk-men">@$1</span>'); };
       h += '<section class="card" id="dk-c-comments"><div class="ch"><h2>Comments</h2><span class="dk-src" style="margin:0">' + H.comments.length + '</span></div><ul class="dk-dl">' + ord.map(function (w) {
         var cs = th[w], f = cs[0], mm = String(w).match(/^(Document|Schedule Item|Daily Log|Selection|Change Order|To-Do|Message)\s+(.*)$/);
         var ttl = mm ? mm[1] + ' • ' + mm[2] : w;
         var one = function (c) { return '<div class="dk-cm dk-cm2"><span class="dk-av">' + esc(initials(c.by || '')) + '</span><div><b>' + esc(c.by || '') + '</b> <small>' + esc(fmtDT(c.date)) + (c.audience ? ' · ' + esc(c.audience) : '') + '</small><div>' + men(c.text || '') + '</div></div></div>'; };
-        return '<li><details><summary><b>' + esc(ttl) + '</b><span class="dk-dm">' + esc(fmtDT(String(f.date || '').slice(0, 10))) + ' · ' + cs.length + ' comment' + (cs.length === 1 ? '' : 's') + '</span></summary>' + cs.map(one).join('') + '</details></li>';
+        return '<li><details><summary><b>' + esc(ttl) + '</b><span class="dk-dm">' + esc(fmtDT(String(newestOf(cs, function (c) { return c.date; }) || f.date || '').slice(0, 10))) + ' · ' + cs.length + ' comment' + (cs.length === 1 ? '' : 's') + '</span></summary>' + cs.map(one).join('') + '</details></li>';
       }).join('') + '</ul></section>';
     }
     var canAddSel = !isSub() && !isField();
     if ((H.selections && H.selections.length) || canAddSel) H.selections = H.selections || [];
     if (H.selections && (H.selections.length || canAddSel)) h += '<section class="card" id="dk-c-selections"><div class="ch"><h2>Selections</h2><span class="dk-src" style="margin:0">' + H.selections.length + '</span>' + (canAddSel ? '<button type="button" class="chip" data-addsel="' + esc(id) + '" style="margin-left:auto">Add selection</button>' : '') + '</div>' + (S.selForm === id ? '<div class="dk-selform" style="display:grid;gap:8px;padding:10px 0"><input id="sel-title" placeholder="Title, e.g. 12.2 Light Fixtures" maxlength="200" style="padding:8px;border-radius:10px;font:inherit"><select id="sel-type" style="padding:8px;border-radius:10px;font:inherit"><option>Allowance</option><option>Selection</option><option>Option</option></select><input id="sel-allow" inputmode="decimal" placeholder="Allowance $ (optional)" style="padding:8px;border-radius:10px;font:inherit"><textarea id="sel-desc" rows="2" placeholder="Description (optional)" style="padding:8px;border-radius:10px;font:inherit"></textarea><div><button type="button" class="chip" data-selsave="' + esc(id) + '">Save selection</button> <button type="button" class="chip" data-selcancel="1" style="margin-left:8px">Cancel</button></div></div>' : '') + (H.selections.length ? '' : '<p class="empty">No selections yet.</p>') + '<div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Selection</th><th>Type</th><th>Allowance</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead><tbody>' + H.selections.map(function (x) {
-      return '<tr><td>' + esc(x.title || '') + (x.description ? '<div class="dk-src">' + esc(x.description) + '</div>' : '') + '</td><td>' + esc(x.type || '') + '</td><td>' + esc(x.allowance || '') + '</td><td>' + esc(x.spent || '') + '</td><td>' + esc(x.remaining || '') + '</td><td>' + esc(x.status || '') + '</td></tr>';
+      return '<tr class="dk-selrow" tabindex="0" title="Tap to read the whole description"><td>' + esc(x.title || '') + (x.description ? '<div class="dk-src dk-seld">' + esc(x.description) + '</div>' : '') + '</td><td>' + esc(x.type || '') + '</td><td>' + esc(x.allowance || '') + '</td><td>' + esc(x.spent || '') + '</td><td>' + esc(x.remaining || '') + '</td><td>' + esc(x.status || '') + '</td></tr>';
     }).join('') + '</tbody></table></div></section>';
     if ((H.photos && H.photos.length) || !isSub()) {
       H.photos = H.photos || [];
       var pa = {}, pord = [];
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
+      var pnew = function (a) { return newestTs(pa[a], function (x) { return x.date; }); };
+      pord.sort(function (a, b) { return pnew(b) - pnew(a); });
+      pord.forEach(function (a) { pa[a].sort(function (x, y) { return tsOf(y.date) - tsOf(x.date); }); });
       h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-hidphotos="' + esc(id) + '" style="margin-left:auto">Not shown to client yet</button><button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:8px">Add photos</button>') + '</div><div class="dk-hidp" data-hidbox="' + esc(id) + '" hidden></div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
-        return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
+        return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(newestOf(pa[a], function (x) { return x.date; }))) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
           return photoTile(x);
         }).join('') + '</div></details>';
       }).join('') + '</section>';
@@ -1997,6 +2015,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'ctint' || p === 'ctcl' || p === 'ctven') return navHtml() + ctPage(p);
     if (v === 'list') return navHtml() + jobsListHtml();
     if (isM() && p === 'summary' && S.htab === 'feed' && !S.menu) return navHtml() + feedHtml(v);
+    if (v !== 'all' && !job(v)) { S.view = v = 'all'; p = curPage(); }   // a saved or linked job that is no longer in the list (renamed or removed id) opens All jobs instead of throwing "Cannot read properties of undefined"
     if (v === 'all') return navHtml() + allPage(p);
     return navHtml() + jobPage(v, p);
   }
@@ -2214,6 +2233,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!ta || !window.bfDictate) { toast('Talking to type isn\'t available here.'); return; }
     m._d = window.bfDictate(m, ta, hint); m.onclick();
   });
+  root.addEventListener('click', function (e) { var r = e.target && e.target.closest && e.target.closest('tr.dk-selrow'); if (r && !e.target.closest('a,button')) r.classList.toggle('open'); });   // a Selections row opens to its full description (BT opens the selection)
   root.addEventListener('input', function (e) {   // Messages search box: filter as you type, keep the cursor in the box after the redraw
     var sb = e.target && e.target.getAttribute && e.target.getAttribute('data-msrch'); if (!sb) return;
     S.mq = e.target.value; S.mkey = ''; var pos = e.target.selectionStart; render();
@@ -2241,7 +2261,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       if (r === null) return;
       if (r && r.ok) {
         var attN = (c.ups || []).map(function (u) { return u.name; }).concat((c.drv || []).map(function (u) { return u.title; })), sbody = c.body + (attN.length ? '\n\nAttached: ' + attN.join(', ') : '');
-        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), cc: ccl.join(', '), date: new Date().toISOString().slice(0, 16).replace('T', ' '), body: sbody, audience: c.a, sent: 1 };
+        var rec = { title: c.subject, from: (DATA.me && DATA.me.name) || 'Me', to: to.join(', '), cc: ccl.join(', '), date: localStampNow(), body: sbody, audience: c.a, sent: 1 };
         // The sent message is saved on the server for the job, so everyone who sees the job sees it (Buildertrend does the same). This browser keeps a copy only if the save fails.
         var done = function (saved) {
           if (saved) { try { var hh = (DATA.history = DATA.history || {}); hh[id] = hh[id] || {}; hh[id].messages = [rec].concat(hh[id].messages || []); } catch (x) { } }
@@ -2795,7 +2815,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
 <script src="entry-confirm.js?v=202612121600"></script>
-<script src="finance.js?v=202612121600"></script>
+<script src="finance.js?v=202612121950"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2842,7 +2862,7 @@ window.dashJobMounted = function (el, job) {
   window.bfOpenForm = function (type, jobId, jobName, pre) {
     var js = (window.dashJobs ? window.dashJobs() : []), jj = js.filter(function (j) { return j.id === jobId; })[0] || {}, card = Object.assign({ type: type, job: jobId || '', jobName: jobName || jj.name || '', manual: true }, pre || {});
     if (!card.job && type !== 'todo') { card.jobs = js; }
-    if (type === 'dailylog' && !card.date) card.date = new Date().toISOString().slice(0, 10);
+    if (type === 'dailylog' && !card.date) card.date = window.bfLocalToday();
     hist.push({ role: 'assistant', text: 'Fill this in and press the green button to save.', card: card }); save(); show('chat'); redraw();
   };
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
@@ -3675,7 +3695,7 @@ window.dashJobMounted = function (el, job) {
   ACT.dailylog = {   // daily log pop-up: saves a real log on the job (shows in Daily Logs). Visible to the client only if you pick Client and team.
     send: function (v, c) {
       var notes = String(v.notes || '').trim(); if (!notes) return Promise.reject(new Error('Write what happened on site.'));
-      var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : new Date().toISOString().slice(0, 10);
+      var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : window.bfLocalToday();
       return fetch(CHAT + '/api/dash/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, entries: [{ date: date, title: 'Daily log', author: '', visibility: v.share === 'client' ? 'Client' : 'Internal', text: notes, source: 'Ask BF' }] }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : r.error);
@@ -4413,7 +4433,7 @@ window.dashJobMounted = function (el, job) {
     if (jb !== 'all') list = list.filter(function (t) { var id = jobIdOf(t); return !id || id === jb; });
     var ask = list.filter(function (t) { return t.status === 'ask'; });
     var working = list.filter(function (t) { return t.status === 'working'; });
-    var open = list.filter(function (t) { return t.status === 'open'; }).sort(function (a, b) { return (b.urgent - a.urgent) || (new Date(a.created) - new Date(b.created)); });
+    var open = list.filter(function (t) { return t.status === 'open'; }).sort(function (a, b) { return (b.urgent - a.urgent) || (new Date(b.created) - new Date(a.created)); });
     var snoozed = list.filter(function (t) { return t.status === 'snoozed'; });
     var fin = list.filter(function (t) { return /done|cancelled/.test(t.status); }).sort(function (a, b) { return new Date(b.updated) - new Date(a.updated); });
     var openCount = todos.filter(function (t) { return (t.person === me) && (t.status === 'open' || t.status === 'ask'); }).length; // badge = the person's own open items, not the whole team's

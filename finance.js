@@ -160,6 +160,7 @@
   function cc(c) { var k = (c[2] ? 'r' : '') + (LOWP.indexOf(c[0]) >= 0 ? ' lo' : ''); return k.trim() ? ' class="' + k.trim() + '"' : ''; }
   function table(cols, rows, kind, empty, foot) {
     if (!rows.length) return '<p class="dk-empty">' + empty + '</p>';
+    if (kind && rows.every(function (r) { return r && r.created_at; })) rows = rows.slice().sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); });   // newest on top, everywhere (Michael 12/12)
     return '<div class="tw"><table class="bt bf-click"><thead><tr>' + cols.map(function (c) { return '<th' + cc(c) + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + ' data-l="' + esc(String(c[0])) + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
   }
