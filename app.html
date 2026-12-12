@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120810', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120830', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -960,7 +960,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120810";
+(function(){var BUILD="202612120830";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2745,16 +2745,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120810"></script>
+<script src="auth.js?v=202612120830"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120810"></script>
-<script src="phoneshell.js?v=202612120810"></script>
+<script src="msgstatus.js?v=202612120830"></script>
+<script src="phoneshell.js?v=202612120830"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120810"></script>
-<script src="finance.js?v=202612120810"></script>
+<script src="entry-confirm.js?v=202612120830"></script>
+<script src="finance.js?v=202612120830"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3632,7 +3632,7 @@ window.dashJobMounted = function (el, job) {
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : r.error);
           var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
-          return n ? 'Posted the daily log on ' + (c.jobName || c.job) + ' for ' + date + (v.share === 'client' ? ' (the client can see it).' : ' (team only).') : 'That exact log is already on ' + (c.jobName || c.job) + '. Nothing was added.';
+          return n ? 'Posted the daily log on ' + (c.jobName || c.job) + ' for ' + (function (d) { var m = String(d).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : d; })(date) + (v.share === 'client' ? ' (the client can see it).' : ' (team only).') : 'That exact log is already on ' + (c.jobName || c.job) + '. Nothing was added.';
         });
     }
   };
