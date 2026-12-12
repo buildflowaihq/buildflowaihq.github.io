@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612122110', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612122140', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -971,7 +971,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612122110";
+(function(){var BUILD="202612122140";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1361,9 +1361,28 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return Object.keys(PEOPLE).filter(function (k) { return /@/.test(PEOPLE[k]) && String(PEOPLE[k]).toLowerCase() !== me && !/\+zz|^zz/i.test(PEOPLE[k]); }).slice(0, 12).map(function (k) { return '<button type="button" class="dk-chip" data-mto="' + esc(PEOPLE[k]) + '">+ ' + esc(String(k).charAt(0).toUpperCase() + String(k).slice(1)) + '</button>'; }).join('');
   }
   function msgPickList(id, c) {
-    var H = (DATA.history && DATA.history[id]) || {}, q = String(c.pq || '').toLowerCase(), all = (H.files || []).filter(function (f) { return f && /\/d\/[\w-]+/.test(String(f.url || '')) && (!q || (String(f.name || '') + ' ' + String(f.folder || '')).toLowerCase().indexOf(q) >= 0); }).slice().sort(function (x, y) { return tsOf(y.date) - tsOf(x.date); }), fl = (c.pall || q) ? all : all.slice(0, 40);   // newest first; every file is reachable: search, or "Show all"
-    var more = all.length > fl.length ? '<button type="button" class="dk-chip" style="display:block;margin:6px 0" data-mpall="1">Show all ' + all.length + ' files</button>' : '';
-    return fl.length ? (fl.map(function (f) { var fo = String(f.folder || '').split(' / ').slice(1).join(' / '); return '<button type="button" class="dk-chip" style="display:block;text-align:left;margin:3px 0" data-mpf="' + esc(f.url) + '" data-mpn="' + esc(f.name || 'File') + '">' + esc(f.name || 'File') + (fo ? ' <span class="dk-dm">' + esc(fo) + '</span>' : '') + '</button>'; }).join('') + more) : '<p class="dk-src">No job file matches.</p>';
+    // Attach from the job's files like a normal attach dialog: browse folders with a path (breadcrumb) you can tap to go back up, or type to search every file. Newest first inside a folder.
+    var H = (DATA.history && DATA.history[id]) || {}, q = String(c.pq || '').toLowerCase();
+    var all = (H.files || []).filter(function (f) { return f && /\/d\/[\w-]+/.test(String(f.url || '')); });
+    var segs = function (f) { return String(f.folder || '').split(' / ').slice(1).filter(Boolean); };
+    var fileBtn = function (f, showPath) { var fo = segs(f).join(' / '); return '<button type="button" class="dk-chip" style="display:block;text-align:left;margin:3px 0" data-mpf="' + esc(f.url) + '" data-mpn="' + esc(String(f.name || 'File').replace(/\r$/, '')) + '">' + esc(String(f.name || 'File').replace(/\r$/, '')) + (showPath && fo ? ' <span class="dk-dm">' + esc(fo) + '</span>' : '') + (f.date ? ' <span class="dk-dm">' + esc(String(f.date).slice(0, 10)) + '</span>' : '') + '</button>'; };
+    var byNew = function (x, y) { return tsOf(y.date) - tsOf(x.date); };
+    if (q) {   // search: every file, path shown under the name
+      var hit = all.filter(function (f) { return (String(f.name || '') + ' ' + String(f.folder || '')).toLowerCase().indexOf(q) >= 0; }).sort(byNew);
+      return hit.length ? hit.map(function (f) { return fileBtn(f, true); }).join('') : '<p class="dk-src">No job file matches.</p>';
+    }
+    var dir = c.pdir || [], here = [], subs = {}, subOrder = [];
+    all.forEach(function (f) {
+      var sg = segs(f); for (var k = 0; k < dir.length; k++) if (sg[k] !== dir[k]) return;
+      if (sg.length === dir.length) here.push(f);
+      else { var nm = sg[dir.length]; if (!subs[nm]) { subs[nm] = { n: 0, ts: 0 }; subOrder.push(nm); } subs[nm].n++; subs[nm].ts = Math.max(subs[nm].ts, tsOf(f.date)); }
+    });
+    subOrder.sort(function (a, b) { return subs[b].ts - subs[a].ts; });   // newest folder first
+    var crumb = '<div class="dk-src" style="margin:2px 0 6px"><button type="button" class="dk-chip" data-mpd="-1">All files</button>' + dir.map(function (d, i) { return ' › <button type="button" class="dk-chip" data-mpd="' + i + '">' + esc(d) + '</button>'; }).join('') + '</div>';
+    here.sort(byNew);
+    var more = here.length > 40 && !c.pall ? '<button type="button" class="dk-chip" style="display:block;margin:6px 0" data-mpall="1">Show all ' + here.length + ' files here</button>' : '';
+    return crumb + subOrder.map(function (nm) { return '<button type="button" class="dk-chip" style="display:block;text-align:left;margin:3px 0" data-mpdir="' + esc(nm) + '">📁 ' + esc(nm) + ' <span class="dk-dm">' + subs[nm].n + ' file' + (subs[nm].n === 1 ? '' : 's') + '</span></button>'; }).join('') +
+      (c.pall ? here : here.slice(0, 40)).map(function (f) { return fileBtn(f, false); }).join('') + more + (!subOrder.length && !here.length ? '<p class="dk-src">No files here.</p>' : '');
   }
   function msgAttachHtml(id, c) {
     var ups = c.ups || [], drv = c.drv || [];
@@ -2214,6 +2233,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       if (fd.fwdFiles.length) { toast('Getting the attached files…'); Promise.all(fd.fwdFiles.map(function (f) { return fetch(S.base + '/api/photo/view?job=' + encodeURIComponent(S.mjob || S.view) + '&id=' + encodeURIComponent(f.id), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { return msgFileB64(new File([bl], f.name || 'file', { type: bl.type })); }); })).then(function (arr) { if (S.mc === fd) { msgAddUps(fd, arr); render(); } }, function () { toast('A file could not be copied. Attach it again with "Attach files".'); }); }
       return; }
     if (e.target.closest('[data-mattach]')) { var fi = root.querySelector('[data-mfiles]'); if (fi) fi.click(); return; }
+    var mpd = e.target.closest('[data-mpd]'); if (mpd && S.mc) { var di = parseInt(mpd.getAttribute('data-mpd'), 10); S.mc.pdir = di < 0 ? [] : (S.mc.pdir || []).slice(0, di + 1); S.mc.pall = false; render(); return; }
+    var mpf = e.target.closest('[data-mpdir]'); if (mpf && S.mc) { S.mc.pdir = (S.mc.pdir || []).concat(mpf.getAttribute('data-mpdir')); S.mc.pall = false; render(); return; }
     if (e.target.closest('[data-mpall]')) { if (S.mc) { S.mc.pall = true; render(); } return; }   // Show all of the job's files in the attach picker
     if (e.target.closest('[data-mpick]')) { if (S.mc) { S.mc.pick = !S.mc.pick; render(); } return; }
     if ((b = e.target.closest('[data-mpf]'))) { var pc = S.mc; if (!pc) return; pc.drv = pc.drv || []; if (pc.drv.length + (pc.ups || []).length >= 6) { toast('Up to 6 files per email.'); return; } pc.drv.push({ title: b.getAttribute('data-mpn'), url: b.getAttribute('data-mpf') }); render(); return; }
@@ -2820,7 +2841,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
 <script src="entry-confirm.js?v=202612121600"></script>
-<script src="finance.js?v=202612122110"></script>
+<script src="finance.js?v=202612122140"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
