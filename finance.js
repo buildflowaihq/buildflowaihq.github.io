@@ -424,6 +424,11 @@
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
     if (!S.ed.isNew) h += (k === 'inv' || k === 'co') ? cmPanel(k, r) : commentsBox(r);
+    if (k === 'inv' && !locked && r.status !== 'draft') {   // 12/12 (Michael, same as Buildertrend): a sent invoice's title, dates, amount, lines, tax and retainage are locked for everyone; notes, description and the client's name and email still save
+      var head = h.slice(0, hForm), rest = h.slice(hForm);
+      rest = rest.replace(/data-f="(title|invoice_date|terms|due_date|mode|flat_amount|tax_pct|retainage_pct)"/g, 'data-f="$1" disabled').replace(/<table class="bf-lines">[\s\S]*?<\/table>/, function (t) { return t.replace(/<(input|select|textarea|button)\b/g, '<$1 disabled'); });
+      h = head + '<p class="bf-warn" data-sentlock>Sent invoices can\u2019t be changed. Issue a credit memo or void and reissue.</p>' + rest;
+    }
     h += '</div><div class="bf-foot">' + actions(k, r, locked, can) + '</div>';
     var m = S.el.querySelector('.bf-modal');
     if (!m) { m = document.createElement('div'); m.className = 'bf-modal'; m.setAttribute('data-editor', '1'); S.el.appendChild(m); document.documentElement.classList.add('bf-lock'); }
