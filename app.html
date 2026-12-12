@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120431', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120452', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -817,6 +817,10 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-mr{list-style:none;position:relative;padding-left:16px;cursor:pointer}.dash .dk-mr::-webkit-details-marker{display:none}.dash .dk-mr::marker{content:''}.dash .dk-mr::before{content:'\25B8';position:absolute;left:0;top:0;opacity:.6}.dash details[open]>.dk-mr::before{content:'\25BE'}.dash .dk-mh{padding-left:16px}
 .dash .dk-mcard{background:#fff;color:#202124;max-width:760px;border-radius:10px;padding:14px 20px 12px;margin:8px 0 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.dash .dk-mcard .dk-mhd{padding:0 0 8px;border-bottom:1px solid #e3e5e8}.dash .dk-mcard .dk-mhd b{color:#5f6368}.dash .dk-mcard .dk-mbody{padding-left:0;line-height:1.5;color:#202124}.dash .dk-mcard .dk-mnote{margin:6px 0 0;font-size:11px;color:#80868b}.dash .dk-mcard .dk-dm,.dash .dk-mcard .dk-src{color:#5f6368}.dash .dk-mcard a{color:#1a73e8}.dash .dk-mcard .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mcard .dk-chip:hover{background:#f1f3f4}.dash .dk-mcard .dk-bdg-client{background:#e6f4ea;color:#137333}.dash .dk-mcard .dk-bdg-internal,.dash .dk-mcard .dk-bdg-subs{background:#fef7e0;color:#b06000}@media (max-width:640px){.dash .dk-mcard{margin-left:0;padding:12px 14px}}
 @media (max-width:760px){.dash .dk-mp2,.dash .dk-mpane,.dash .dk-mcard{min-width:0;max-width:100%;box-sizing:border-box}.dash .dk-mcard{overflow-wrap:anywhere;word-break:break-word;overflow:hidden}.dash .dk-mcard .dk-mhd{display:block}.dash .dk-mcard .dk-mhd>div:not(:last-child){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash .dk-mcard .dk-mhd b{width:44px}.dash .dk-mcard .dk-mbody{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.dash .dk-mcard .dk-acts{display:flex;flex-wrap:wrap;gap:8px}.dash .dk-mcard .dk-acts .dk-chip{min-height:44px;padding:0 14px}}
+@media (min-width:761px){.dash .dk-mrl3{display:none}}.dash .dk-mrl3{display:block;margin-top:2px;font-size:13px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on [data-ps-qtog],body.ps-on .dk-bt-r,body.ps-on tr.grp,body.ps-on div.m,body.ps-on .bf-quick,body.ps-on tr[data-act],body.ps-on tr[data-id],body.ps-on [data-mopen],body.ps-on [data-msel],body.ps-on summary{cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.1)}
+.dk-mfs{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#15171A;color:#F4F2EA;height:100vh;height:100dvh}.dk-mfs-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;border-bottom:1px solid rgba(255,255,255,.1);background:#1B1E22}.dk-mfs-b{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:22px;background:rgba(255,255,255,.08);color:#B4EB3E;font:inherit;font-size:16px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.12)}.dk-mfs-b:disabled{opacity:.3}.dk-mfs-n{display:flex;gap:8px}.dk-mfs-n .dk-mfs-b{font-size:22px;padding:0 14px}.dk-mfs-t{font-size:17px}.dk-mfs-sc{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 24px}.dk-mfs-s{margin:4px 2px 6px;font-size:19px;line-height:1.25;overflow-wrap:anywhere}.dk-mfs-tg{margin:0 2px 10px}.dk-mfs-m{background:#fff;color:#202124;border-radius:12px;padding:12px 14px;margin:0 0 10px;overflow-wrap:anywhere;word-break:break-word;min-width:0}.dk-mfs-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.dk-mfs-h b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-mfs-h .dk-mdt{color:#80868b;opacity:1}.dk-mfs-to{color:#5f6368;font-size:13px;margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid #e3e5e8;padding-bottom:8px}.dk-mfs-m .dk-mbody{white-space:pre-wrap;line-height:1.5;color:#202124;margin:0;padding:0;font-size:16px;overflow-wrap:anywhere}.dk-mfs-m a{color:#1a73e8}.dk-mfs-old>summary{list-style:none;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:28px}.dk-mfs-old>summary::-webkit-details-marker{display:none}.dk-mfs-old[open]>summary{margin-bottom:6px}.dk-mfs-m .dk-mfirst{color:#5f6368}.dk-mfs-m .dk-dm,.dk-mfs-m .dk-src{color:#5f6368}
+.dk-mfs-bar{flex:none;display:flex;justify-content:space-between;gap:10px;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.1);background:#1B1E22}.dk-mfs-bar .dk-mfs-b{flex:1}.dk-mfs-menu{position:absolute;left:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));min-width:200px;border-radius:14px;background:#2A2E33;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden}.dk-mfs-menu button{display:block;width:100%;min-height:48px;text-align:left;padding:0 18px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:none;color:#F4F2EA;font:inherit;font-size:17px;cursor:pointer}.dk-mfs-menu button:last-child{border-bottom:0}.dk-mfs-cp .dk-mc{margin:0}.dk-mfs-cp input,.dk-mfs-cp textarea{font-size:16px}
 .dash .dk-mold{border-top:1px solid #e3e5e8;margin-top:10px;padding-top:8px}.dash .dk-mold>summary{cursor:pointer;list-style:none;font-size:13px;color:#202124;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mold>summary::-webkit-details-marker{display:none}.dash .dk-mold .dk-mdt{color:#80868b;margin:0 6px}.dash .dk-mold .dk-mfirst{color:#5f6368}.dash .dk-mold[open]>summary{margin-bottom:6px}.dash .dk-mold>.dk-mone{border-top:0;margin-top:0;padding-top:0}
 .dash .dk-st{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;margin-left:4px;white-space:nowrap}.dash .dk-st-needs{background:#f5c04a;color:#3a2a00}.dash .dk-st-ans{background:#2f4a3a;color:#bfe8cf}.dash .dk-st-wait{background:#33384a;color:#c5cbe0}.dash .dk-ud{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7fd45a;margin-right:6px}.dash .dk-mrow.unr b{font-weight:800}
 .dash .dk-mp2{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}.dash .dk-mlist{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:70vh;overflow-y:auto}.dash .dk-mrow{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;font:inherit}.dash .dk-mrow.on{background:rgba(255,255,255,.07)}.dash .dk-mrl1{display:flex;justify-content:space-between;gap:8px}.dash .dk-mrl1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mdt{opacity:.6;font-size:12px;white-space:nowrap}.dash .dk-mrl2{display:block;margin-top:2px;font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mn{font-size:11px;opacity:.6}.dash .dk-mpane .dk-mcard{margin:0;max-width:760px}.dash .dk-mtt{margin:0 0 8px;font-size:17px}.dash .dk-mone+.dk-mone{border-top:1px solid #e3e5e8;margin-top:12px;padding-top:12px}.dash .dk-mback{display:none;background:none;border:0;color:#1a73e8;font-size:14px;padding:0 0 8px;cursor:pointer}.dash .dk-mpane .dk-mcard .dk-acts{margin-top:12px}@media (max-width:640px){.dash .dk-mp2{grid-template-columns:1fr}.dash .dk-mp2.sel .dk-mlist{display:none}.dash .dk-mp2:not(.sel) .dk-mpane{display:none}.dash .dk-mback{display:block}.dash .dk-mlist{max-height:none}}
@@ -954,7 +958,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120431";
+(function(){var BUILD="202612120452";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1421,8 +1425,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (sel && (S.mkey || window.innerWidth > 760)) msgMarkRead(id, sel);   // opening a conversation marks it read for this person only
     var rows = order.map(function (k) {
       var g = by[k], last = g[0], st = sub ? null : stm[k];
-      return '<button type="button" class="dk-mrow' + (k === sel ? ' on' : '') + (st && st.isNew ? ' unr' : '') + '" data-msel="' + esc(k) + '"><span class="dk-mrl1">' + (st && st.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(msgPerson(last.from)) + '</b><span class="dk-mdt">' + esc(fmtDT(last.date).replace(/, \d{4}/, '')) + '</span></span><span class="dk-mrl2">' + esc(last.title || '(no subject)') + (g.length > 1 ? ' <span class="dk-mn">' + g.length + '</span>' : '') + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(last._a) + '">' + (last._a === 'client' ? 'Client' : esc(AUD[last._a])) + '</span>') + msgStatusChip(st) + '</span></button>';
+      return '<button type="button" class="dk-mrow' + (k === sel ? ' on' : '') + (st && st.isNew ? ' unr' : '') + '" data-msel="' + esc(k) + '"><span class="dk-mrl1">' + (st && st.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(msgPerson(last.from)) + '</b><span class="dk-mdt">' + esc(fmtDT(last.date).replace(/, \d{4}/, '')) + '</span></span><span class="dk-mrl2">' + esc(last.title || '(no subject)') + (g.length > 1 ? ' <span class="dk-mn">' + g.length + '</span>' : '') + (sub ? '' : ' <span class="dk-bdg dk-bdg-' + esc(last._a) + '">' + (last._a === 'client' ? 'Client' : esc(AUD[last._a])) + '</span>') + msgStatusChip(st) + '</span><span class="dk-mrl3">' + esc(msgPreview(last)) + '</span></button>';
     }).join('');
+    S.mkeys = order.slice();
     var g = by[sel].slice().reverse(), lastM = g[g.length - 1], ix = shown.indexOf(lastM);
     var card = '<div class="dk-mcard"><button type="button" class="dk-mback" data-mback="1">&#8249; Messages</button><h3 class="dk-mtt">' + esc(lastM.title || '(no subject)') + '</h3>' + g.map(function (m, i) {
         if (i === g.length - 1) return '<div class="dk-mone">' + msgCardOne(m) + msgFilesHtml(id, m) + '</div>';   // the newest is open; earlier ones fold to one line and open on a tap, like Gmail
@@ -1431,6 +1436,30 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       }).join('') +
       (S.ro || sub ? '' : '<div class="dk-acts"><button type="button" class="dk-chip" data-mreply="' + ix + '">Reply</button><button type="button" class="dk-chip" data-mreplyall="' + ix + '">Reply all</button><button type="button" class="dk-chip" data-mfwd="' + ix + '">Forward</button></div>') + '</div>';
     return '<div class="dk-mp2' + (S.mkey ? ' sel' : '') + '"><div class="dk-mlist">' + rows + '</div><div class="dk-mpane">' + card + '</div></div>';
+  }
+  // Phone mail view (like iOS Mail): the opened conversation fills the screen with a Back arrow and up/down arrows (previous/next conversation) on top and a bottom bar with Reply (menu: Reply, Reply all, Forward) and New message. Phone only; the desktop inbox is unchanged. Uses the same Reply / Forward / New handlers.
+  function phoneMailHtml(id, shown, sub, comp) {
+    if (!document.body.classList.contains('ps-on')) return '';
+    var by = {}, order = [], stm = sub ? {} : msgStatusMap(id, shown);
+    shown.forEach(function (m) { var k = msgKey(m); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(m); });
+    if (S.mneeds && !sub) { var o2 = order.filter(function (k) { return stm[k] && stm[k].tag === 'needs'; }); if (o2.length) order = o2; }
+    var composing = !!(S.mc && !S.ro && !sub);
+    if (!composing && !(S.mkey && by[S.mkey])) return '';
+    var top, body, bar = '';
+    if (composing) {
+      top = '<button type="button" class="dk-mfs-b" data-mcancel="1" aria-label="Cancel">&#8249; Cancel</button><b class="dk-mfs-t">' + esc(S.mc.subject ? 'Reply' : 'New message') + '</b><span></span>';
+      body = '<div class="dk-mfs-sc dk-mfs-cp">' + comp + '</div>';
+    } else {
+      var i = order.indexOf(S.mkey), g = by[S.mkey].slice().reverse(), lastM = g[g.length - 1], ix = shown.indexOf(lastM), st = stm[S.mkey];
+      top = '<button type="button" class="dk-mfs-b" data-mback="1" aria-label="Back to Messages">&#8249; Messages</button><span class="dk-mfs-n"><button type="button" class="dk-mfs-b" data-mnav="-1" aria-label="Newer conversation"' + (i <= 0 ? ' disabled' : '') + '>&#8963;</button><button type="button" class="dk-mfs-b" data-mnav="1" aria-label="Older conversation"' + (i >= order.length - 1 ? ' disabled' : '') + '>&#8964;</button></span>';
+      body = '<div class="dk-mfs-sc"><h3 class="dk-mfs-s">' + esc(lastM.title || '(no subject)') + '</h3><div class="dk-mfs-tg">' + (sub ? '' : '<span class="dk-bdg dk-bdg-' + esc(lastM._a) + '">' + (lastM._a === 'client' ? 'Client' : esc(AUD[lastM._a])) + '</span>') + msgStatusChip(st) + '</div>' + g.map(function (m, k) {
+        var head = '<div class="dk-mfs-h"><b>' + esc(msgPerson(m.from)) + '</b><span class="dk-mdt">' + esc(fmtDT(m.date).replace(/, \d{4}/, '')) + '</span></div><div class="dk-mfs-to">To: ' + esc(msgPerson(m.to || '')) + (m.cc ? ' · Cc: ' + esc(msgPerson(m.cc)) : '') + '</div>';
+        if (k === g.length - 1) return '<div class="dk-mfs-m">' + head + msgBodyHtml(m.body) + msgFilesHtml(id, m) + '</div>';
+        return '<details class="dk-mfs-m dk-mfs-old"><summary><b>' + esc(msgPerson(m.from)) + '</b> <span class="dk-mdt">' + esc(fmtDT(m.date).replace(/, \d{4}/, '')) + '</span> <span class="dk-mfirst">' + esc(msgPreview(m)) + '</span></summary>' + head + msgBodyHtml(m.body) + msgFilesHtml(id, m) + '</details>';
+      }).join('') + '</div>';
+      if (!S.ro && !sub) bar = (S.mrm ? '<div class="dk-mfs-menu"><button type="button" data-mreply="' + ix + '" data-mrmclose="1">Reply</button><button type="button" data-mreplyall="' + ix + '" data-mrmclose="1">Reply all</button><button type="button" data-mfwd="' + ix + '" data-mrmclose="1">Forward</button></div>' : '') + '<div class="dk-mfs-bar"><button type="button" class="dk-mfs-b dk-mfs-r" data-mrm="1" aria-label="Reply menu">&#8617; Reply</button><button type="button" class="dk-mfs-b" data-mnew="1" aria-label="New message">&#9998; New message</button></div>';
+    }
+    return '<div class="dk-mfs" role="dialog" aria-label="Message"><div class="dk-mfs-top">' + top + '</div>' + body + bar + '</div>';
   }
   function msgThreadHtml(id, H, jn) {
     var j = job(id) || { contacts: [] }, sub = isSub();
@@ -1452,7 +1481,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? msgInboxHtml(id, shown, sub) : '<p class="dk-src">No messages here yet.</p>';
-    return '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + comp + list + '</section>';
+    var mail = phoneMailHtml(id, shown, sub, comp);
+    return (mail ? '<div class="dk-mfs-hold">' : '') + '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + (mail ? '' : comp) + list + '</section>' + (mail ? mail + '</div>' : '');
   }
   function fmtDT(v) {
     v = String(v || ''); var m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
@@ -2109,10 +2139,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-jf]'))) { S.jf = b.getAttribute('data-jf'); render(); return; }
     if ((b = e.target.closest('[data-ptab]'))) { S.ptab = b.getAttribute('data-ptab'); render(); return; }
     if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); S.tabUser = 1; render(); return; }
+    if (e.target.closest('[data-mrmclose]')) S.mrm = false;
+    if ((b = e.target.closest('[data-mrm]'))) { S.mrm = !S.mrm; render(); return; }
+    if ((b = e.target.closest('[data-mnav]'))) { var ks = S.mkeys || [], ni = ks.indexOf(S.mkey) + (+b.getAttribute('data-mnav')); if (ni >= 0 && ni < ks.length) { S.mkey = ks[ni]; S.mrm = false; render(); var sc = root.querySelector('.dk-mfs-sc'); if (sc) sc.scrollTop = 0; } return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (window.dashOpenMsg) window.dashOpenMsg(b.getAttribute('data-mopen'), b.getAttribute('data-mkey')); return; }
     if ((b = e.target.closest('[data-msel]'))) { S.mkey = b.getAttribute('data-msel'); render(); return; }
-    if (e.target.closest('[data-mback]')) { S.mkey = ''; render(); return; }
+    if (e.target.closest('[data-mback]')) { S.mkey = ''; S.mrm = false; render(); return; }
     if ((b = e.target.closest('[data-mneeds]'))) { S.mneeds = !S.mneeds; S.mkey = ''; render(); return; }
     if ((b = e.target.closest('[data-maud]'))) { S.maud = b.getAttribute('data-maud'); render(); return; }
     if ((b = e.target.closest('[data-mfwd]'))) { var fj = job(S.mjob || S.view), fm = (S.mshown || [])[+b.getAttribute('data-mfwd')]; if (!fj || !fm || S.ro) return; var fd = msgFwdDraft(fm, fj); S.mc = fd; render();
@@ -2707,16 +2740,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120431"></script>
+<script src="auth.js?v=202612120452"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120431"></script>
-<script src="phoneshell.js?v=202612120431"></script>
+<script src="msgstatus.js?v=202612120452"></script>
+<script src="phoneshell.js?v=202612120452"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120431"></script>
-<script src="finance.js?v=202612120431"></script>
+<script src="entry-confirm.js?v=202612120452"></script>
+<script src="finance.js?v=202612120452"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
