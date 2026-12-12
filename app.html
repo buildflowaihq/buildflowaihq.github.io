@@ -1487,7 +1487,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var mail = phoneMailHtml(id, shown, sub, comp);
     return (mail ? '<div class="dk-mfs-hold">' : '') + '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + (mail ? '' : comp) + list + '</section>' + (mail ? mail + '</div>' : '');
   }
-  function scrubOld(t) { return String(t).replace(/\s*\(?\b[\w.+-]+@aramyankovacsdesign\.com\)?/gi, function (m) { return /mary@/i.test(m) ? (/\(/.test(m) ? ' (mary@kdbla.com)' : ' mary@kdbla.com') : ''; }).replace(/\s*(?:https?:\/\/)?(?:www\.)?aramyankovacsdesign\.com\S*/gi, '').replace(/Aramyan Kovacs Design/gi, 'Kovacs Design Build').replace(/\s{2,}/g, ' ').trim(); }
+  function scrubOld(t) { return String(t).replace(/\s*\(?\b[\w.+-]+@aramyankovacsdesign\.com\)?/gi, function (m) { return /mary@/i.test(m) ? (/\(/.test(m) ? ' (mary@kdbla.com)' : ' mary@kdbla.com') : ''; }).replace(/\s*(?:https?:\/\/)?(?:www\.)?aramyankovacsdesign\.com\S*/gi, '').replace(/Aramyan Kovacs Design/gi, 'Kovacs Design Build').replace(/Aramyan\s*[-\u2013]\s*Kovacs?\b/gi, 'Kovacs Design Build').replace(/\s{2,}/g, ' ').trim(); }
   function fmtDT(v) {
     v = String(v || ''); var m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
     if (!m) return v;
