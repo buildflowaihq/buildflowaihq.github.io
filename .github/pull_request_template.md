@@ -2,6 +2,13 @@
 
 ## Impact (screens, /api routes called, engine PRs it depends on)
 
+## If this copies a screen or feature from Buildertrend: every function
+| Function | Works? (clicked it, desktop + phone) | Keep or drop, and why (our automation considered) |
+|---|---|---|
+| | | |
+
+Dropped functions must be listed above with the reason. Not copying from BT: write "n/a".
+
 ## Checks
 - [ ] I read `CLAUDE.md` and the engine system map for what I changed
 - [ ] `node test/guard.mjs` says PASSED (nothing skipped, loosened or deleted)
