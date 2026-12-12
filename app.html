@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120508', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120521', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -818,7 +818,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-mcard{background:#fff;color:#202124;max-width:760px;border-radius:10px;padding:14px 20px 12px;margin:8px 0 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.dash .dk-mcard .dk-mhd{padding:0 0 8px;border-bottom:1px solid #e3e5e8}.dash .dk-mcard .dk-mhd b{color:#5f6368}.dash .dk-mcard .dk-mbody{padding-left:0;line-height:1.5;color:#202124}.dash .dk-mcard .dk-mnote{margin:6px 0 0;font-size:11px;color:#80868b}.dash .dk-mcard .dk-dm,.dash .dk-mcard .dk-src{color:#5f6368}.dash .dk-mcard a{color:#1a73e8}.dash .dk-mcard .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mcard .dk-chip:hover{background:#f1f3f4}.dash .dk-mcard .dk-bdg-client{background:#e6f4ea;color:#137333}.dash .dk-mcard .dk-bdg-internal,.dash .dk-mcard .dk-bdg-subs{background:#fef7e0;color:#b06000}@media (max-width:640px){.dash .dk-mcard{margin-left:0;padding:12px 14px}}
 @media (max-width:760px){.dash .dk-mp2,.dash .dk-mpane,.dash .dk-mcard{min-width:0;max-width:100%;box-sizing:border-box}.dash .dk-mcard{overflow-wrap:anywhere;word-break:break-word;overflow:hidden}.dash .dk-mcard .dk-mhd{display:block}.dash .dk-mcard .dk-mhd>div:not(:last-child){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash .dk-mcard .dk-mhd b{width:44px}.dash .dk-mcard .dk-mbody{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.dash .dk-mcard .dk-acts{display:flex;flex-wrap:wrap;gap:8px}.dash .dk-mcard .dk-acts .dk-chip{min-height:44px;padding:0 14px}}
 @media (min-width:761px){.dash .dk-mrl3{display:none}}.dash .dk-mrl3{display:block;margin-top:2px;font-size:13px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on [data-ps-qtog],body.ps-on .dk-bt-r,body.ps-on tr.grp,body.ps-on div.m,body.ps-on .bf-quick,body.ps-on tr[data-act],body.ps-on tr[data-id],body.ps-on [data-mopen],body.ps-on [data-msel],body.ps-on summary{cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.1)}
+body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on [data-ps-qtog],body.ps-on .dk-bt-r,body.ps-on tr.grp,body.ps-on div.m,body.ps-on .bf-quick,body.ps-on tr[data-act],body.ps-on tr[data-id],body.ps-on [data-mrowopen],body.ps-on [data-msel],body.ps-on summary{cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.1)}
 .dk-mfs{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#15171A;color:#F4F2EA;height:100vh;height:100dvh}.dk-mfs-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;border-bottom:1px solid rgba(255,255,255,.1);background:#1B1E22}.dk-mfs-b{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:22px;background:rgba(255,255,255,.08);color:#B4EB3E;font:inherit;font-size:16px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.12)}.dk-mfs-b:disabled{opacity:.3}.dk-mfs-n{display:flex;gap:8px}.dk-mfs-n .dk-mfs-b{font-size:22px;padding:0 14px}.dk-mfs-t{font-size:17px}.dk-mfs-sc{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 24px}.dk-mfs-s{margin:4px 2px 6px;font-size:19px;line-height:1.25;overflow-wrap:anywhere}.dk-mfs-tg{margin:0 2px 10px}.dk-mfs-m{background:#fff;color:#202124;border-radius:12px;padding:12px 14px;margin:0 0 10px;overflow-wrap:anywhere;word-break:break-word;min-width:0}.dk-mfs-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.dk-mfs-h b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-mfs-h .dk-mdt{color:#80868b;opacity:1}.dk-mfs-to{color:#5f6368;font-size:13px;margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid #e3e5e8;padding-bottom:8px}.dash .dk-mfs-m .dk-mbody{white-space:pre-wrap;line-height:1.5;color:#202124;margin:0;padding:0 !important;font-size:16px;overflow-wrap:anywhere}.dk-mfs-m a{color:#1a73e8}.dk-mfs-old>summary{list-style:none;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:28px}.dk-mfs-old>summary::-webkit-details-marker{display:none}.dk-mfs-old[open]>summary{margin-bottom:6px}.dk-mfs-m .dk-mfirst{color:#5f6368}.dk-mfs-m .dk-dm,.dk-mfs-m .dk-src{color:#5f6368}
 .dk-mfs-bar{flex:none;display:flex;justify-content:space-between;gap:10px;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.1);background:#1B1E22}.dk-mfs-bar .dk-mfs-b{flex:1}.dk-mfs-menu{position:absolute;left:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));min-width:200px;border-radius:14px;background:#2A2E33;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden}.dk-mfs-menu button{display:block;width:100%;min-height:48px;text-align:left;padding:0 18px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:none;color:#F4F2EA;font:inherit;font-size:17px;cursor:pointer}.dk-mfs-menu button:last-child{border-bottom:0}.dk-mfs-cp{padding-top:calc(12px + env(safe-area-inset-top,0px))}.dk-mfs-cp .dk-mc{margin:0}.dk-mfs-cp input,.dk-mfs-cp textarea{font-size:16px}
 .dash .dk-mold{border-top:1px solid #e3e5e8;margin-top:10px;padding-top:8px}.dash .dk-mold>summary{cursor:pointer;list-style:none;font-size:13px;color:#202124;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mold>summary::-webkit-details-marker{display:none}.dash .dk-mold .dk-mdt{color:#80868b;margin:0 6px}.dash .dk-mold .dk-mfirst{color:#5f6368}.dash .dk-mold[open]>summary{margin-bottom:6px}.dash .dk-mold>.dk-mone{border-top:0;margin-top:0;padding-top:0}
@@ -958,7 +958,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120508";
+(function(){var BUILD="202612120521";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1790,7 +1790,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
     var docs = d.files.slice(0, 2).map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
-    var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(m.date) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
+    var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mrowopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(m.date) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
     var ph = d.counts.photos;
@@ -2144,7 +2144,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mrm]'))) { S.mrm = !S.mrm; render(); return; }
     if ((b = e.target.closest('[data-mnav]'))) { var ks = S.mkeys || [], ni = ks.indexOf(S.mkey) + (+b.getAttribute('data-mnav')); if (ni >= 0 && ni < ks.length) { S.mkey = ks[ni]; S.mrm = false; render(); var sc = root.querySelector('.dk-mfs-sc'); if (sc) sc.scrollTop = 0; } return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
-    if ((b = e.target.closest('[data-mopen]'))) { if (window.dashOpenMsg) window.dashOpenMsg(b.getAttribute('data-mopen'), b.getAttribute('data-mkey')); return; }
+    if ((b = e.target.closest('[data-mrowopen]'))) { if (window.dashOpenMsg) window.dashOpenMsg(b.getAttribute('data-mrowopen'), b.getAttribute('data-mkey')); return; }
     if ((b = e.target.closest('[data-msel]'))) { S.mkey = b.getAttribute('data-msel'); render(); return; }
     if (e.target.closest('[data-mback]')) { S.mkey = ''; S.mrm = false; render(); return; }
     if ((b = e.target.closest('[data-mneeds]'))) { S.mneeds = !S.mneeds; S.mkey = ''; render(); return; }
@@ -2741,16 +2741,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120508"></script>
+<script src="auth.js?v=202612120521"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120508"></script>
-<script src="phoneshell.js?v=202612120508"></script>
+<script src="msgstatus.js?v=202612120521"></script>
+<script src="phoneshell.js?v=202612120521"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120508"></script>
-<script src="finance.js?v=202612120508"></script>
+<script src="entry-confirm.js?v=202612120521"></script>
+<script src="finance.js?v=202612120521"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
