@@ -826,6 +826,19 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 .dash .dk-mold{border-top:1px solid #e3e5e8;margin-top:10px;padding-top:8px}.dash .dk-mold>summary{cursor:pointer;list-style:none;font-size:13px;color:#202124;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mold>summary::-webkit-details-marker{display:none}.dash .dk-mold .dk-mdt{color:#80868b;margin:0 6px}.dash .dk-mold .dk-mfirst{color:#5f6368}.dash .dk-mold[open]>summary{margin-bottom:6px}.dash .dk-mold>.dk-mone{border-top:0;margin-top:0;padding-top:0}
 .dash .dk-st{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;margin-left:4px;white-space:nowrap}.dash .dk-st-needs{background:#f5c04a;color:#3a2a00}.dash .dk-st-ans{background:#2f4a3a;color:#bfe8cf}.dash .dk-st-wait{background:#33384a;color:#c5cbe0}.dash .dk-ud{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7fd45a;margin-right:6px}.dash .dk-mrow.unr b{font-weight:800}
 .dash .dk-mp2{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}.dash .dk-mlist{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:70vh;overflow-y:auto}.dash .dk-mrow{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer;font:inherit}.dash .dk-mrow.on{background:rgba(255,255,255,.07)}.dash .dk-mrl1{display:flex;justify-content:space-between;gap:8px}.dash .dk-mrl1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mdt{opacity:.6;font-size:12px;white-space:nowrap}.dash .dk-mrl2{display:block;margin-top:2px;font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .dk-mn{font-size:11px;opacity:.6}.dash .dk-mpane .dk-mcard{margin:0;max-width:760px}.dash .dk-mtt{margin:0 0 8px;font-size:17px}.dash .dk-mone+.dk-mone{border-top:1px solid #e3e5e8;margin-top:12px;padding-top:12px}.dash .dk-mback{display:none;background:none;border:0;color:#1a73e8;font-size:14px;padding:0 0 8px;cursor:pointer}.dash .dk-mpane .dk-mcard .dk-acts{margin-top:12px}@media (max-width:640px){.dash .dk-mp2{grid-template-columns:1fr}.dash .dk-mp2.sel .dk-mlist{display:none}.dash .dk-mp2:not(.sel) .dk-mpane{display:none}.dash .dk-mback{display:block}.dash .dk-mlist{max-height:none}}
+/* Grey message cards; the open message glows green; unread rows bold with a green dot (Michael 12/12) */
+.dash .dk-mcard,.dk-mfs-m{background:#E6E7EA;color:#1c1d20;border:2px solid #cfd1d6;box-shadow:none}.dk-mfs-m{border-radius:14px}
+.dash .dk-mcard,.dk-mfs-m:not(.dk-mfs-old){border-color:#B4EE3A;box-shadow:0 0 0 1px rgba(180,238,58,.35),0 0 18px rgba(180,238,58,.35)}
+.dash .dk-mcard .dk-mhd,.dash .dk-mone+.dk-mone,.dk-mfs-to,.dash .dk-mold{border-color:#cfd1d6}.dk-mfs-h .dk-mdt,.dash .dk-mold .dk-mdt{color:#6b7078}.dk-mfs-m .dk-mfirst,.dk-mfs-to,.dash .dk-mold .dk-mfirst{color:#5b6068}
+.dash .dk-mlist{background:transparent;border:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow:visible}
+.dash .dk-mrow{box-sizing:border-box;min-width:0;width:100%;overflow:hidden;background:#E6E7EA;color:#1c1d20;border:2px solid #cfd1d6;border-radius:12px}.dash .dk-mrow.on{background:#E6E7EA;border-color:#B4EE3A;box-shadow:0 0 0 1px rgba(180,238,58,.35),0 0 14px rgba(180,238,58,.3)}
+.dash .dk-mrow b{font-weight:500}.dash .dk-mrow.unr b,.dash .dk-mrow.unr .dk-mrl2{font-weight:700}.dash .dk-mrow .dk-mdt,.dash .dk-mrow .dk-mn{color:#6b7078;opacity:1}.dash .dk-mrow .dk-mrl3{color:#4a4e55;opacity:1}
+.dash .dk-mrow .dk-st-ans{background:#cfe8d8;color:#1b4d31}.dash .dk-mrow .dk-st-wait{background:#d6daea;color:#30364f}.dash .dk-mrow .dk-bdg-client{background:#d3ecdb;color:#137333}.dash .dk-mrow .dk-bdg-internal,.dash .dk-mrow .dk-bdg-subs{background:#fdebc0;color:#8a4b00}
+.dash .dk-mc{background:#E6E7EA;border:2px solid #B4EE3A;border-radius:12px;padding:14px;color:#1c1d20}.dash .dk-mc input,.dash .dk-mc textarea{background:#f5f5f7;border:1px solid #c4c7cc;color:#1c1d20}.dash .dk-mc .dk-src{color:#5b6068}.dash .dk-mc .dk-chip{background:#fff;color:#202124;border:1px solid #dadce0}.dash .dk-mc .dk-chip.on{background:#202124;color:#fff}.dk-mfs-cp .dk-mc{margin:0}
+.dash .dk-msw{display:flex;align-items:center;margin:8px 0 2px;padding:0 2px}.dash .dk-msrch{width:100%;max-width:420px;box-sizing:border-box;background:#E6E7EA;color:#1c1d20;border:1px solid #cfd1d6;border-radius:999px;padding:9px 14px;font:inherit;font-size:16px}.dash .dk-msrch::placeholder{color:#6b7078}.dash .dk-msrch:focus{outline:0;border-color:#B4EE3A;box-shadow:0 0 0 1px rgba(180,238,58,.35),0 0 12px rgba(180,238,58,.3)}
+.dk-att{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.dk-att a,.dash .dk-mcard .dk-att a,.dk-mfs-m .dk-att a{display:flex;box-sizing:border-box;border-radius:12px;background:#fff;border:1px solid #cfd1d6;color:#202124;text-decoration:none;font-size:14px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
+.dk-att .dk-ap{width:140px;flex-direction:column}.dk-att .dk-api{display:block;height:96px;background:#d5d8dd}.dk-att .dk-api img{display:block;width:100%;height:100%;object-fit:cover}.dk-att .dk-ap.dk-nothumb .dk-api{display:flex;align-items:center;justify-content:center}.dk-att .dk-ap.dk-nothumb .dk-api:before{content:"PHOTO";font-weight:700;font-size:12px;color:#6b7078}.dk-att .dk-ap b{padding:6px 10px;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk-att .dk-af{align-items:center;min-height:48px;min-width:220px;max-width:100%;padding:0 12px 0 0}.dk-att .dk-af i{flex:none;width:44px;align-self:stretch;margin-right:10px;background:#5b6068;color:#fff;font-style:normal;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center}.dk-att .dk-af[href] i{background:#5b6068}.dk-att .dk-af b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk-att .dk-af small{display:block;color:#6b7078;font-size:12px}.dk-att .dk-af span{min-width:0}
 .dash .dk-mhd{padding:8px 0 4px 16px;font-size:13px;border-bottom:1px solid var(--line);margin-bottom:8px}.dash .dk-mhd b{display:inline-block;width:42px;opacity:.6;font-weight:600}.dash .dk-mbody{white-space:pre-wrap;padding-left:16px}.dash .dk-bdg{font-size:10px;padding:1px 7px;border-radius:8px;margin-left:6px}.dash .dk-bdg-client{background:#1f3a2a;color:#7fd39a}.dash .dk-bdg-internal,.dash .dk-bdg-subs{background:#3a2f1a;color:#e0b45a}
 .dash .dk-mr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .dk-fh,.dash .dk-fr{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:10px;align-items:baseline}
@@ -1371,10 +1384,15 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return { a: a, to: to.join(', '), subject: subj, body: q, ref: m.mid || '' };
   }
   /* files that came with an email (filed on the job by the mail filer): one link each, opened with the person's own sign-in like a filed photo */
-  function msgFilesHtml(jobId, m) {
+  function msgFilesHtml(jobId, m) {   // received attachments: a small picture tile for photos, a file row (type, name, size) for everything else; a tap opens it through the person's sign-in (data-pview)
     var fl = (m.files || []).filter(function (f) { return f && /^[\w-]+$/.test(String(f.id || '')); });
     if (!fl.length) return '';
-    return '<p class="dk-dm">Attachments: ' + fl.map(function (f) { return '<a href="' + esc(S.base + '/api/photo/view?job=' + encodeURIComponent(jobId) + '&id=' + encodeURIComponent(f.id)) + '" target="_blank" rel="noopener" data-pview="1">' + esc(f.name || 'File') + '</a>'; }).join(' · ') + '</p>';
+    var kb = function (n) { n = +n || 0; return !n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
+    return '<div class="dk-att">' + fl.map(function (f) {
+      var nm = String(f.name || 'File'), href = S.base + '/api/photo/view?job=' + encodeURIComponent(jobId) + '&id=' + encodeURIComponent(f.id), ext = (nm.match(/\.([A-Za-z0-9]{2,5})$/) || [, ''])[1].toUpperCase();
+      if (/^(JPE?G|PNG|GIF|WEBP|HEIC|HEIF)$/.test(ext)) return '<a href="' + esc(href) + '" target="_blank" rel="noopener" data-pview="1" class="dk-ap"><span class="dk-api"><img alt="' + esc(nm) + '" data-tsrc="' + esc(href + '&size=thumb') + '"></span><b>' + esc(nm) + '</b></a>';
+      return '<a href="' + esc(href) + '" target="_blank" rel="noopener" data-pview="1" class="dk-af"><i>' + esc(ext || 'FILE') + '</i><span><b>' + esc(nm) + '</b>' + (f.size ? '<small>' + esc(kb(f.size)) + '</small>' : '') + '</span></a>';
+    }).join('') + '</div>';
   }
   function msgClientAddrs(j) { return (j.contacts || []).filter(function (c) { return String(c[0]).indexOf('Client') === 0 && c[2]; }).map(function (c) { return String(c[2]).trim().toLowerCase(); }); }
   // The text of an opened message: the email body, then one small gray line for sync notes ("[Quoted in BT ...]", "[... inline images in BT, not downloaded]")
@@ -1469,6 +1487,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var all = (sentLoad(id).concat(H.messages || [])).filter(function (m) { return !/sign-?in code/i.test(String(m.title || '')); }).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });   /* a sign-in code mail is never listed: its code would show in the preview */
     if (sub) all = all.filter(function (m) { return m._a === 'subs'; });
     var f = sub ? 'subs' : (S.maud || 'all'), shown = all.filter(function (m) { return f === 'all' || m._a === f; });
+    var mq = String(S.mq || '').trim().toLowerCase();   // search: sender, recipients, subject, body, attachment names
+    if (mq) shown = shown.filter(function (m) { return [m.from, m.to, m.cc, m.title, m.body].concat((m.files || []).map(function (x) { return x && x.name; })).join(' ').toLowerCase().indexOf(mq) >= 0; });
     shown.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
     var tabs = sub ? '' : '<div class="dk-tabs" role="tablist">' + [['all', 'All'], ['internal', 'Internal'], ['client', 'Client'], ['subs', 'Subs & others']].map(function (t) {
       var n = t[0] === 'all' ? all.length : all.filter(function (m) { return m._a === t[0]; }).length;
@@ -1476,6 +1496,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         msgReadLoad(); var stm = msgStatusMap(id, all), nn = Object.keys(stm).filter(function (k) { return stm[k].tag === 'needs'; }).length, nw = Object.keys(stm).filter(function (k) { return stm[k].isNew; }).length;
         return '<button role="tab" class="dk-needs" data-mneeds="1" aria-selected="' + (!!S.mneeds) + '">Needs reply <span class="n">' + nn + '</span></button>' + (nw ? '<span class="dk-src" style="margin:0 0 0 8px">' + nw + ' new for you</span>' : '');
       })() + '</div>';
+    tabs += '<div class="dk-msw"><input type="search" class="dk-msrch" data-msrch="1" placeholder="Search messages" aria-label="Search messages" value="' + esc(S.mq || '') + '">' + (mq ? '<span class="dk-src" style="margin:0 0 0 8px">' + shown.length + (shown.length === 1 ? ' match' : ' matches') + '</span>' : '') + '</div>';
     var c = S.mc, comp = '';
     if (c && !S.ro && !sub) {
       comp = '<form class="dk-mc" data-mcform="' + esc(id) + '"><div class="dk-acts">' + ['client', 'internal', 'subs'].map(function (a) { return '<button type="button" class="dk-chip' + (c.a === a ? ' on' : '') + '" data-mca="' + a + '">' + AUD[a] + '</button>'; }).join('') + '</div>' +
@@ -2178,6 +2199,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var form = m.closest('form'), ta = form && form.querySelector('[data-mcf=body]'), hint = form && form.querySelector('[data-mhint]');
     if (!ta || !window.bfDictate) { toast('Talking to type isn\'t available here.'); return; }
     m._d = window.bfDictate(m, ta, hint); m.onclick();
+  });
+  root.addEventListener('input', function (e) {   // Messages search box: filter as you type, keep the cursor in the box after the redraw
+    var sb = e.target && e.target.getAttribute && e.target.getAttribute('data-msrch'); if (!sb) return;
+    S.mq = e.target.value; S.mkey = ''; var pos = e.target.selectionStart; render();
+    var nb = root.querySelector('input[data-msrch]'); if (nb) { nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (x) { } }
   });
   root.addEventListener('input', function (e) { var f = e.target && e.target.getAttribute && e.target.getAttribute('data-mcf'); if (f && S.mc) S.mc[f] = e.target.value;
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-mps') && S.mc) { S.mc.pq = e.target.value; var pl = root.querySelector('[data-mpl]'); if (pl) pl.innerHTML = msgPickList(S.mjob || S.view, S.mc); } });
