@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121640', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -968,7 +968,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612121600";
+(function(){var BUILD="202612121640";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1227,6 +1227,13 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       (cnt ? '<ul class="dk-sns">' + od + (multi && !S.snAll ? todo.slice(0, 8) : todo).map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' + (multi && todo.length > 8 ? '<button type="button" class="link" data-snall="1">' + (S.snAll ? 'Show fewer' : 'Show all ' + todo.length) + '</button>' : '') : '<p class="dk-src">' + (all.length ? 'Nothing open. Nice.' : 'No site notes yet. Record a short voice note on site, say the job and what needs to happen, and it lands here.') + '</p>') +
       (done.length ? (S.sdone ? '<ul class="dk-sns">' + done.map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' : '') + '<button type="button" class="link dk-sdl" data-sdone="1">' + (S.sdone ? 'Hide done' : 'Show done (' + done.length + ')') + '</button>' : '') + '</section>';
   }
+  function msgAudList(list, j) {   // each message gets its audience; a message whose recipient was lost in sync (empty To, e.g. a BT-synced reply) joins "client" when its conversation has client mail
+    var out = list.map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); }), has = {};
+    out.forEach(function (m) { if (m._a === 'client') has[msgKey(m)] = 1; });
+    out.forEach(function (m) { if (m._a === 'internal' && !m.audience && !String(m.to || '').trim() && has[msgKey(m)]) m._a = 'client'; });
+    return out;
+  }
+  function msgConvCount(list) { var s = {}; list.forEach(function (m) { s[msgKey(m)] = 1; }); return Object.keys(s).length; }
   var AUD = { internal: 'Internal', client: 'Clients', sub: 'Subs' };
   function noteComments(n) {
     var tr = DATA.me && DATA.me.trade ? String(DATA.me.trade).toLowerCase() : '', nm = String((DATA.me && DATA.me.name) || '').toLowerCase();
@@ -1445,7 +1452,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return ' <span class="dk-st dk-st-' + MST[st.tag][1] + '">' + esc(lbl) + '</span>';
   }
   function msgInboxHtml(id, shown, sub) {
-    var order = [], by = {}, stm = sub ? {} : msgStatusMap(id, (sentLoad(id).concat(((DATA.history || {})[id] || {}).messages || [])).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, job(id) || { contacts: [] }) }); }));
+    var order = [], by = {}, stm = sub ? {} : msgStatusMap(id, msgAudList(sentLoad(id).concat(((DATA.history || {})[id] || {}).messages || []), job(id) || { contacts: [] }));
     shown.forEach(function (m) { var k = msgKey(m); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(m); });   // shown is newest first, so each group's first item is its newest
     if (S.mneeds && !sub) { var ord2 = order.filter(function (k) { return stm[k] && stm[k].tag === 'needs'; }); if (ord2.length) order = ord2; }
     var sel = S.mkey && by[S.mkey] ? S.mkey : order[0];
@@ -1480,7 +1487,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var i = order.indexOf(S.mkey), g = by[S.mkey].slice().reverse(), lastM = g[g.length - 1], ix = shown.indexOf(lastM), st = stm[S.mkey];
       top = '<button type="button" class="dk-mfs-b" data-mback="1" aria-label="Back to Messages">&#8249; Messages</button><span class="dk-mfs-n"><button type="button" class="dk-mfs-b" data-mnav="-1" aria-label="Newer conversation"' + (i <= 0 ? ' disabled' : '') + '>&#8963;</button><button type="button" class="dk-mfs-b" data-mnav="1" aria-label="Older conversation"' + (i >= order.length - 1 ? ' disabled' : '') + '>&#8964;</button></span>';
       body = '<div class="dk-mfs-sc"><h3 class="dk-mfs-s">' + esc(lastM.title || '(no subject)') + '</h3><div class="dk-mfs-tg">' + (sub ? '' : '<span class="dk-bdg dk-bdg-' + esc(lastM._a) + '">' + (lastM._a === 'client' ? 'Client' : esc(AUD[lastM._a])) + '</span>') + msgStatusChip(st) + '</div>' + g.map(function (m, k) {
-        var head = '<div class="dk-mfs-h"><b>' + msgWho(m.from) + '</b><span class="dk-mdt">' + esc(fmtDT(m.date).replace(/, \d{4}/, '')) + '</span></div><div class="dk-mfs-to">To: ' + msgWho(m.to || '') + (m.cc ? ' · Cc: ' + msgWho(m.cc) : '') + '</div>';
+        var head = '<div class="dk-mfs-h"><b>' + msgWho(m.from) + '</b><span class="dk-mdt">' + esc(fmtDT(m.date).replace(/, \d{4}/, '')) + '</span></div>' + ((String(m.to || '').trim() || m.cc) ? '<div class="dk-mfs-to">' + [String(m.to || '').trim() ? 'To: ' + msgWho(m.to) : '', m.cc ? 'Cc: ' + msgWho(m.cc) : ''].filter(Boolean).join(' · ') + '</div>' : '');
         if (k === g.length - 1) return '<div class="dk-mfs-m">' + head + msgBodyHtml(m.body, true) + msgFilesHtml(id, m) + '</div>';
         return '<details class="dk-mfs-m dk-mfs-old"><summary><b>' + esc(msgPerson(m.from)) + '</b> <span class="dk-mdt">' + esc(fmtDT(m.date).replace(/, \d{4}/, '')) + '</span> <span class="dk-mfirst">' + esc(msgPreview(m)) + '</span></summary>' + head + msgBodyHtml(m.body, true) + msgFilesHtml(id, m) + '</details>';
       }).join('') + '</div>';
@@ -1490,19 +1497,19 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function msgThreadHtml(id, H, jn) {
     var j = job(id) || { contacts: [] }, sub = isSub();
-    var all = (sentLoad(id).concat(H.messages || [])).filter(function (m) { return !/sign-?in code/i.test(String(m.title || '')); }).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });   /* a sign-in code mail is never listed: its code would show in the preview */
+    var all = msgAudList((sentLoad(id).concat(H.messages || [])).filter(function (m) { return !/sign-?in code/i.test(String(m.title || '')); }), j);   /* a sign-in code mail is never listed: its code would show in the preview */
     if (sub) all = all.filter(function (m) { return m._a === 'subs'; });
     var f = sub ? 'subs' : (S.maud || 'all'), shown = all.filter(function (m) { return f === 'all' || m._a === f; });
     var mq = String(S.mq || '').trim().toLowerCase();   // search: sender, recipients, subject, body, attachment names
     if (mq) shown = shown.filter(function (m) { return [m.from, m.to, m.cc, m.title, m.body].concat((m.files || []).map(function (x) { return x && x.name; })).join(' ').toLowerCase().indexOf(mq) >= 0; });
     shown.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
     var tabs = sub ? '' : '<div class="dk-tabs" role="tablist">' + [['all', 'All'], ['internal', 'Internal'], ['client', 'Client'], ['subs', 'Subs & others']].map(function (t) {
-      var n = t[0] === 'all' ? all.length : all.filter(function (m) { return m._a === t[0]; }).length;
+      var n = msgConvCount(t[0] === 'all' ? all : all.filter(function (m) { return m._a === t[0]; }));
       return '<button role="tab" data-maud="' + t[0] + '" aria-selected="' + (f === t[0]) + '">' + t[1] + ' <span class="n">' + n + '</span></button>'; }).join('') + (function () {
-        msgReadLoad(); var stm = msgStatusMap(id, all), nn = Object.keys(stm).filter(function (k) { return stm[k].tag === 'needs'; }).length, nw = Object.keys(stm).filter(function (k) { return stm[k].isNew; }).length;
+        msgReadLoad(); var stm = msgStatusMap(id, all), ink = {}; all.forEach(function (m) { if (f === 'all' || m._a === f) ink[msgKey(m)] = 1; }); var nn = Object.keys(stm).filter(function (k) { return ink[k] && stm[k].tag === 'needs'; }).length, nw = Object.keys(stm).filter(function (k) { return ink[k] && stm[k].isNew; }).length;   /* counts are conversations in the open tab, the same thing the list shows */
         return '<button role="tab" class="dk-needs" data-mneeds="1" aria-selected="' + (!!S.mneeds) + '">Needs reply <span class="n">' + nn + '</span></button>' + (nw ? '<span class="dk-src" style="margin:0 0 0 8px">' + nw + ' new for you</span>' : '');
       })() + '</div>';
-    tabs += '<div class="dk-msw"><input type="search" class="dk-msrch" data-msrch="1" placeholder="Search messages" aria-label="Search messages" value="' + esc(S.mq || '') + '">' + (mq ? '<span class="dk-src" style="margin:0 0 0 8px">' + shown.length + (shown.length === 1 ? ' match' : ' matches') + '</span>' : '') + '</div>';
+    tabs += '<div class="dk-msw"><input type="search" class="dk-msrch" data-msrch="1" placeholder="Search messages" aria-label="Search messages" value="' + esc(S.mq || '') + '">' + (mq ? '<span class="dk-src" style="margin:0 0 0 8px">' + msgConvCount(shown) + (msgConvCount(shown) === 1 ? ' match' : ' matches') + '</span>' : '') + '</div>';
     var c = S.mc, comp = '';
     if (c && !S.ro && !sub) {
       comp = '<form class="dk-mc" data-mcform="' + esc(id) + '"><div class="dk-acts">' + ['client', 'internal', 'subs'].map(function (a) { return '<button type="button" class="dk-chip' + (c.a === a ? ' on' : '') + '" data-mca="' + a + '">' + AUD[a] + '</button>'; }).join('') + '</div>' +
@@ -1512,7 +1519,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? msgInboxHtml(id, shown, sub) : '<p class="dk-src">No messages here yet.</p>';
     var mail = phoneMailHtml(id, shown, sub, comp);
-    return (mail ? '<div class="dk-mfs-hold">' : '') + '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + (mail ? '' : comp) + list + '</section>' + (mail ? mail + '</div>' : '');
+    return (mail ? '<div class="dk-mfs-hold">' : '') + '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + msgConvCount(shown) + (msgConvCount(shown) === 1 ? ' conversation' : ' conversations') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + (mail ? '' : comp) + list + '</section>' + (mail ? mail + '</div>' : '');
   }
   function scrubOld(t) { return String(t).replace(/\s*\(?\b[\w.+-]+@aramyankovacsdesign\.com\)?/gi, function (m) { return /mary@/i.test(m) ? (/\(/.test(m) ? ' (mary@kdbla.com)' : ' mary@kdbla.com') : ''; }).replace(/\s*(?:https?:\/\/)?(?:www\.)?aramyankovacsdesign\.com\S*/gi, '').replace(/Aramyan Kovacs Design/gi, 'Kovacs Design Build').replace(/Aramyan\s*[-\u2013]\s*Kovacs?\b/gi, 'Kovacs Design Build').replace(/\s{2,}/g, ' ').trim(); }
   function fmtDT(v) {
@@ -1705,7 +1712,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function phoneMsgs(ids) {
     var sub = isSub(), rows = []; msgReadLoad();
     ids.forEach(function (id) {
-      var j = job(id) || { contacts: [] }, H = (DATA.history || {})[id] || {}, all = sentLoad(id).concat(H.messages || H.msgs || []).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });
+      var j = job(id) || { contacts: [] }, H = (DATA.history || {})[id] || {}, all = msgAudList(sentLoad(id).concat(H.messages || H.msgs || []), j);
       if (sub) all = all.filter(function (m) { return m._a === 'subs'; });
       all = all.filter(function (m) { return !/sign-?in code|project page from|private page for your project/i.test(String(m.title || '')); });   // system mail (sign-in codes, portal invites) is not a conversation
       var stm = sub ? {} : msgStatusMap(id, all), by = {}, order = [];
