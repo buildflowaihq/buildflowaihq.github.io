@@ -419,7 +419,7 @@
     // bills / payments
     if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
     if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank. When it does, tap Funds cleared. There is no need to record the payment separately.</div>' + (S.cfg.can_approve ? '<form class="bf-form" data-bf-clear="1">' + proofBox(r.pending_payment.amount, '') + '<button class="bf-btn" type="submit">Funds cleared</button></form>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
-    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 && !r.pending_payment ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref">' + proofBox(r.totals.balance, '') + '<button class="bf-btn" type="submit">Record payment</button></form>' : '');
+    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 && !r.pending_payment ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount received (balance ' + money(r.totals.balance) + ')" value="" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref">' + proofBox(null, '') + '<button class="bf-btn" type="submit">Record payment</button></form>' : '');
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
@@ -563,6 +563,10 @@
   }
   function save() {
     var ed = S.ed, ep = { po: 'po/save', co: 'co/save', inv: 'inv/save' }[ed.kind];
+    if (ed.kind === 'inv' && !ed.isNew && ed.rec.status !== 'draft') {   // an invoice already sent: changing its amount changes what the client owes. One plain confirm; the client is not emailed.
+      var was = ((S.data && S.data.invoices) || []).filter(function (x) { return x.id === ed.rec.id; })[0], nowAmt = ed.rec.mode === 'flat' ? n2(ed.rec.flat_amount) : null;
+      if (was && was.mode === 'flat' && nowAmt != null && Math.abs(nowAmt - n2(was.flat_amount)) > 0.004 && !confirm('Change the amount of ' + (ed.rec.number || 'this invoice') + ' from ' + money(was.flat_amount) + ' to ' + money(nowAmt) + '? It was already sent. The client is not emailed about the change.')) return Promise.resolve(null);
+    }
     return call('POST', ep, payload()).then(function (r) {
       if (!r.ok) { flash(r.error, true); return null; }
       var rec = r.po || r.co || r.invoice; S.ed = { kind: ed.kind, rec: rec, isNew: false }; flash('Saved ' + rec.number + '.'); return load().then(function () { return rec; });
@@ -759,7 +763,9 @@
       actCall(S.ed.kind, 'confirm_payment', cp ? { proof: cp } : {}).then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); return;
     }
     if (f.hasAttribute('data-bf-pay')) {
-      e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value }; if (kind === 'payment') { var pr = readProof(f); if (pr) body.proof = pr; }
+      e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value };
+      if (kind === 'payment' && !confirm('Record ' + money(n2(body.amount)) + ' as paid on this invoice? Only do this if the money is in the bank feed.')) return;   // Return in a field must never mark money paid by accident
+      if (kind === 'payment') { var pr = readProof(f); if (pr) body.proof = pr; }
       var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
       actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
