@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121540', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612121600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -960,7 +960,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612121540";
+(function(){var BUILD="202612121600";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1390,7 +1390,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<p class="dk-mbody">' + msgLinkify(t) + '</p>' + (notes.length ? '<p class="dk-mnote">' + esc(notes.join(' · ')) + '</p>' : '');
   }
   // Two-pane inbox: conversations on the left (newest first), the selected conversation stacked in a white email card on the right. On a phone only one pane shows at a time.
-  function msgKey(m) { var t = String(m.title || '').toLowerCase().trim(), p; do { p = t; t = t.replace(/^\s*(re|fwd?|fw)\s*:\s*/, '').replace(/^new message\s*["“](.*?)["”](?:\s+on job\s*["“].*?["”])?\s*$/, '$1').trim(); } while (t !== p); return t.replace(/[^a-z0-9]+/g, ' ').trim() || String(m.mid || m.date || ''); }
+  /* One key per conversation. Old-system subjects arrive wrapped and often cut short ("Re: New message "RE: [Job] Subject" on job "123 Main St." or cut mid-word with no closing quote), so the wrapper is removed even when its quotes are missing and the key is the first 44 letters/numbers: a cut-short copy and the full subject land in the same conversation. */
+  function msgKey(m) { var t = String(m.title || '').toLowerCase().trim(), p; do { p = t; t = t.replace(/^\s*(re|fwd?|fw)\s*:\s*/, '').replace(/^\s*:\s*/, '').replace(/^new message\s*["\u201c]?([\s\S]*?)["\u201d]?(?:\s+on job\s*["\u201c][^"\u201d]*["\u201d]?)?\s*$/, '$1').trim(); } while (t !== p); return t.replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 44).trim() || String(m.mid || m.date || ''); }
   function msgPerson(v) { var n = String(v || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim(); if (/@/.test(n)) n = n.split('@')[0].replace(/[._+-]+/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).trim(); return n || 'Unknown'; }   /* a name only, never an address */
   function msgCardOne(m) {
     return '<div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '') + '</div></div>' + msgBodyHtml(m.body);
@@ -2746,16 +2747,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612121540"></script>
+<script src="auth.js?v=202612121600"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612121540"></script>
-<script src="phoneshell.js?v=202612121540"></script>
+<script src="msgstatus.js?v=202612121600"></script>
+<script src="phoneshell.js?v=202612121600"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612121540"></script>
-<script src="finance.js?v=202612121540"></script>
+<script src="entry-confirm.js?v=202612121600"></script>
+<script src="finance.js?v=202612121600"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
