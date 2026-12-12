@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120546', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120610', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -958,7 +958,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120546";
+(function(){var BUILD="202612120610";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1485,6 +1485,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var mail = phoneMailHtml(id, shown, sub, comp);
     return (mail ? '<div class="dk-mfs-hold">' : '') + '<section class="card" id="dk-c-messages"><div class="ch"><h2>Messages</h2><span class="dk-src" style="margin:0">' + shown.length + (shown.length === 1 ? ' message' : ' messages') + '</span>' + (S.ro || sub ? '' : '<button class="link" data-mnew="1">+ New message</button>') + '</div>' + tabs + (mail ? '' : comp) + list + '</section>' + (mail ? mail + '</div>' : '');
   }
+  function scrubOld(t) { return String(t).replace(/\s*\(?\b[\w.+-]+@aramyankovacsdesign\.com\)?/gi, function (m) { return /mary@/i.test(m) ? (/\(/.test(m) ? ' (mary@kdbla.com)' : ' mary@kdbla.com') : ''; }).replace(/Aramyan Kovacs Design/gi, 'Kovacs Design Build').replace(/\s{2,}/g, ' ').trim(); }
   function fmtDT(v) {
     v = String(v || ''); var m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
     if (!m) return v;
@@ -1517,7 +1518,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var shownLogs = allLogs.filter(function (l) { return lf === 'all' || (lf === 'client' ? /client/i.test(l.visibility || '') : !/client/i.test(l.visibility || '')); });
     h += '<section class="card" id="dk-c-logs"><div class="ch"><h2>Daily Logs</h2><button class="link" data-say="Add a daily log to ' + esc(jn.name) + ': ">+ Add a daily log</button></div><div class="dk-tabs" role="tablist">' + [['all', 'All'], ['client', 'Client can see'], ['int', 'Internal only']].map(function (t) { return '<button role="tab" data-logf="' + t[0] + '" aria-selected="' + (lf === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (shownLogs.length ? '' : '<p class="dk-src">No daily logs here yet. Tap “Add a daily log”, or say it or send a voice note and BuildFlowAI files it.</p>') + '</section>';
     if (shownLogs.length) h = h.replace(/<\/section>$/, '') + '<ul class="dk-dl">' + shownLogs.map(function (l) {
-      return '<li><div class="dk-dh"><b>' + esc(String(l.date || '').replace(/, \d{4}$/, '')) + '</b>' + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
+      return '<li><div class="dk-dh"><b>' + esc(fmtDT(l.date).replace(/, \d{4}$/, '')) + '</b>' + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
     }).join('') + '</ul></section>';
     h += msgThreadHtml(id, H, jn);
     if (H.files && H.files.length) {
@@ -1791,8 +1792,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     });
     var docs = d.files.slice(0, 2).map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
     var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mrowopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(m.date) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
-    var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
-    var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
+    var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(fmtDT(String(c.date || '').slice(0, 10))) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
+    var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(fmtDT(l.date)) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
     var ph = d.counts.photos;
     return btCard('Actions', ar, 'No actions.', 'View To-do', 'data-todo="1"') + btCard('Upcoming schedule', up, 'Nothing coming up.', 'View Schedule', 'data-pg="sched"') +
       btCard('Documents', docs, 'No documents yet.', 'View Documents', 'data-pg="docs"') + btCard('Photos', ph ? ['<div class="dk-bt-r"><b>' + esc(ph) + ' photo' + (ph === 1 ? '' : 's') + '</b></div>'] : [], 'No recent photos.', 'View Photos', 'data-pg="photos"') +
@@ -2709,6 +2710,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     };
     var applyDash = function (d) {
         ['jobs', 'leads', 'actions', 'schedule', 'activity', 'reminders', 'money', 'history'].forEach(function (k) { if (d[k]) DATA[k] = d[k]; });
+        try { Object.keys(DATA.history || {}).forEach(function (jid) { var H = DATA.history[jid] || {}; ['messages', 'comments'].forEach(function (k) { (H[k] || []).forEach(function (m) { ['title', 'from', 'to', 'cc', 'text', 'body'].forEach(function (f) { if (typeof m[f] === 'string' && /aramyan/i.test(m[f])) m[f] = scrubOld(m[f]); }); }); }); }); } catch (x) { }
         (DATA.jobs || []).forEach(function (j) { ['waiting', 'contacts', 'money', 'team'].forEach(function (f) { if (!Array.isArray(j[f])) j[f] = []; }); if (j.next == null) j.next = ''; if (j.color == null) j.color = '#888'; if (!j.jd || typeof j.jd !== 'object') j.jd = {}; });   // test jobs (zz-) come back with only a few fields
         if (d.people && !opts.people) PEOPLE = d.people;
         SNAP = DATA.schedule;
@@ -2741,16 +2743,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120546"></script>
+<script src="auth.js?v=202612120610"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120546"></script>
-<script src="phoneshell.js?v=202612120546"></script>
+<script src="msgstatus.js?v=202612120610"></script>
+<script src="phoneshell.js?v=202612120610"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120546"></script>
-<script src="finance.js?v=202612120546"></script>
+<script src="entry-confirm.js?v=202612120610"></script>
+<script src="finance.js?v=202612120610"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>

@@ -184,7 +184,7 @@
     saying('Opening their view…'); draw();
     api('view-as', 'POST', { email: email }).then(function (d) {
       if (d._status !== 200 || !d.token) { saying(d.error || 'Could not open their view.', true); return draw(); }
-      st('abf_k_orig', tok()); st('abf_viewas', email); st('abf_k', d.token); location.href = location.origin + location.pathname;
+      st('abf_k_orig', tok()); st('abf_viewas', email); st('abf_k', d.token); location.href = location.origin + location.pathname + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : '');   /* practice view stays practice view */
     });
   }
 
