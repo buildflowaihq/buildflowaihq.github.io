@@ -70,7 +70,12 @@ const page = await ctx.newPage(); const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 const T = { timeout: 8000 };
-const ask = async (text, n) => { await page.locator('#what').fill(text); await page.click('#send'); await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, n, T).catch(() => {}); return page.locator('#msgs .bfc').last(); };
+const ask = async (text, n) => { // wait for a NEW card (count must grow past what was there), never a hard-coded total, then for its buttons to be wired
+  const before = await page.locator('#msgs .bfc').count();
+  await page.locator('#what').fill(text); await page.click('#send');
+  await page.waitForFunction((b) => document.querySelectorAll('#msgs .bfc').length > b, before, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); return !!l && (!!l.querySelector('button[data-go]') || (l.innerText || '').trim().length > 20); }, null, { timeout: 15000 }).catch(() => {});
+  return page.locator('#msgs .bfc').last(); };
 const confirm = async (card, label) => { await card.locator('button[data-go]').click(); if (await card.locator('button[data-go]').innerText().then(t => /sure|again|confirm/i.test(t)).catch(() => false)) await card.locator('button[data-go]').click(); };
 try {
   await page.goto(`${base}/${PAGE}?k=${KEY}`, { waitUntil: 'load' });
@@ -153,7 +158,8 @@ try {
   check(okSel, 'ambiguous budget word asks which line (nothing preselected)');
   const sel = c.locator('select');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
-  await c.locator('button[data-go]').click(); await page.waitForTimeout(400);
+  await c.locator('button[data-go]').click();
+  await page.waitForFunction(() => /Pick which budget line/.test(([...document.querySelectorAll('#msgs .bfc')].pop() || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
   check(/Pick which budget line/.test(await c.innerText()) && rec.fin.filter(x => x.path === '/api/budget/save').length === n0, 'confirm is refused until a line is picked');
   await sel.first().selectOption({ index: 1 }); owner = false;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.filter(x => x.path === '/api/budget/save').length === n0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
