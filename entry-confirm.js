@@ -57,6 +57,13 @@
       effects: function (c, v) { var n = (c.owners || []).length; return ['Emails ' + n + ' client' + (n === 1 ? '' : 's') + ' the link to sign in to their portal (see the tab “What the client sees” for the full email).', c.live ? 'The job is already live for its clients.' : 'Marks ' + esc(c.jobName || c.job) + ' live for its clients. Portal emails only reach live jobs.', 'They sign in with a one-time code sent to their email. No password.']; },
       client: function (c, v) { var body = String(c.body || ''), note = String((v && v.note) || '').trim(); if (note) body = body.replace(/Open it here:/, note + '\n\nOpen it here:'); var link = String(c.link || ''); var h = esc(body); if (link) h = h.split(esc(link)).join('<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link) + '</a>'); return '<p class="m">To: ' + esc((c.owners || []).map(function (o) { return o.email; }).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + h + '</p>'; }
     },
+    invoicesend: {
+      review: 'full', area: 'Invoices', noun: 'Invoice email', verb: 'Resend', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.to || []).join(', ') || '(no client email on the invoice)', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: 'Email', v: c.body, area: 1, ro: 1 }]; },
+      effects: function (c) { return ['Emails invoice ' + esc(c.number) + (c.title ? ' (' + esc(c.title) + ')' : '') + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see” for the email).'].concat(c.internal ? ['This invoice was kept internal. Sending releases it to the client; its invoice and due dates stay the same.'] : []).concat(['It shows on the client portal. Nothing is sent until you press Send.']); },
+      valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This invoice has no client email. Add one on the invoice first.' : ''; },
+      client: function (c) { return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+    },
     staffinvite: {
       review: 'full', area: 'Team', noun: 'Login invite', verb: 'Invite', confirm: 'Approve and send invite', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
       fields: function (c) { return [{ k: 'to', l: 'Sent to', v: (c.name ? c.name + ' <' + c.email + '>' : c.email), ro: 1 }, { k: 'role', l: 'Title', v: c.role_label || c.title || '', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }]; },
