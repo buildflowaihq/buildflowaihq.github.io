@@ -3718,6 +3718,18 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.creditmemo = {   // credit memo pop-up: a credit to the client for removed work or materials. A non-approver's request waits for Kyle or Mary's OK (money gate); once issued it lands on the next draw invoice that is sent
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the credit amount.'));
+      if (!String(v.reason || '').trim()) return Promise.reject(new Error('Add the reason: what work or materials were removed.'));
+      return finPost('cm/save', { job: c.job, amount: amt, reason: String(v.reason).trim(), client_visible: v.visible !== 'internal' }).then(function (r) {
+        if (r.pending) return 'Sent to Kyle or Mary for OK (' + moneyTxt(amt) + ' credit on ' + (c.jobName || c.job) + '). Nothing has changed until they tap OK. Once OK\u2019d it comes off the next draw invoice.';
+        if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was issued.');
+        var cm = r.cm || {};
+        return 'Issued ' + (cm.number ? 'credit memo ' + cm.number : 'a credit memo') + ' for ' + moneyTxt(amt) + ' on ' + (c.jobName || c.job) + '. It comes off the next draw invoice that is sent.';
+      });
+    }
+  };
   ACT.schedbuild = {   // build-schedule pop-up: adds each item to the job's real schedule one by one (stops and says so if one fails)
     send: function (v, c) {
       var items = (c.items || []).filter(function (x) { return x && String(x.title || '').trim(); });
@@ -3787,7 +3799,7 @@ window.dashJobMounted = function (el, job) {
   var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
-  ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
+  ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'creditmemo', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
     ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function (d) { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.' + (d && d.slow ? ' (The tracker is slow right now; it will show up shortly.)' : ''); }); } };
   });
@@ -3994,7 +4006,7 @@ window.dashJobMounted = function (el, job) {
         el.classList.add('bf-seeflash'); if (!scrolled) { scrolled = true; t0 = Date.now(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
       }, 300);
     };
-    var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
+    var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', creditmemo: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';
