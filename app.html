@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120400', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120416', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -952,7 +952,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120400";
+(function(){var BUILD="202612120416";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1377,7 +1377,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   // Two-pane inbox: conversations on the left (newest first), the selected conversation stacked in a white email card on the right. On a phone only one pane shows at a time.
   function msgKey(m) { var t = String(m.title || '').toLowerCase().trim(), p; do { p = t; t = t.replace(/^\s*(re|fwd?|fw)\s*:\s*/, '').replace(/^new message\s*["“](.*?)["”](?:\s+on job\s*["“].*?["”])?\s*$/, '$1').trim(); } while (t !== p); return t.replace(/[^a-z0-9]+/g, ' ').trim() || String(m.mid || m.date || ''); }
-  function msgPerson(v) { return String(v || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim() || 'Unknown'; }
+  function msgPerson(v) { var n = String(v || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim(); if (/@/.test(n)) n = n.split('@')[0].replace(/[._+-]+/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).trim(); return n || 'Unknown'; }   /* a name only, never an address */
   function msgCardOne(m) {
     return '<div class="dk-mhd"><div><b>From</b> ' + esc(m.from || '') + '</div><div><b>To</b> ' + esc(m.to || '') + '</div>' + (m.cc ? '<div><b>Cc</b> ' + esc(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '') + '</div></div>' + msgBodyHtml(m.body);
   }
@@ -1514,7 +1514,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       H.photos.forEach(function (x) { var a = x.album || 'Photos'; if (!pa[a]) { pa[a] = []; pord.push(a); } pa[a].push(x); });
       h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-hidphotos="' + esc(id) + '" style="margin-left:auto">Not shown to client yet</button><button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:8px">Add photos</button>') + '</div><div class="dk-hidp" data-hidbox="' + esc(id) + '" hidden></div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
         return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(pa[a].map(function (x) { return String(x.date || ''); }).sort().pop())) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
-          return '<a href="' + esc(x.url || '#') + '" target="_blank" rel="noopener" class="dk-ph"' + (x.pid ? ' data-pview="1"' : '') + '>' + ((x.thumb || /\/d\/[\w-]+/.test(x.url || '')) ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb || ('https://drive.google.com/thumbnail?sz=w320&id=' + (x.url.match(/\/d\/([\w-]+)/) || [])[1])) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()"><span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
+          return photoTile(x);
         }).join('') + '</div></details>';
       }).join('') + '</section>';
     }
@@ -1524,6 +1524,33 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 
 
   // ---- Navigation: one page per function, old-system order and names ----
+  // One photo tile. A picture kept in the company Drive (loaded from Buildertrend) shows a small copy fetched through the app's own sign-in (/api/photo/drive): drive.google.com/thumbnail needs Google cookies, which iPhone Safari blocks, so those tiles were blank. On a phone a tap opens the screen-size copy the same way; the desktop keeps opening the original in Drive.
+  function photoTile(x) {
+    var u = String(x.url || ''), did = (u.match(/\/d\/([\w-]+)/) || [])[1] || '', phone = window.innerWidth <= 720 || (window.bfIsIOS && window.bfIsIOS()), dsrc = did ? S.base + '/api/photo/drive?id=' + encodeURIComponent(did) : '';
+    var href = (did && phone) ? dsrc + '&w=1600' : (u || '#'), view = (x.pid || (did && phone)) ? ' data-pview="1"' : '';
+    var tsrc = x.thumb ? '' : (did ? dsrc + '&w=480' : '');
+    var img = x.thumb ? '<img loading="lazy" alt="' + esc(x.name || 'Photo') + '" src="' + esc(x.thumb) + '" onerror="this.parentNode.classList.add(\'dk-nothumb\');this.remove()">' : (tsrc ? '<img alt="' + esc(x.name || 'Photo') + '" data-tsrc="' + esc(tsrc) + '">' : '');
+    return '<a href="' + esc(href) + '" target="_blank" rel="noopener" class="dk-ph' + (img ? '' : ' dk-nothumb') + '"' + view + '>' + (img ? img + '<span class="dk-pn">' + esc(x.name || 'Photo') + '</span>' : '<span>' + esc(x.name || 'Photo') + (x.date ? '<small>' + esc(String(x.date).slice(0, 12)) + '</small>' : '') + '</span>') + '</a>';
+  }
+  // Small pictures that need the person's sign-in (Drive copies): fetched a few at a time as they scroll into view, kept as blob links so a re-draw does not fetch again.
+  (function () {
+    var cache = {}, q = [], busy = 0, io = null;
+    function pump() {
+      while (busy < 4 && q.length) (function (im) {
+        var src = im.getAttribute('data-tsrc'); if (!src || !im.isConnected) return;
+        if (cache[src]) { im.src = cache[src]; return; }
+        busy++;
+        fetch(src, { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { cache[src] = URL.createObjectURL(bl); im.src = cache[src]; }).catch(function () { if (im.parentNode) { im.parentNode.classList.add('dk-nothumb'); im.remove(); } }).then(function () { busy--; pump(); });
+      })(q.shift());
+    }
+    function watch(im) {
+      if (im.getAttribute('data-tl')) return; im.setAttribute('data-tl', '1');
+      var go = function () { q.push(im); pump(); };
+      if (window.IntersectionObserver) { io = io || new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); q.push(e.target); } }); pump(); }, { rootMargin: '300px' }); io.observe(im); } else go();
+    }
+    function scan() { var l = document.querySelectorAll('img[data-tsrc]:not([data-tl])'); for (var i = 0; i < l.length; i++) watch(l[i]); }
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); scan();
+  })();
   var PG = { summary: 'Summary', list: 'Jobs List', sched: 'Schedule', logs: 'Daily Logs', todos: 'Tasks', co: 'Change Orders', sel: 'Selections', notes: 'Site Notes', docs: 'Documents', photos: 'Photos', comments: 'Comments', msgs: 'Messages', fin: 'Job Price Summary', fbids: 'Bids', fest: 'Estimate', fpo: 'Purchase Orders', fbills: 'Bills', fbud: 'Job Costing Budget', finv: 'Invoices', fpay: 'Online Payment Report', det: 'Job Details', map: 'Jobs Map', war: 'Warranties', tc: 'Time Clock', plans: 'Plans and Specs', upd: 'Client Updates', subm: 'Submittals', vid: 'Videos', rfi: 'RFIs', nh: 'Notification History', sur: 'Surveys', ctint: 'Internal Users', ctven: 'Subs/Vendors', ctcl: 'Client Contacts', lopp: 'Lead Opportunities', lact: 'Lead Activities', lprop: 'Lead Proposals', lcal: 'Lead Activity Calendar', lmap: 'Lead Map' };
   // NS = pages KDB never used in Buildertrend (Michael approved 11/24): hidden from menus. To add one back, delete it from this list.
   var NS = { war: 1, fpay: 1, rfi: 1, lopp: 1, lact: 1, lprop: 1, lcal: 1, lmap: 1, fbids: 1, map: 1, tc: 1, plans: 1, subm: 1, vid: 1, nh: 1, sur: 1 };
@@ -1600,6 +1627,32 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
   // A click inside the embedded schedule never reaches this page, so an open Project Management menu stuck; close it when focus moves into a frame.
   window.addEventListener('blur', function () { setTimeout(function () { if (S.gopen && document.activeElement && document.activeElement.tagName === 'IFRAME') { S.gopen = ''; render(); } }, 0); });
+  // The phone Home Messages card: the same conversations as the desktop inbox (one row per conversation, newest first), a name only, a friendly date, the real message text (no Gmail link, no quoted reply), the status tag and the unread dot.
+  function msgPreview(m) {
+    var t = String(m.body || '').replace(/[￼�]/g, '').replace(/\r/g, '').replace(/^\s*View the full email:\s*\S+\s*/im, '').replace(/https?:\/\/mail\.google\.com\/\S*/gi, '');
+    t = t.split(/\n\s*On .{5,120}wrote:\s*\n|\n-{2,}\s*(Original|Forwarded) message|\n>/)[0];
+    t = t.split('\n').filter(function (l) { return !/^\s*\[[^\]]*\bBT\b[^\]]*\]\s*$/.test(l); }).join(' ').replace(/\s+/g, ' ').trim();
+    return (t || String(m.title || '').trim()).slice(0, 140);
+  }
+  function phoneMsgs(ids) {
+    var sub = isSub(), rows = []; msgReadLoad();
+    ids.forEach(function (id) {
+      var j = job(id) || { contacts: [] }, H = (DATA.history || {})[id] || {}, all = sentLoad(id).concat(H.messages || H.msgs || []).map(function (m) { return Object.assign({}, m, { _a: msgAud(m, j) }); });
+      if (sub) all = all.filter(function (m) { return m._a === 'subs'; });
+      var stm = sub ? {} : msgStatusMap(id, all), by = {}, order = [];
+      all.slice().sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); }).forEach(function (m) { var k = msgKey(m); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(m); });
+      order.slice(0, 3).forEach(function (k) {
+        var last = by[k][0], st = stm[k];
+        rows.push({ job: id, key: k, from: msgPerson(last.from), date: fmtDT(last.date).replace(/, \d{4}/, ''), sort: String(last.date || ''), title: String(last.title || '').trim(), text: msgPreview(last), n: by[k].length, tag: st && st.tag && MST[st.tag] ? MST[st.tag][1] : '', tagText: st && st.tag && MST[st.tag] ? (st.tag === 'answered' && st.by ? 'Answered by ' + st.by : MST[st.tag][0]) : '', isNew: !!(st && st.isNew) });
+      });
+    });
+    rows.sort(function (x, y) { return y.sort.localeCompare(x.sort); });
+    return rows.slice(0, 3);
+  }
+  window.dashOpenMsg = function (jid, key) {   // phone Home: open that conversation in the Messages page (same screen as the desktop inbox, one pane)
+    if (jid && (S.view === 'all' || S.view === 'list' || S.view !== jid)) { S.view = jid; S.last = jid; try { localStorage.setItem('bf-lastjob', jid); } catch (e) { } }
+    S.maud = 'all'; S.mneeds = false; S.mkey = key || ''; window.dashGoPage('msgs');
+  };
   window.dashPhoneData = function () {
     var v = S.view, jid = (v && v !== 'all' && v !== 'list') ? v : 'all', J = jid === 'all' ? null : job(jid), nm = function (id) { var x = job(id); return x ? x.name : ''; };
     var ids = jid === 'all' ? (DATA.jobs || []).filter(shown).map(function (x) { return x.id; }) : [jid], H = (DATA.history || {})[jid] || {};
@@ -1608,7 +1661,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     logs.sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
     var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
     var cnt = function (k) { return jid === 'all' ? null : (H[k] || []).length; };
-    var fl = (H.files || []).filter(function (f) { return !/^[_.]/.test(String(f.name || f.title || '')); }).slice().sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; }).slice(0, 3).map(function (f) { return { name: f.name || f.title || '', date: String(f.date || '').slice(0, 10), by: f.by || f.author || f.uploader || '' }; }), ms = (H.messages || H.msgs || []).slice(0, 3).map(function (m) { return { from: m.from || m.who || m.author || '', text: String(m.text || m.body || m.subject || '').slice(0, 140), date: String(m.date || '').slice(0, 10) }; }), jinfo = J ? { address: J.address || '', client: J.client || '', pm: pmOf(J).name || '' } : null;
+    var fl = (H.files || []).filter(function (f) { return !/^[_.]/.test(String(f.name || f.title || '')); }).slice().sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; }).slice(0, 3).map(function (f) { return { name: f.name || f.title || '', date: String(f.date || '').slice(0, 10), by: f.by || f.author || f.uploader || '' }; }), ms = phoneMsgs(ids), jinfo = J ? { address: J.address || '', client: J.client || '', pm: pmOf(J).name || '' } : null;
     return { files: fl, msgs: ms, jinfo: jinfo, today: DATA.today, me: DATA.me && DATA.me.name, jobId: jid, jobName: J ? J.name : '', sched: sched, logs: logs.slice(0, 60), activity: act, wx: wi >= 0 ? { hi: DATA.wx.hi[wi], icon: icon(DATA.wx.code[wi]) } : null,
       counts: { logs: jid === 'all' ? logs.length : cnt('logs'), photos: cnt('photos'), files: cnt('files'), messages: cnt('messages'), selections: cnt('selections'), comments: cnt('comments') } };
   };
@@ -2645,16 +2698,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120400"></script>
+<script src="auth.js?v=202612120416"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120400"></script>
-<script src="phoneshell.js?v=202612102330"></script>
+<script src="msgstatus.js?v=202612120416"></script>
+<script src="phoneshell.js?v=202612120416"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120400"></script>
-<script src="finance.js?v=202612120400"></script>
+<script src="entry-confirm.js?v=202612120416"></script>
+<script src="finance.js?v=202612120416"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
