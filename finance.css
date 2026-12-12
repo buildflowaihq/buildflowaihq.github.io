@@ -102,3 +102,7 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 @media(min-width:1000px){.bf-panel:has(.bf-cmside){width:min(1280px,100%)}.bf-body:has(>.bf-cmside){display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:22px;align-items:start}.bf-body:has(>.bf-cmside)>*{grid-column:1}.bf-body:has(>.bf-cmside)>.bf-cmside{grid-column:2;grid-row:1/span 40;position:sticky;top:0;margin-top:0;padding:0 0 0 18px;border-top:0;border-left:1px solid var(--line)}}
 .bf-old{opacity:.55}.bf-superseded{background:var(--line2,#2A2E33)!important;color:var(--muted,#9AA0A6)!important}.bf-current,.bf-sent{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
 .bf-proof{border:1px solid rgba(201,162,39,.45);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}.bf-proof legend{font-size:12px;padding:0 6px;color:#c9a227}.bf-proof .bf-note{flex:1 1 100%;margin:0}.bf-proof input{flex:1 1 130px;margin:0}
+
+/* per-change-order markup switch */
+.bf-mkswitch{display:flex;align-items:center;gap:.6rem;margin:.4rem 0 .6rem}.bf-mkswitch select{flex:1;max-width:26rem}
+.bf-lines.bf-mk-off .mk{display:none}
