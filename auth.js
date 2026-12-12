@@ -56,6 +56,7 @@
   window.bfIsIOS = isIOS; window.bfOpenCard = openCard;
   function viewClient(appName, jobId) {
     var w = isIOS() ? null : window.open('', '_blank');
+    var fail = function (m) { if (w) { try { w.close(); } catch (e) { } } var el = document.getElementById('tm-pv'); if (el) { el.textContent = m; el.className = 'msg err'; } else { var t = document.getElementById('dash-toast'); if (t) { t.textContent = m; t.hidden = false; setTimeout(function () { t.hidden = true; }, 3500); } else alert(m); } };   // no blank tab left behind when the view can't open
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(appName); })[0] || null; };
     var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url) { if (w) w.location = d.url; else openCard(d.url, 'Client view ready'); var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
     if (T.portalJobs) return go(find(T.portalJobs));

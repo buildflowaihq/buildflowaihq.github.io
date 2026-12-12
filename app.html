@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120830', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120930', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -960,7 +960,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120830";
+(function(){var BUILD="202612120930";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1986,7 +1986,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     // Budget health + subs paid vs owed card at the top of a job's home (the finance worker decides who sees numbers or Coming soon)
     if ($('dash-budget') && window.BFBudgetCard && S.view !== 'all' && S.view !== 'list') { var bj = job(S.view); if (bj) { try { window.BFBudgetCard.mount($('dash-budget'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key, job: { id: bj.id, name: bj.name } }); } catch (e) { } } }
     // Host hook: the app shell can mount its own editable cards (for example finance) under a job page. Not called in read-only "View as".
-    if (((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext') && !S.ro && window.dashJobMounted) { var jj = job(S.view) || openJobs()[0]; try { window.dashJobMounted($('dash-ext'), { id: jj.id, name: jj.name, client: jj.client, tab: FTAB[curPage()] || '' }); } catch (e) { }
+    if (curPage() !== 'fin' && !FTAB[curPage()]) S._fpg = '';
+    if (((S.view !== 'all' && S.view !== 'list') || curPage() === 'ctven') && (curPage() === 'fin' || FTAB[curPage()]) && $('dash-ext') && !S.ro && window.dashJobMounted) { var jj = job(S.view) || openJobs()[0]; var fr = S._fpg !== curPage(); S._fpg = curPage(); try { window.dashJobMounted($('dash-ext'), { id: jj.id, name: jj.name, client: jj.client, tab: FTAB[curPage()] || '', fresh: fr }); } catch (e) { }
       var ft = FTAB[curPage()];
       if (ft) [200, 700, 1600, 3000].forEach(function (ms) { setTimeout(function () { var b = document.querySelector('#dash-ext [data-bf-tab="' + ft + '"]'); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }, ms); });
     }
@@ -2168,7 +2169,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (e.target.closest('[data-mcancel]')) { S.mc = null; render(); return; }
     if ((b = e.target.closest('[data-msend]'))) { sendThreadMsg(b.getAttribute('data-msend'), b); return; }
     if (e.target.closest('[data-todo]')) { closeDlg(); if (window.showTab) window.showTab('todo'); return; }
-    if ((b = e.target.closest('[data-say]'))) { if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
+    if ((b = e.target.closest('[data-say]'))) { var sy = b.getAttribute('data-say'), sm = /^Add a (daily log|site note) to (.+): $/.exec(sy); if (sm && window.bfOpenForm) { var sj = (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return j.name === sm[2]; })[0]; if (sj) { window.bfOpenForm(sm[1] === 'daily log' ? 'dailylog' : 'sitenote', sj.id, sj.name); return; } } if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
     if (e.target.closest('[data-add]')) { var f = $('dash-addd'); if (!S.cal) { toast('The company calendar isn’t connected yet.'); return; } f.hidden = !f.hidden; if (!f.hidden) { f.date.value = DATA.today; f.title.focus(); } return; }
     if (e.target.closest('[data-addx]')) { $('dash-addd').hidden = true; return; }
   });
@@ -2233,7 +2234,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!e.target.matches || !e.target.matches('form[data-qa]')) return;   // only the To-Do box files a to-do; Finance, comment and other forms handle their own submit (a Record bill amount used to land here as "Add to my to-do: 8000")
     var i = e.target.querySelector('input'), t = i.value.trim(); if (!t) return;
     i.value = '';
-    if (window.chatDraft) window.chatDraft('Add to my to-do: ' + t); else toast('Couldn’t open Chat.');
+    if (window.bfOpenForm) { var cj = window.dashJob ? window.dashJob() : 'all'; window.bfOpenForm('todo', cj === 'all' ? '' : cj, '', { title: t }); } else if (window.chatDraft) window.chatDraft('Add to my to-do: ' + t); else toast('Couldn’t open Chat.');
   });
   $('dash-find').addEventListener('input', function (e) { S.q = e.target.value; sideHtml(); });
 
@@ -2745,16 +2746,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120830"></script>
+<script src="auth.js?v=202612120930"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120830"></script>
-<script src="phoneshell.js?v=202612120830"></script>
+<script src="msgstatus.js?v=202612120930"></script>
+<script src="phoneshell.js?v=202612120930"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120830"></script>
-<script src="finance.js?v=202612120830"></script>
+<script src="entry-confirm.js?v=202612120930"></script>
+<script src="finance.js?v=202612120930"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2764,7 +2765,7 @@ if (/[?&]go=dash/.test(location.search)) { var __t = setInterval(function () { v
 window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
-  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, tab: job.tab || undefined, snap: null });
+  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
@@ -2797,6 +2798,13 @@ window.dashJobMounted = function (el, job) {
   }
   window.showTab = show;
   window.bfSendMail = function (to, subject, body, opt) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'mail', mail: { to: to, subject: subject, body: body, attachments: opt && opt.attachments ? opt.attachments : [], uploads: opt && opt.uploads && opt.uploads.length ? opt.uploads : undefined, inReplyTo: opt && opt.inReplyTo ? String(opt.inReplyTo).slice(0, 300) : undefined, cc: opt && opt.cc && opt.cc.length ? opt.cc : undefined, html: opt && opt.html ? opt.html : undefined } }) }).then(function (r) { return r.json(); }); };
+  /* BT-style form: opens the same confirm card Ask BF uses, blank, in the chat tab, so the person fills fields and presses the real Save (no AI step). Ask BF stays as the other way in. */
+  window.bfOpenForm = function (type, jobId, jobName, pre) {
+    var js = (window.dashJobs ? window.dashJobs() : []), jj = js.filter(function (j) { return j.id === jobId; })[0] || {}, card = Object.assign({ type: type, job: jobId || '', jobName: jobName || jj.name || '', manual: true }, pre || {});
+    if (!card.job && type !== 'todo') { card.jobs = js; }
+    if (type === 'dailylog' && !card.date) card.date = new Date().toISOString().slice(0, 10);
+    hist.push({ role: 'assistant', text: 'Fill this in and press the green button to save.', card: card }); save(); show('chat'); redraw();
+  };
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
@@ -4426,7 +4434,8 @@ window.dashJobMounted = function (el, job) {
       c.appendChild(a);
       if (asg.open === t.id) {
         var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
-        asg.team.forEach(function (m) { var b = document.createElement('button'); b.type = 'button'; b.textContent = m.name; b.disabled = asg.busy === t.id; b.onclick = function () { assignTo(t, m.full || m.name); }; ap.appendChild(b); });
+        var zzOn = /[?&]zz=1\b/.test(location.search), tm = asg.team.filter(function (m) { return zzOn || !/^ZZ\b/i.test(String(m.full || m.name)); }), nc = {}; tm.forEach(function (m) { nc[m.name] = (nc[m.name] || 0) + 1; });   /* test people only show in practice view; two people with the same first name show their full name */
+        tm.forEach(function (m) { var b = document.createElement('button'); b.type = 'button'; b.textContent = nc[m.name] > 1 ? (m.full || m.name) : m.name; b.disabled = asg.busy === t.id; b.onclick = function () { assignTo(t, m.full || m.name); }; ap.appendChild(b); });
         c.appendChild(ap);
       }
       if (asg.ret === t.id) {

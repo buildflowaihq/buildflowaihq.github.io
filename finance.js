@@ -839,7 +839,7 @@
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
-      S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab;
+      S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab; if (opts.fresh && !opts.tab) S.tab = 'overview';   /* opening Job Price Summary from the menu starts on Overview, not the last tab used */
       S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
       if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }
