@@ -287,7 +287,7 @@
     function confirmNow() {
       Object.keys(vals).forEach(function (k) { vals[k] = String(vals[k]).trim(); });
       if (needJob && !vals.job && card.type !== 'todo') { bad('Pick the job first.'); return; }
-      var why = T.valid && T.valid(vals, card); if (why) { bad(why); return; }
+      var why = T.valid && T.valid(vals, card.type === "creditmemo" ? card : undefined); if (why) { bad(why); return; }
       if (needJob) { var pj = card.jobs.filter(function (j) { return j.id === vals.job; })[0]; if (pj) { card.job = pj.id; card.jobName = pj.name || pj.id; } }
       if (T.twoStep && !armed) { armed = 1; draw(); clearTimeout(timer); timer = setTimeout(function () { armed = 0; if (state === 'edit') draw(); }, 20000); return; }
       armed = 0; clearTimeout(timer);
