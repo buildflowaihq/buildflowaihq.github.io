@@ -604,7 +604,7 @@
     else if (a === 'notenew') { if (curJob() === 'all') { pending = function () { openSheet('note', true); }; openSheet('job'); } else openSheet('note', true); }
     else if (a === 'notesay') { say('Add a site note to ' + jobName() + ': '); }
     else if (a === 'noteadd') { var ntv = ($('psNt') && $('psNt').value || '').trim(); if (ntv) say('Add a site note to ' + jobName() + ': ' + ntv); }
-    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) say('Add to my to-do: ' + tdv); }   /* same words the desktop To-Do box sends to Ask BF */
+    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (tdv) { if (window.bfOpenForm) { var cj1 = curJob(); closeAll(); tab('chat'); window.bfOpenForm('todo', cj1 === 'all' ? '' : cj1, '', { title: tdv }); } else say('Add to my to-do: ' + tdv); } }   /* opens the same blank form card as the desktop; Ask BF is still the other way in */   /* same words the desktop To-Do box sends to Ask BF */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
     else if (a === 'addphotos') { var ji3 = window.bfJobInfo ? window.bfJobInfo() : null, fi3 = $('files'); closeAll(); if (fi3) { window.__pjh = ji3 ? ji3.id : ''; fi3.setAttribute('accept', 'image/*'); fi3.click(); } }   /* the desktop Photos page's Add photos */
     else if (a === 'photosfiles') { var ji2 = window.bfJobInfo ? window.bfJobInfo() : null, fi = $('files'); closeAll(); if (fi) { window.__pjh = ji2 ? ji2.id : ''; fi.removeAttribute('accept'); fi.click(); } }   /* the desktop + menu's Photos or files, filed to this job */
@@ -625,7 +625,7 @@
     else if (a === 'savelog') {
       var t = ($('psLogText') && $('psLogText').value || logDraft).trim();
       if (!t) { var ta = $('psLogText'); if (ta) ta.focus(); return; }
-      var run = function () { var who = [shares.int ? 'internal users' : '', shares.sub ? 'subs and vendors' : '', shares.cli ? 'the client' : ''].filter(Boolean), tt = ($('psLogTitle') && $('psLogTitle').value || logTitle).trim(); var txt = 'Add a daily log to ' + jobName() + (tt ? ' titled "' + tt + '"' : '') + ' (shared with ' + (who.join(', ') || 'no one') + '): ' + t; logDraft = ''; logTitle = ''; say(txt, true); };
+      var run = function () { var who = [shares.int ? 'internal users' : '', shares.sub ? 'subs and vendors' : '', shares.cli ? 'the client' : ''].filter(Boolean), tt = ($('psLogTitle') && $('psLogTitle').value || logTitle).trim(); var txt = 'Add a daily log to ' + jobName() + (tt ? ' titled "' + tt + '"' : '') + ' (shared with ' + (who.join(', ') || 'no one') + '): ' + t; logDraft = ''; logTitle = ''; if (window.bfOpenForm && curJob() !== 'all') { var cj2 = curJob(); closeAll(); tab('chat'); window.bfOpenForm('dailylog', cj2, jobName(), { notes: (tt ? tt + ': ' : '') + t, share: shares.cli ? 'client' : 'internal' }); } else say(txt, true); };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
     }
     else if (a === 'sayit') { if (!mv) return; var t6 = mv.title, j6 = mv.jobName, ch6 = [], g6 = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; }, n6 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1);
