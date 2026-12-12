@@ -1414,7 +1414,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // Names only, like Mail: "Name <email>" shows as the name; a tap on it shows or hides the address. Several people in one field are split at the commas that sit outside <...>.
   function msgWho(v) {
     var parts = String(v || '').match(/(?:[^,<]|<[^>]*>)+/g) || [];
-    return parts.map(function (x) { x = x.trim(); if (!x) return ''; var nm = msgPerson(x), full = x.replace(/"/g, ''); return /@/.test(full) ? '<span class="dk-wh" data-who="' + esc(full) + '" data-nm="' + esc(nm) + '" role="button" tabindex="0">' + esc(nm) + '</span>' : esc(nm); }).filter(Boolean).join(', ');
+    return parts.map(function (x) {
+      x = x.trim(); if (!x) return '';
+      var m = x.match(/^(.*?)\s*<([^>]+)>$/), name = m ? m[1].replace(/["']/g, '').trim() : '', addr = m ? m[2].trim() : x.replace(/["']/g, '');
+      if (!name || /@/.test(name)) return esc(addr);   // no real name on record: show the address itself, like Mail
+      return '<span class="dk-wh" data-who="' + esc(name + ' <' + addr + '>') + '" data-nm="' + esc(name) + '" role="button" tabindex="0">' + esc(name) + '</span>';
+    }).filter(Boolean).join(', ');
   }
   function msgCardOne(m) {
     return '<div class="dk-mhd"><div><b>From</b> ' + msgWho(m.from) + '</div><div><b>To</b> ' + msgWho(m.to) + '</div>' + (m.cc ? '<div><b>Cc</b> ' + msgWho(m.cc) + '</div>' : '') + '<div><b>Date</b> ' + esc(fmtDT(m.date)) + ' <span class="dk-bdg dk-bdg-' + esc(m._a) + '">' + (m._a === 'client' ? 'Client-visible' : esc(AUD[m._a])) + '</span>' + (m.sent ? ' <span class="dk-dm">sent from here</span>' : '') + '</div></div>' + msgBodyHtml(m.body);
