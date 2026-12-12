@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612122310', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612122311', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -969,7 +969,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612122310";
+(function(){var BUILD="202612122311";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1970,7 +1970,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     ow.forEach(function (o) { if (o.email && !rows.some(function (r) { return r.email.toLowerCase() === o.email.toLowerCase() || r.name.toLowerCase() === (o.name || '').toLowerCase(); })) rows.push({ name: o.name, email: o.email, phone: '' }); });
     rows = rows.slice(0, 5); rows.push({ name: '', email: '', phone: '' });
     var one = function (i, r) { return '<div class="jd-g" data-clrow="' + i + '"><label class="jd-f"><span>' + (i === 0 ? 'Client name' : 'Name') + '</span><input id="jd-cn' + i + '" value="' + esc(r.name) + '" autocomplete="off"></label><label class="jd-f"><span>Email</span><input id="jd-ce' + i + '" type="email" value="' + esc(r.email) + '" autocomplete="off"></label><label class="jd-f"><span>Phone</span><input id="jd-cp' + i + '" type="tel" value="' + esc(r.phone) + '" autocomplete="off"></label></div>'; };
-    return '<h3>Clients</h3>' + rows.map(function (r, i) { return one(i, r); }).join('') + '<p class="dk-src">The last row is empty so you can add another client. Saving puts these people on the client portal for this job. It does not send them an invite.</p>';
+    return '<h3>Clients</h3>' + rows.map(function (r, i) { return one(i, r); }).join('') + '<p class="dk-src">The last row is empty so you can add another client. Saving puts these people on the client portal for this job. It does not send them an invite.</p>' + (j && j.id ? '<div class="bar"><button type="button" class="dk-chip" data-askbf="send the portal invite for job ' + esc(j.id) + '">Send portal invite</button></div><p class="dk-src">Opens the invite for you to review: who gets it and the email. Nothing is sent until you press Approve. Needs the invite switch (Team).</p>' : '');
   }
   function jobEditHtml(j) {
     var d = j.jd || {}, pm = pmOf(j), fld = function (id, label, val, ph, type) { return '<label class="jd-f"><span>' + label + '</span><input id="jd-' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off"></label>'; };
@@ -2223,6 +2223,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (e.target.closest('[data-mcancel]')) { S.mc = null; render(); return; }
     if ((b = e.target.closest('[data-msend]'))) { sendThreadMsg(b.getAttribute('data-msend'), b); return; }
     if (e.target.closest('[data-todo]')) { closeDlg(); if (window.showTab) window.showTab('todo'); return; }
+    if ((b = e.target.closest('[data-askbf]'))) { e.preventDefault(); closeDlg(); if (window.chatAsk) window.chatAsk(b.getAttribute('data-askbf')); return; }
     if ((b = e.target.closest('[data-say]'))) { var sy = b.getAttribute('data-say'), sm = /^Add a (daily log|site note) to (.+): $/.exec(sy); if (sm && window.bfOpenForm) { var sj = (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return j.name === sm[2]; })[0]; if (sj) { window.bfOpenForm(sm[1] === 'daily log' ? 'dailylog' : 'sitenote', sj.id, sj.name); return; } } if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
     if (e.target.closest('[data-add]')) { var f = $('dash-addd'); if (!S.cal) { toast('The company calendar isn’t connected yet.'); return; } f.hidden = !f.hidden; if (!f.hidden) { f.date.value = DATA.today; f.title.focus(); } return; }
     if (e.target.closest('[data-addx]')) { $('dash-addd').hidden = true; return; }
@@ -2804,9 +2805,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612122310">
+<link rel="stylesheet" href="finance.css?v=202612122311">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612122310"></script>
+<script src="auth.js?v=202612122311"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
@@ -2814,8 +2815,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phoneshell.js?v=202612121600"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612122310"></script>
-<script src="finance.js?v=202612122310"></script>
+<script src="entry-confirm.js?v=202612122311"></script>
+<script src="finance.js?v=202612122311"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2865,6 +2866,7 @@ window.dashJobMounted = function (el, job) {
     if (type === 'dailylog' && !card.date) card.date = window.bfLocalToday();
     hist.push({ role: 'assistant', text: 'Fill this in and press the green button to save.', card: card }); save(); show('chat'); redraw();
   };
+  window.chatAsk = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); $('f').requestSubmit(); };   // a button that asks Ask BF right away (e.g. Send portal invite): the card still waits for Approve
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
