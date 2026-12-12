@@ -59,10 +59,10 @@
     },
     invoicesend: {
       review: 'full', area: 'Invoices', noun: 'Invoice email', verb: 'Resend', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.to || []).join(', ') || '(no client email on the invoice)', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: 'Email', v: c.body, area: 1, ro: 1 }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.to || []).join(', ') || '(no client email on the invoice)', ro: 1 }, { k: 'subject', l: 'Subject (you can change it)', v: c.subject }, { k: 'message', l: 'Message (you can change it)', v: c.message || c.body, area: 1 }, { k: 'details', l: 'Invoice details (fixed)', v: c.details || '', area: 1, ro: 1 }]; },
       effects: function (c) { return ['Emails invoice ' + esc(c.number) + (c.title ? ' (' + esc(c.title) + ')' : '') + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see” for the email).'].concat(c.internal ? ['This invoice was kept internal. Sending releases it to the client; its invoice and due dates stay the same.'] : []).concat(['It shows on the client portal. Nothing is sent until you press Send.']); },
       valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This invoice has no client email. Add one on the invoice first.' : ''; },
-      client: function (c) { return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+      client: function (c, v) { var subj = (v && v.subject) || c.subject, msg = (v && v.message) || c.message || c.body; return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(subj) + '</h4><p style="white-space:pre-wrap">' + esc(msg) + (c.details ? '\n\n' + esc(c.details) : '') + '</p>'; }
     },
     cosend: {
       review: 'full', area: 'Change orders', noun: 'Change order', verb: 'Send', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
