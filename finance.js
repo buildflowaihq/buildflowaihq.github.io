@@ -278,7 +278,7 @@
       (d.last_sync ? '<small class="dk-m">Last sync ' + esc(ftime(d.last_sync)) + (d.last_report ? ' · sent ' + d.last_report.pushed + ', payments in ' + d.last_report.pulled + (d.last_report.flagged ? ', check ' + d.last_report.flagged : '') : '') + '</small>' : '') +
       (d.last_error ? '<p class="bf-warn">' + esc(d.last_error) + '</p>' : '') + '<div class="bf-bar">';
     if (!d.keys_installed) h += '<button class="bf-btn" data-bf-qb="keys:sandbox">Add sandbox keys</button>';
-    else if (!d.connected) h += '<button class="bf-btn" data-bf-qb="connect">Connect QuickBooks</button><button class="bf-btn alt" data-bf-qb="kyle">Make a link for Kyle</button>';
+    else if (!d.connected) h += '<button class="bf-btn" data-bf-qb="connect">Connect QuickBooks</button><button class="bf-btn alt" data-bf-qb="owner">Make a connect link for the owner</button>';
     else h += (sb ? '<button class="bf-btn" data-bf-qb="selftest">Run sandbox test</button>' : '') + '<button class="bf-btn alt" data-bf-qb="sync">Sync now</button><button class="bf-btn alt" data-bf-qb="paycheck">Check QuickBooks Payments</button><button class="bf-btn alt" data-bf-qb="disconnect">Disconnect</button>';
     h += '</div>';
     if (d.keys_installed) h += '<small class="dk-m"><a href="#" data-bf-qb="keys:production">Production keys link</a></small>';
@@ -297,7 +297,7 @@
     call('POST', 'accounting/' + path, p[0] === 'keys' ? { env: p[1] } : {}).then(function (r) {
       if (!r.ok && r.ok !== undefined && !r.steps) { q.busy = false; draw(); return flash(r.error || 'Did not work', true); }
       if (p[0] === 'connect' || p[0] === 'keys') { window.location.href = r.link; return; }
-      if (p[0] === 'kyle') { q.link = { url: r.link, label: 'Connect link for Kyle (one use, ' + r.expires_in_days + ' days)', note: 'Kyle opens this on his phone or computer, signs in to QuickBooks and taps Connect. It is not sent to anyone from here.' }; q.busy = false; draw(); return; }
+      if (p[0] === 'owner') { q.link = { url: r.link, label: 'Connect link for the owner (one use, ' + r.expires_in_days + ' days)', note: 'The owner opens this on a phone or computer, signs in to QuickBooks and taps Connect. It is not sent to anyone from here.' }; q.busy = false; draw(); return; }
       if (p[0] === 'selftest') { q.steps = r.steps; flash(r.ok ? 'Sandbox test passed.' : 'Sandbox test stopped. See below.', !r.ok); }
       else if (p[0] === 'sync') flash('Synced. Sent ' + r.pushed.length + ', payments in ' + r.pulled.length + (r.errors.length ? ', problems ' + r.errors.length : '') + '.', !!r.errors.length);
       else if (p[0] === 'paycheck') { q.steps = [{ ok: !!r.enabled_guess, name: r.enabled_guess ? 'QuickBooks Payments looks turned on' : 'QuickBooks Payments does not look turned on', detail: Object.keys(r.online_payment_flags || {}).map(function (k) { return k + ': ' + r.online_payment_flags[k]; }).join(', ') }]; }
