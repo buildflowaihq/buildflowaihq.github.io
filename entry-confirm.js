@@ -64,6 +64,13 @@
       valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This invoice has no client email. Add one on the invoice first.' : ''; },
       client: function (c) { return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
     },
+    cosend: {
+      review: 'full', area: 'Change orders', noun: 'Change order', verb: 'Send', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'co', l: 'Change order', v: (c.number || '') + (c.title ? ' · ' + c.title : '') + (c.price ? ' · $' + Number(c.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) : ''), ro: 1 }, { k: 'to', l: 'Sent to', v: (c.toNames || []).map(function (nm, i) { return nm + ((c.to || [])[i] && nm !== c.to[i] ? ' <' + c.to[i] + '>' : ''); }).join(', ') || (c.to || []).join(', ') || '(no client email on the job)', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: c.via === 'e-signature' ? 'What happens' : 'Email', v: c.body, area: 1, ro: 1 }]; },
+      effects: function (c) { return [c.via === 'e-signature' ? 'The e-signature service emails ' + esc((c.to || []).join(', ') || 'the client') + ' to review and sign change order ' + esc(c.number) + '.' : 'Emails change order ' + esc(c.number) + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see”).', 'A change order can only be sent once. After you send it, it waits for the client to sign.', 'Nothing is sent until you press Send.']; },
+      valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This job has no client email. Add one on the job first.' : ''; },
+      client: function (c) { return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+    },
     staffinvite: {
       review: 'full', area: 'Team', noun: 'Login invite', verb: 'Invite', confirm: 'Approve and send invite', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
       fields: function (c) { return [{ k: 'to', l: 'Sent to', v: (c.name ? c.name + ' <' + c.email + '>' : c.email), ro: 1 }, { k: 'role', l: 'Title', v: c.role_label || c.title || '', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }]; },
