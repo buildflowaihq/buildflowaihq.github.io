@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120416', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612120421', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -612,6 +612,7 @@ body.ps-on #dash .dk-top.dk-jobtop{display:none!important}
 .dk-bt h3{margin:0 0 6px;font-size:18px;font-weight:700;color:var(--ink)}
 .dk-bt-r{display:flex;flex-direction:column;gap:2px;padding:10px 0 10px 10px;border-top:1px solid var(--line2);border-left:4px solid var(--jc,transparent)}
 .dk-bt-r:first-of-type{border-top:0}
+.dk-bt-m{width:100%;text-align:left;background:none;border-right:0;border-bottom:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.08);min-height:44px}.dk-bt-m1{display:flex!important;align-items:center;gap:8px;justify-content:space-between}.dk-bt-m1 b{flex:1;min-width:0}.dk-bt-m2{display:block;color:var(--ink)!important;font-size:14px!important}.dk-bt-c{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dk-bt-r small{font-size:13px;color:var(--muted)}.dk-bt-r b{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}.dk-bt-r span{font-size:13px;color:var(--muted)}.dk-bt-r span.late{color:#F6B3AA}
 .dk-bt-e{margin:6px 0 4px;font-size:14px;color:var(--muted)}
 .dash .dk-sc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}.dash .dk-sc button{min-height:44px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}.dash .dk-ask .dk-acts{display:flex;flex-wrap:wrap;gap:8px}
@@ -952,7 +953,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612120416";
+(function(){var BUILD="202612120421";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1751,7 +1752,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
     var docs = d.files.slice(0, 2).map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
-    var msg = d.msgs.slice(0, 2).map(function (m) { return '<div class="dk-bt-r"><b>' + esc(m.from) + '</b> <span>' + esc(m.date) + '</span><span class="dk-bt-c">' + esc(m.text) + '</span></div>'; });
+    var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(m.date) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(String(c.date || '').slice(0, 10)) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(l.date) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
     var ph = d.counts.photos;
@@ -2102,6 +2103,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-ptab]'))) { S.ptab = b.getAttribute('data-ptab'); render(); return; }
     if ((b = e.target.closest('[data-tab]'))) { S.tab = b.getAttribute('data-tab'); S.tabUser = 1; render(); return; }
     if ((b = e.target.closest('[data-mopen]'))) { if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } S.fab = false; S.page = 'msgs'; if (S.view === 'list') S.view = S.last || 'all'; var oj = job(S.view); S.mc = oj && !isSub() ? { a: 'client', to: msgDefaultTo('client', oj), subject: '', body: '' } : null; S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
+    if ((b = e.target.closest('[data-mopen]'))) { if (window.dashOpenMsg) window.dashOpenMsg(b.getAttribute('data-mopen'), b.getAttribute('data-mkey')); return; }
     if ((b = e.target.closest('[data-msel]'))) { S.mkey = b.getAttribute('data-msel'); render(); return; }
     if (e.target.closest('[data-mback]')) { S.mkey = ''; render(); return; }
     if ((b = e.target.closest('[data-mneeds]'))) { S.mneeds = !S.mneeds; S.mkey = ''; render(); return; }
@@ -2698,16 +2700,16 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612102330">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612120416"></script>
+<script src="auth.js?v=202612120421"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
-<script src="msgstatus.js?v=202612120416"></script>
-<script src="phoneshell.js?v=202612120416"></script>
+<script src="msgstatus.js?v=202612120421"></script>
+<script src="phoneshell.js?v=202612120421"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612120416"></script>
-<script src="finance.js?v=202612120416"></script>
+<script src="entry-confirm.js?v=202612120421"></script>
+<script src="finance.js?v=202612120421"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
