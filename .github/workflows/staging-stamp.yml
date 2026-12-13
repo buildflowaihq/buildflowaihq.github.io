@@ -2,7 +2,7 @@
 name: staging-stamp
 on:
   pull_request: { branches: [main] }
-  push: { branches: [main] }
+  push: { branches: [main], tags: ['staged/*'] }   # the tag push (written by stage_app.py after its smoke) re-runs the check on the staged commit
   workflow_dispatch: {}
 jobs:
   staging-stamp:
