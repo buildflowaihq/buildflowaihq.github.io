@@ -1,0 +1,14 @@
+# SANDBOX FIRST (owner rule 12/12, enforced 12/13): required check on main. A build goes live only if that exact build passed on staging. See tools/staging-stamp.mjs.
+name: staging-stamp
+on:
+  pull_request: { branches: [main] }
+  push: { branches: [main] }
+  workflow_dispatch: {}
+jobs:
+  staging-stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
+      - run: git fetch --tags --force --quiet && git fetch origin main --quiet || true
+      - run: node tools/staging-stamp.mjs
