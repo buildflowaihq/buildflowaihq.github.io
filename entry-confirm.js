@@ -18,6 +18,11 @@
 (function (root) {
   'use strict';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  // The email picture comes from the server (the same builder the send uses). Plain-text emails are shown as the exact text that goes out. Nothing here draws an email by hand.
+  function rawHead(to, subject) { return '<p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc(to) + '</p><p class="m" style="margin:0 0 6px;color:#9aa;font-size:12px">Subject: ' + esc(subject) + '</p>'; }
+  function rawFrame(to, subject, html, title) { if (!html) return ''; return '<div style="margin:0 0 14px">' + rawHead(to, subject) + '<iframe sandbox="" title="' + esc(title) + '" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + html) + '"></iframe></div>'; }
+  function rawText(to, subject, body) { return '<div style="margin:0 0 14px">' + rawHead(to, subject) + '<div style="border:1px solid #ccc;border-radius:6px;background:#fff;color:#000;padding:12px 14px;font:14px/1.5 Arial,Helvetica,sans-serif;white-space:pre-wrap">' + esc(body) + '</div></div>'; }
   var money = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   var parseLines = function (t) { return String(t || '').split('\n').map(function (l) { var m = l.match(/^(.*?)[|\t]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*$/); return m ? { desc: m[1].trim(), price: parseFloat(m[2].replace(/,/g, '')) } : null; }).filter(function (l) { return l && l.desc; }); };
   // Change order lines: "item | client price | your cost". Price blank = your cost plus the company markup (cfg.markupPct, a per-client setting).
@@ -45,44 +50,48 @@
       valid: function (v) { return !v.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(v.start) ? 'Add a title and a start date.' : ''; }
     },
     changeorder: {
-      review: 'full', area: 'Change Orders', noun: 'Change Order', verb: 'New', confirm: 'Save draft', clientTab: true, photos: 1,
+      review: 'full', area: 'Change Orders', noun: 'Change Order', verb: 'New', confirm: 'Save draft', photos: 1,
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'description', l: 'What is changing (the words the client reads)', v: c.description, area: 1 }, { k: 'lines', l: 'Cost and price', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + (l.price || '') + (l.cost ? ' | ' + l.cost : ''); }).join('\n'), costlines: 1 }, { k: 'days', l: 'Days added to the schedule', v: String(c.days_impact || 0), type: 'number', half: 1 }]; },
       effects: function (c, v, cfg) { var ls = parseCo(v.lines), cost = ls.reduce(function (s, l) { return s + l.cost; }, 0), t = coTotal(ls, cfg); var mk = Number(cfg.markupPct) || 0, withMk = cost > 0 ? '' : ls.reduce(function (s2, l) { return s2 + l.price; }, 0), note = (!cost && withMk > 0 && mk) ? 'No markup is added to a price you type. If ' + money(withMk) + ' is your COST instead, put it in the Your cost box: the ' + mk + '% markup makes the client price ' + money(Math.round(withMk * (1 + mk / 100) * 100) / 100) + '.' : ''; return ['Saves a draft change order for ' + esc(c.jobName || c.job) + ': your cost ' + money(cost) + ', client price ' + money(t) + (Number(v.days) ? ', adding ' + esc(v.days) + ' day(s) to the schedule once approved' : '') + '.'].concat(note ? [note] : []).concat(['Nothing goes to the client until you open it and tap Send to client for approval.']); },
       valid: function (v) { return !v.title.trim() ? 'Give the change order a title.' : !parseCo(v.lines).length ? 'Add at least one item with its cost or its price.' : ''; },
-      client: function (c, v, cfg) { var ls = parseCo(v.lines), t = coTotal(ls, cfg); return '<h4>Change Order</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.description) + '</p><table><tr><th>Item</th><th class="r">Price</th></tr>' + ls.map(function (l) { return '<tr><td>' + esc(l.desc) + '</td><td class="r">' + money(coPrice(l, cfg)) + '</td></tr>'; }).join('') + '<tr class="t"><td>Total</td><td class="r">' + money(t) + '</td></tr></table>' + (Number(v.days) ? '<p class="m">Adds ' + esc(v.days) + ' working day(s) to the schedule.</p>' : '') + '<p class="m">Approved for ' + esc((cfg.brand || {}).name || 'the company') + ' by ' + esc((cfg.brand || {}).approver || 'the owner') + '. The client signs to approve.</p>'; }
     },
     portalinvite: {
       review: 'full', area: 'Client portal', noun: 'Portal invite', verb: 'Invite', confirm: 'Approve and send invites', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.owners || []).map(function (o) { return o.name + ' <' + o.email + '>'; }).join('\n'), area: 1, ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'note', l: 'Add a note to the email (optional)', v: c.note || '', area: 1 }]; },
       effects: function (c, v) { var n = (c.owners || []).length; return ['Emails ' + n + ' client' + (n === 1 ? '' : 's') + ' the link to sign in to their portal (see the tab “What the client sees” for the full email).', c.live ? 'The job is already live for its clients.' : 'Marks ' + esc(c.jobName || c.job) + ' live for its clients. Portal emails only reach live jobs.', 'They sign in with a one-time code sent to their email. No password.']; },
-      clientRaw: function (c, v) { var em = c.emails || []; if (!em.length || !em[0].html) return ''; var note = String((v && v.note) || '').trim(); return em.map(function (e) { return '<div style="margin:0 0 14px"><p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc(e.name ? e.name + ' <' + e.to + '>' : e.to) + '</p>' + (note ? '<p style="margin:0 0 6px;font-size:12px;color:#9aa">Your note is added above the button when it is sent: ' + esc(note) + '</p>' : '') + '<iframe sandbox="" title="Email to ' + esc(e.name || e.to) + '" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + e.html) + '"></iframe></div>'; }).join(''); },
-      client: function (c, v) { var body = String(c.body || ''), note = String((v && v.note) || '').trim(); if (note) body = body.replace(/Open it here:/, note + '\n\nOpen it here:'); var link = String(c.link || ''); var h = esc(body); if (link) h = h.split(esc(link)).join('<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link) + '</a>'); return '<p class="m">To: ' + esc((c.owners || []).map(function (o) { return o.email; }).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + h + '</p>'; }
+      clientRaw: function (c, v) { var em = c.emails || []; if (!em.length || !em[0].html) { var body = String(c.body || ''), note = String((v && v.note) || '').trim(); if (note) body = body.replace(/Open it here:/, note + '\n\nOpen it here:'); var link = String(c.link || ''), h = esc(body); if (link) h = h.split(esc(link)).join('<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link) + '</a>'); return '<div style="margin:0 0 14px">' + rawHead((c.owners || []).map(function (o) { return o.email; }).join(', '), c.subject) + '<div style="border:1px solid #ccc;border-radius:6px;background:#fff;color:#000;padding:12px 14px;font:14px/1.5 Arial,Helvetica,sans-serif;white-space:pre-wrap">' + h + '</div></div>'; } var note = String((v && v.note) || '').trim(); return em.map(function (e) { return '<div style="margin:0 0 14px"><p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc(e.name ? e.name + ' <' + e.to + '>' : e.to) + '</p>' + (note ? '<p style="margin:0 0 6px;font-size:12px;color:#9aa">Your note is added above the button when it is sent: ' + esc(note) + '</p>' : '') + '<iframe sandbox="" title="Email to ' + esc(e.name || e.to) + '" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + e.html) + '"></iframe></div>'; }).join(''); },
     },
     invoicesend: {
       review: 'full', area: 'Invoices', noun: 'Invoice email', verb: 'Resend', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.to || []).join(', ') || '(no client email on the invoice)', ro: 1 }, { k: 'subject', l: 'Subject (you can change it)', v: c.subject }, { k: 'message', l: 'Message (you can change it)', v: c.message || c.body, area: 1 }, { k: 'details', l: 'Invoice details (fixed)', v: c.details || '', area: 1, ro: 1 }]; },
       effects: function (c) { return ['Emails invoice ' + esc(c.number) + (c.title ? ' (' + esc(c.title) + ')' : '') + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see” for the email).'].concat(c.internal ? ['This invoice was kept internal. Sending releases it to the client; its invoice and due dates stay the same.'] : []).concat(['It shows on the client portal. Nothing is sent until you press Send.']); },
       valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This invoice has no client email. Add one on the invoice first.' : ''; },
-      client: function (c, v) { var subj = (v && v.subject) || c.subject, msg = (v && v.message) || c.message || c.body; return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(subj) + '</h4><p style="white-space:pre-wrap">' + esc(msg) + (c.details ? '\n\n' + esc(c.details) : '') + '</p>'; }
+      clientRaw: function (c, v) { if (!c.html) return ''; var edited = v && ((v.message && v.message !== (c.message || c.body)) || (v.subject && v.subject !== c.subject)); return '<div style="margin:0 0 14px"><p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc((c.to || []).join(', ')) + '</p><p class="m" style="margin:0 0 6px;color:#9aa;font-size:12px">Subject: ' + esc((v && v.subject) || c.subject) + '</p>' + (edited ? '<p style="margin:0 0 6px;font-size:12px;color:#9aa">You changed the words: this picture shows the email as first drafted. Your changed words go in when it is sent.</p>' : '') + '<iframe sandbox="" title="Invoice email" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + c.html) + '"></iframe></div>'; },
     },
     cosend: {
       review: 'full', area: 'Change orders', noun: 'Change order', verb: 'Send', confirm: 'Send to client', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'co', l: 'Change order', v: (c.number || '') + (c.title ? ' · ' + c.title : '') + (c.price ? ' · $' + Number(c.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) : ''), ro: 1 }, { k: 'to', l: 'Sent to', v: (c.toNames || []).map(function (nm, i) { return nm + ((c.to || [])[i] && nm !== c.to[i] ? ' <' + c.to[i] + '>' : ''); }).join(', ') || (c.to || []).join(', ') || '(no client email on the job)', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: c.via === 'e-signature' ? 'What happens' : 'Email', v: c.body, area: 1, ro: 1 }]; },
       effects: function (c) { return [c.via === 'e-signature' ? 'The e-signature service emails ' + esc((c.to || []).join(', ') || 'the client') + ' to review and sign change order ' + esc(c.number) + '.' : 'Emails change order ' + esc(c.number) + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see”).', 'A change order can only be sent once. After you send it, it waits for the client to sign.', 'Nothing is sent until you press Send.']; },
       valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This job has no client email. Add one on the job first.' : ''; },
-      client: function (c) { return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+      clientRaw: function (c) { return rawFrame((c.to || []).join(', '), c.subject, c.html, 'Change order email'); }
     },
     staffinvite: {
       review: 'full', area: 'Team', noun: 'Login invite', verb: 'Invite', confirm: 'Approve and send invite', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
       fields: function (c) { return [{ k: 'to', l: 'Sent to', v: (c.name ? c.name + ' <' + c.email + '>' : c.email), ro: 1 }, { k: 'role', l: 'Title', v: c.role_label || c.title || '', ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }]; },
       effects: function (c) { return ['Emails ' + esc(c.name || c.email) + ' a one-use sign-in link, good for 7 days (see “What they see” for the email).', 'Their access does not change. Nothing else is sent.']; },
-      client: function (c) { return '<p class="m">To: ' + esc(c.email) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + esc(c.body) + '</p>'; }
+      clientRaw: function (c) { return rawText(c.email, c.subject, c.body); }
     },
     email: {
       review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
       effects: function (c, v) { var n = String(v.to).split(/[,;\s]+/).filter(Boolean).length; return ['Sends from your own email address to ' + n + ' address' + (n === 1 ? '' : 'es') + (((c.attachments || []).filter(function (f) { return !f.off; }).length) ? ' with ' + (c.attachments || []).filter(function (f) { return !f.off; }).length + ' file(s) attached' : '') + '.', 'Replies come back to you and land in the job thread.', 'It lands in your Sent folder, and I check it is there after sending.']; },
-      client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+      clientRaw: function (c, v, cfg, o) {   // to a client: the approved client notice, fetched from the server (same builder the send uses); anything else: the exact plain text
+        if (!/^client/i.test(String(v.audience || ''))) return rawText(v.to, v.subject, v.body);
+        var k = String(v.subject) + '\u0001' + String(v.body);
+        if (c.__pv && c.__pv.k === k) return c.__pv.html ? rawFrame(v.to, c.__pv.subject || v.subject, c.__pv.html, 'Client message email') : '';
+        if (c.__pvBusy !== k && o && o.clientPreview) { c.__pvBusy = k; Promise.resolve(o.clientPreview(c, v)).then(function (r) { c.__pv = { k: k, html: (r && r.html) || '', subject: (r && r.subject) || '' }; c.__pvBusy = ''; (o._draw || o.onRedraw || function () {})(); }, function () { c.__pv = { k: k, html: '', subject: '' }; c.__pvBusy = ''; (o._draw || o.onRedraw || function () {})(); }); }
+        return '<p class="bfc-note">Getting the email picture\u2026</p>';
+      }
     },
     invite: {
       review: 'quick', area: 'Calendar', noun: 'Meeting invite', verb: 'Send', confirm: 'Yes, send the invite',
@@ -102,13 +111,12 @@
       effects: function (c, v) { var who = String(v.attendees || '').split(/[,;\s]+/).filter(Boolean); return ['<b>' + esc(v.title || 'Meeting') + '</b> on ' + (v.date ? fmtDate(v.date) : 'no date yet') + ' at ' + (esc(v.time) || 'no time yet') + ' for ' + (Number(v.minutes) || 30) + ' minutes, with ' + (who.length ? esc(who.join(', ')) : 'nobody yet (tap Edit details and add who it is for)') + '. Sends the invite with a Google Meet link and puts it on the calendars.']; }
     },
     estimate: {
-      review: 'full', area: 'Estimates', noun: 'Estimate', verb: 'New', confirm: 'Finalize estimate', twoStep: true, clientTab: true,
+      review: 'full', area: 'Estimates', noun: 'Estimate', verb: 'New', confirm: 'Finalize estimate', twoStep: true,
       effectsHead: 'When you finalize',
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'markup', l: 'Markup %', v: c.markup, type: 'number', half: 1 }, { k: 'lines', l: 'Line items, one per row: description | cost', v: (c.lines || []).map(function (l) { return l.desc + ' | ' + l.price; }).join('\n'), area: 1 }]; },
       ripple: function (c, v) { var ls = parseLines(v.lines), sub = ls.reduce(function (s, l) { return s + l.price; }, 0), mk = sub * (Number(v.markup) || 0) / 100; return { head: 'Totals', cols: ['', 'Amount'], rows: [['Subtotal (' + ls.length + ' items)', money(sub)], ['Markup ' + (Number(v.markup) || 0) + '%', money(mk)], ['Total', money(sub + mk)]] }; },
       effects: function (c, v) { return ['Makes this estimate final for ' + esc(c.jobName || c.job) + '. Until then it is a draft and the budget does not use it.', 'Nothing goes to the client. A proposal is a separate step.', 'After it is final, small edits (a typo, a date) go straight through; anything that changes money comes back to this screen.']; },
       valid: function (v) { return !parseLines(v.lines).length ? 'Add at least one line item like: Framing | 52000' : ''; },
-      client: function (c, v, cfg) { var ls = parseLines(v.lines), sub = ls.reduce(function (s, l) { return s + l.price; }, 0), t = sub * (1 + (Number(v.markup) || 0) / 100); return '<h4>Estimate</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><table><tr><th>Item</th><th class="r">Amount</th></tr>' + ls.map(function (l) { return '<tr><td>' + esc(l.desc) + '</td><td class="r">' + money(l.price * (1 + (Number(v.markup) || 0) / 100)) + '</td></tr>'; }).join('') + '<tr class="t"><td>Total</td><td class="r">' + money(t) + '</td></tr></table>'; }
     },
     schedbuild: {
       review: 'full', area: 'Schedule', noun: 'Schedule', verb: 'Build', confirm: 'Make schedule final', twoStep: true, effectsHead: 'When you make it final',
@@ -144,7 +152,7 @@
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'audience', l: 'To', v: c.audience || 'internal', half: 1, select: [['internal', 'Internal'], ['client', 'Client'], ['subs', 'Subs and vendors']] }, { k: 'to', l: 'Recipients', v: c.to || '' }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
       effects: function (c, v) { return ['Posts to the ' + esc(c.jobName || c.job) + ' thread (' + esc(v.audience) + ') and emails ' + (esc(v.to) || 'the recipients') + '.', 'Replies come back into the thread.']; },
       gateClient: function (c, v) { return v.audience === 'client'; },
-      client: function (c, v) { return '<p class="m">To: ' + esc(v.to) + '</p><h4>' + esc(v.subject) + '</h4><p style="white-space:pre-wrap">' + esc(v.body) + '</p>'; }
+      clientRaw: function (c, v) { return rawText(v.to, v.subject, v.body); }
     },
     file: {
       review: 'quick', area: 'Files', noun: 'Document', verb: 'New', confirm: 'File it',
@@ -167,17 +175,15 @@
       effects: function (c, v) { return ['Records ' + money(v.amount) + ' paid to ' + esc(v.vendor) + ' on ' + fmtDate(v.date) + '.', 'This only records the payment. No money moves from here; pay through your bank.']; }
     },
     invoice: {
-      review: 'full', area: 'Invoices', noun: 'Invoice', verb: 'New', confirm: 'Create draft invoice', twoStep: true, clientTab: true,
+      review: 'full', area: 'Invoices', noun: 'Invoice', verb: 'New', confirm: 'Create draft invoice', twoStep: true,
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'title', l: 'Title', v: c.title, half: 1 }, { k: 'amount', l: 'Amount', v: c.amount, type: 'number', half: 1 }, { k: 'due', l: 'Due', v: c.due, type: 'date', half: 1 }, { k: 'note', l: 'Description', v: c.note, area: 1 }]; },
       effects: function (c, v, cfg) { return ['Creates a DRAFT invoice for ' + money(v.amount) + ' on ' + esc(c.jobName || c.job) + ' in BuildFlow for Kyle or Mary to review.', 'Nothing goes to the client' + (cfg.holdClientSends ? ' (client sends are switched off)' : '') + '. No card is charged.']; },
-      client: function (c, v, cfg) { return '<h4>Invoice</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p><b>' + esc(v.title) + '</b></p><p>' + esc(v.note) + '</p><table><tr class="t"><td>Amount due</td><td class="r">' + money(v.amount) + '</td></tr></table><p class="m">Due ' + fmtDate(v.due) + '</p>'; }
     },
     creditmemo: {
-      review: 'full', area: 'Credit Memos', noun: 'Credit memo', verb: 'New', confirm: 'Issue credit memo', touchesMoney: 1, clientTab: true,
+      review: 'full', area: 'Credit Memos', noun: 'Credit memo', verb: 'New', confirm: 'Issue credit memo', touchesMoney: 1,
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'amount', l: 'Credit amount' + (c.hintPrice && !(Number(c.amount) > 0) ? ' (how much? the matching line is ' + money(c.hintPrice) + ')' : ''), v: Number(c.amount) > 0 ? c.amount : '', type: 'number', half: 1 }, { k: 'reason', l: 'Reason (what work or materials were removed)', v: c.reason, area: 1 }]; },
       ripple: function (c, v) { var ms = c.matches || []; if (!ms.length) return c.line && !c.checking ? { head: 'Contract line', cols: ['Line', 'Amount'], rows: [['No matching line found in the contract. Type the reason yourself.', '']] } : null; return { head: 'Matching contract lines', cols: ['Line', 'Cost', 'Client price'], rows: ms.map(function (m, i) { return [(i === 0 ? '\u25b6 ' : '') + m.code + (m.title && m.code.indexOf(m.title) < 0 ? ' \u00b7 ' + m.title : ''), money(m.cost), m.client_price != null ? money(m.client_price) : '\u2014']; }) }; },
       effects: function (c, v) { return ['Issues a credit memo ' + (Number(v.amount) > 0 ? 'for ' + money(v.amount) + ' ' : '(add the amount first) ') + 'on ' + esc(c.jobName || c.job) + '.' + (c.canApprove ? ' You can approve credits, so it is issued as soon as you press the button.' : ' Kyle or Mary taps OK first; nothing changes until they do.'), 'Once OK\u2019d it lowers the job balance' + (v.visible === 'internal' ? ' (internal only, the client does not see it)' : ', and the client sees it in the job price summary in their portal') + '. It goes to QuickBooks as a matching credit.']; },
-      client: function (c, v) { return '<h4>Credit</h4><p class="m">' + esc(c.jobName || c.job) + '</p><p>' + esc(v.reason) + '</p><table><tr class="t"><td>Credit</td><td class="r">\u2212' + money(v.amount) + '</td></tr></table>'; },
       valid: function (v, c) { return !(Number(v.amount) > 0) ? (c && c.hintPrice ? 'How much is the credit? The matching contract line is $' + Number(c.hintPrice).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '. Type how much of it to credit.' : 'How much is the credit? Add the amount.') : !String(v.reason || '').trim() ? 'Add the reason: what work or materials were removed.' : ''; }
     },
     creditapply: {
@@ -243,6 +249,7 @@
       if (T.gateClient && T.gateClient(card, vals) && cfg.holdClientSends !== false) hold = 'Client sends are switched off, so this is saved as a draft and not sent.';
       return { hold: hold, note: g && g.note };
     }
+    o._draw = function () { draw(); };
     function draw() {
       if (o.done || (state && state.msg)) { el.innerHTML = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › ' + esc(area) + '</div><div class="bfc-ok">✓ ' + esc(o.done || (state && state.msg) || '') + '</div>'; return; }
       if (state === 'gone') { el.innerHTML = '<div class="bfc-gone">Discarded. Nothing was saved or sent.</div>'; return; }
@@ -250,13 +257,13 @@
       if (compact && !hi.block) { var q0 = T.effects ? T.effects(card, vals, cfg)[0] : ''; el.innerHTML = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> \u203a ' + esc(area) + '</div><div class="bfc-body"><b>' + esc(noun) + ':</b> ' + q0 + (hi.hold ? '<div class="bfc-note" style="margin:6px 0 0">' + esc(hi.hold) + '</div>' : '') + '</div><div class="bfc-bad" data-er hidden></div><div class="bfc-ft"><button type="button" data-edit>Edit details</button><span class="sp"></span><button type="button" data-go class="pri">' + esc(label) + '</button></div>'; el.querySelector('[data-edit]').onclick = function () { compact = false; draw(); }; el.querySelector('[data-go]').onclick = confirmNow; return; }
       var h = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › <span>' + esc(area) + '</span></div>' +
         '<div class="bfc-ttl"><h3>' + esc(tc.title || (T.verb === 'Move' ? 'Move ' : T.verb === 'Record' ? '' : 'New ') + noun) + '</h3><span class="bfc-pill' + (hi.hold ? ' hold' : '') + '">' + (hi.hold ? 'Draft · not sent' : 'Draft · nothing saved yet') + '</span>' + (ed ? '<span class="edm">' + ed + ' edited</span>' : '') + '</div>';
-      if (T.clientTab || T.client) h += '<div class="bfc-tabs"><button data-t="details" class="' + (tab === 'details' ? 'on' : '') + '">Details</button><button data-t="client" class="' + (tab === 'client' ? 'on' : '') + '">' + (card.type === 'email' || card.type === 'message' ? 'Email preview' : 'Client preview') + '</button></div>';
+      if (T.clientTab) h += '<div class="bfc-tabs"><button data-t="details" class="' + (tab === 'details' ? 'on' : '') + '">Details</button><button data-t="client" class="' + (tab === 'client' ? 'on' : '') + '">' + (card.type === 'email' || card.type === 'message' ? 'Email preview' : 'Client preview') + '</button></div>';
       h += '<div class="bfc-body">';
-      if (tab === 'client' && T.client) {
+      if (tab === 'client' && T.clientRaw) {
         var b = cfg.brand || {};
-        var raw = T.clientRaw ? T.clientRaw(card, vals, cfg) : '';   // the real email, one box per person, white like the email itself (no app styling around it)
-        if (raw) h += raw + '<p class="bfc-note" style="margin:8px 0 0">This is each email exactly as it is sent, one email per person. Switch back to Details to change the note.</p>';
-        else h += '<div class="bfc-cl"><div class="lh">' + esc(b.name || '') + '</div>' + T.client(card, vals, cfg) + '</div><p class="bfc-note" style="margin:8px 0 0">This is what the client sees, with the company’s own look. Switch back to Details to change it.</p>';
+        var raw = T.clientRaw ? T.clientRaw(card, vals, cfg, o) : '';   // the real email, one box per person, white like the email itself (no app styling around it)
+        if (raw) h += raw + '<p class="bfc-note" style="margin:8px 0 0">This is the email exactly as it is sent. Switch back to Details to change it.</p>';
+        else h += '<p class="bfc-note">The email picture is not available right now, so nothing is drawn in its place. Nothing is sent by looking. Switch back to Details.</p>';
       } else {
         h += '<div class="bfc-grid">';
         fields.forEach(function (f) {
