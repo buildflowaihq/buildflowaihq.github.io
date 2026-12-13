@@ -674,7 +674,7 @@
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
     setTimeout(sync, 250);
-    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,.bf-modal,.dk-mc')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
+    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,#psPh,.bf-modal,.dk-mc')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
     if (t.id === 'psSw') { if (t.checked) { sess(KEY, null); store(KEY, '1'); } else sess(KEY, '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
     if (t.closest('#psMic')) { e.preventDefault(); act('mic'); return; }
