@@ -11,3 +11,5 @@ assert.match(f, /portal-mail-log/); assert.match(f, /Signing email sent to /);
 assert.match(f, /Nothing was emailed to /); assert.match(f, /has not shown up in the send record yet/);
 assert.doesNotMatch(f, /The signing service emails/);
 console.log('ok co sign banner');
+assert.match(src, /Still loading: checking whether the signing email went out/);   // the waiting state says it is still loading
+assert.match(src, /function save\(\) \{\s*if \(S\.saving\) return Promise\.resolve\(null\);/);   // one save at a time (no duplicate records from a second tap)
