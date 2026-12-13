@@ -63,6 +63,7 @@
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.to || []).join(', ') || '(no client email on the invoice)', ro: 1 }, { k: 'subject', l: 'Subject (you can change it)', v: c.subject }, { k: 'message', l: 'Message (you can change it)', v: c.message || c.body, area: 1 }, { k: 'details', l: 'Invoice details (fixed)', v: c.details || '', area: 1, ro: 1 }]; },
       effects: function (c) { return ['Emails invoice ' + esc(c.number) + (c.title ? ' (' + esc(c.title) + ')' : '') + ' to ' + esc((c.to || []).join(', ') || 'the client') + ' (see “What they see” for the email).'].concat(c.internal ? ['This invoice was kept internal. Sending releases it to the client; its invoice and due dates stay the same.'] : []).concat(['It shows on the client portal. Nothing is sent until you press Send.']); },
       valid: function (v, c) { return !(c && c.to && c.to.length) ? 'This invoice has no client email. Add one on the invoice first.' : ''; },
+      clientRaw: function (c, v) { if (!c.html) return ''; var edited = v && ((v.message && v.message !== (c.message || c.body)) || (v.subject && v.subject !== c.subject)); return '<div style="margin:0 0 14px"><p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc((c.to || []).join(', ')) + '</p><p class="m" style="margin:0 0 6px;color:#9aa;font-size:12px">Subject: ' + esc((v && v.subject) || c.subject) + '</p>' + (edited ? '<p style="margin:0 0 6px;font-size:12px;color:#9aa">You changed the words: this picture shows the email as first drafted. Your changed words go in when it is sent.</p>' : '') + '<iframe sandbox="" title="Invoice email" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + c.html) + '"></iframe></div>'; },
       client: function (c, v) { var subj = (v && v.subject) || c.subject, msg = (v && v.message) || c.message || c.body; return '<p class="m">To: ' + esc((c.to || []).join(', ')) + '</p><h4>' + esc(subj) + '</h4><p style="white-space:pre-wrap">' + esc(msg) + (c.details ? '\n\n' + esc(c.details) : '') + '</p>'; }
     },
     cosend: {
@@ -255,7 +256,7 @@
       if (tab === 'client' && T.client) {
         var b = cfg.brand || {};
         var raw = T.clientRaw ? T.clientRaw(card, vals, cfg) : '';   // the real email, one box per person, white like the email itself (no app styling around it)
-        if (raw) h += raw + '<p class="bfc-note" style="margin:8px 0 0">This is each email exactly as it is sent, one email per person. Switch back to Details to change the note.</p>';
+        if (raw) h += raw + '<p class="bfc-note" style="margin:8px 0 0">This is the email exactly as it is sent. Switch back to Details to change it.</p>';
         else h += '<div class="bfc-cl"><div class="lh">' + esc(b.name || '') + '</div>' + T.client(card, vals, cfg) + '</div><p class="bfc-note" style="margin:8px 0 0">This is what the client sees, with the company’s own look. Switch back to Details to change it.</p>';
       } else {
         h += '<div class="bfc-grid">';
