@@ -586,6 +586,27 @@
       return res;
     });
   }
+  // After a change order goes out for e-signature the firm's own mailbox emails the signer. The portal's outbox says whether that email really went out or was held (test data never leaves the team's mail),
+  // so the banner is filled in from that record, never assumed. Owners and office read it; anyone else keeps the neutral wording.
+  function signMailCheck(res) {
+    var co = res.co || {}, num = co.number || '', t0 = Date.now() - 20000, who = ((co.signers || []).map(function (x) { return x.name || x.email; }).filter(Boolean).join(', ')) || 'the client', n = 0, job = S.job && S.job.id;
+    var say = function (m, bad) { S.note = m; S.noteBad = !!bad; var t = S.el && S.el.querySelector('.bf-note'); if (t) { t.textContent = m; t.className = 'bf-note show' + (bad ? ' bad' : ''); } };
+    var base = S.chat || '';
+    if (!base || !job) { say('Sent for e-signature. The firm\'s own email carries the signing link to ' + who + '.'); return; }
+    var tryOnce = function () {
+      n++;
+      fetch(base + '/api/dash/portal-mail-log?job=' + encodeURIComponent(job), { headers: { Authorization: 'Bearer ' + S.key }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !j.ok) { say('Sent for e-signature. The firm\'s own email carries the signing link to ' + who + '. The send record is in the job\'s Messages.'); return; }
+        var m = (j.mail || []).filter(function (x) { return x.kind === 'signing' && Date.parse(x.at) >= t0 && (!num || String(x.subject || '').indexOf(num) >= 0); })[0];
+        if (!m) { if (n < 4) setTimeout(tryOnce, 4000); else say('Sent for e-signature. The signing email has not shown up in the send record yet. Check again in a minute before telling the client.'); return; }
+        var held = (m.held || []).length > 0, got = (m.to || []).length > 0 && m.delivered;
+        if (got && !held) say('Signing email sent to ' + (m.to || []).join(', ') + ' from the firm\'s mailbox.');
+        else if (got && held) say('Test data: the signing email went to the test address, not to ' + (m.held || []).join(', ') + '. The client was not emailed.', true);
+        else say('Nothing was emailed to ' + ((m.would_send_to || m.held || []).join(', ') || who) + '. The email was held, so the signer has no link. Test data only goes to the team\'s own mail.', true);
+      }).catch(function () { say('Sent for e-signature. The firm\'s own email carries the signing link to ' + who + '.'); });
+    };
+    setTimeout(tryOnce, 3000);
+  }
   function afterAct(res, msg) {
     var rec = res.po || res.co || res.invoice; if (res.deleted) { closeEditor(); flash(msg || 'Deleted.'); return load(); }
     S.ed = { kind: S.ed.kind, rec: rec, isNew: false }; S.review = null;
@@ -747,7 +768,7 @@
     if (a === 'confirm_payment') { if (!confirm('Confirm the money has reached the bank? This records ' + money(r.pending_payment ? r.pending_payment.amount : 0) + ' as paid.')) return; return actCall(k, 'confirm_payment').then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); }
     if (a === 'send') { if (k === 'inv' && r.status !== 'draft') return startSend(k); return save().then(function (rec) { if (rec) startSend(k); }); }   // Resend previews the invoice as saved (no edit needed, so a login that cannot edit invoices can still resend); Save is its own button
     if (a === 'confirm-send') { var ex = null; if (S.review && S.review.needEmail) { var ci = S.el.querySelector('[data-bf-ce]'), cv = ci ? ci.value.trim() : ''; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cv)) { flash('Type the client email first.', true); return; } ex = { client_email: cv, client_name: ((S.data && S.data.job && S.data.job.client) || {}).name || '' }; } }
-    if (a === 'confirm-send') { if (k === 'inv' && r.internal_only) ex = Object.assign({}, ex || {}, { release: true }); if (k === 'inv' && S.review && S.review.message != null) { var si = S.el.querySelector('[data-bf-subj]'), mi = S.el.querySelector('[data-bf-msg]'); if (si && si.value.trim() && si.value.trim() !== S.review.subj0) ex = Object.assign({}, ex || {}, { subject: si.value.trim() }); if (mi && mi.value.trim() && mi.value.trim() !== S.review.msg0) ex = Object.assign({}, ex || {}, { message: mi.value.trim() }); } } if (a === 'confirm-send') return actCall(k, 'send', ex).then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode === 'test' ? ' in test mode: the email went only to the operator, not the real recipient.' : ' to ' + ((res.mail.redirected_to || []).join(', ') || 'the client') + '.') : (res.signing ? 'Sent for e-signature. The signing service emails ' + (((res.co && res.co.signers) || []).map(function (x) { return x.name || x.email; }).filter(Boolean).join(', ') || 'the client') + ' the link to sign.' : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.')); });
+    if (a === 'confirm-send') { if (k === 'inv' && r.internal_only) ex = Object.assign({}, ex || {}, { release: true }); if (k === 'inv' && S.review && S.review.message != null) { var si = S.el.querySelector('[data-bf-subj]'), mi = S.el.querySelector('[data-bf-msg]'); if (si && si.value.trim() && si.value.trim() !== S.review.subj0) ex = Object.assign({}, ex || {}, { subject: si.value.trim() }); if (mi && mi.value.trim() && mi.value.trim() !== S.review.msg0) ex = Object.assign({}, ex || {}, { message: mi.value.trim() }); } } if (a === 'confirm-send') return actCall(k, 'send', ex).then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode === 'test' ? ' in test mode: the email went only to the operator, not the real recipient.' : ' to ' + ((res.mail.redirected_to || []).join(', ') || 'the client') + '.') : (res.signing ? (signMailCheck(res), 'Sent for e-signature. Checking that the signing email went out to ' + (((res.co && res.co.signers) || []).map(function (x) { return x.name || x.email; }).filter(Boolean).join(', ') || 'the client') + '...') : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.')); });
     if (a === 'approve') return save().then(function (rec) { if (rec) actCall('po', 'approve').then(function (res) { if (res) afterAct(res, 'Approved. It now counts as a committed cost.'); }); });
     if (a === 'void') { if (!confirm('Void this ' + (k === 'po' ? 'purchase order' : k === 'co' ? 'change order' : 'invoice') + '? It stops counting everywhere.')) return; return actCall(k, 'void').then(function (res) { if (res) afterAct(res, 'Voided.'); }); }
     if (a === 'contract') { return call('GET', 'co/contract?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(S.ed.rec.id)).then(function (res) { if (!res.ok) return flash(res.error || 'Could not open the contract', true); var m = document.createElement('div'); m.className = 'bf-modal bf-contract'; document.documentElement.classList.add('bf-lock'); m.innerHTML = '<div class="bf-panel"><div class="bf-head"><b>Contract preview</b><button class="bf-x big" data-bf-close2>×</button></div><div class="bf-body bf-cbody"><iframe class="bf-cframe" title="Contract preview"></iframe></div></div>'; m.querySelector('iframe').srcdoc = res.html; m.addEventListener('click', function (e) { if (e.target.closest('[data-bf-close2]')) { m.remove(); if (!S.ed) document.documentElement.classList.remove('bf-lock'); } }); S.el.appendChild(m); }); }
@@ -836,7 +857,7 @@
 
   // Field crew screen: pick the job, photograph the receipt, done. No lists, no amounts.
   function receiptOnly(el, opts) {
-    S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.el = el;
+    S.api = String(opts.api || '').replace(/\/$/, ''); S.chat = String(opts.chat || '').replace(/\/$/, ''); S.key = opts.key; S.el = el;
     var jobs = [], sel = '', msg = '';
     function paint() {
       el.innerHTML = '<div class="bf-note' + (msg ? ' show' : '') + '">' + esc(msg) + '</div><h2>Add a receipt</h2>' + (jobs.length ? '<label>Which job?<select data-bf-rj>' + (sel ? '' : '<option value="" selected>Choose the job…</option>') + jobs.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === sel ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label><p><label class="bf-btn">Take or choose a photo<input type="file" accept="image/*" capture="environment" multiple data-bf-rf style="display:none"></label></p>' : '<p class="dk-empty">No jobs are set up for your login yet.</p>');
@@ -865,7 +886,7 @@
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
       S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab; if (opts.fresh && !opts.tab) S.tab = 'overview';   /* opening Job Price Summary from the menu starts on Overview, not the last tab used */
-      S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
+      S.api = String(opts.api || '').replace(/\/$/, ''); S.chat = String(opts.chat || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
       if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }
       draw();
