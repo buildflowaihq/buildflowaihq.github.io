@@ -24,6 +24,7 @@ const cards = {
   budget: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'framing', amount: 50000 },
   pojob: { type: 'po', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }, { id: 'loma', name: '320 W Loma Alta' }], vendor: 'ABC Plumbing', vendorEmail: 'bids@abc.com', title: 'Rough-in', amount: 4500, costcode: '' },
   budgetnojob: { type: 'budget', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], code: 'HVAC', amount: 6000 },
+  lognojob: { type: 'dailylog', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], date: '2026-12-10', notes: 'QA log', share: 'internal' },
   todonojob: { type: 'todo', job: '', jobName: '', jobs: [{ id: 'zz-test-sched', name: 'ZZ test job' }], title: 'Touch up paint', due: '', assignee: 'Tony' },
   proofcard: { type: 'proof', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'grading', vendor: '', note: '' },
   billdup: { type: 'bill', job: 'zz-test-sched', jobName: 'ZZ test job', po: 'Al-0001', amount: 8000 },
@@ -32,15 +33,15 @@ const cards = {
   ponoemail2: { type: 'po', job: 'zz-test-sched', jobName: 'ZZ test job', vendor: 'Unknown Co', vendorEmail: '', title: 'Odd job', amount: 300, costcode: '1200' },
   budget2: { type: 'budget', job: 'zz-test-sched', jobName: 'ZZ test job', code: 'HVAC', amount: 6000 },
 };
-const chatReply = (last) => { const k = /ponoemail2/i.test(last) ? 'ponoemail2' : /ponoemail/i.test(last) ? 'ponoemail' : /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
+const chatReply = (last) => { const k = /lognojob/i.test(last) ? 'lognojob' : /ponoemail2/i.test(last) ? 'ponoemail2' : /ponoemail/i.test(last) ? 'ponoemail' : /proofcard/i.test(last) ? 'proofcard' : /billdup/i.test(last) ? 'billdup' : /billpo|billproof/i.test(last) ? 'billpo' : /budgetnojob/i.test(last) ? 'budgetnojob' : /todonojob/i.test(last) ? 'todonojob' : /nojob/i.test(last) ? 'pojob' : /punch|to-?do/i.test(last) ? 'todo' : /PO to/i.test(last) ? 'po' : /tell jaime/i.test(last) ? 'client' : /message|tell/i.test(last) ? 'message' : /hvac/i.test(last) ? 'budget2' : /budget/i.test(last) ? 'budget' : null; return k ? "Here's the draft.\nSOURCES: general\nACTION_CARD: " + JSON.stringify(cards[k]) : 'Hello!\nSOURCES: general'; };
 const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
 const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 420, height: 900 } }));
-await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 let owner = true, dupBill = false;
 await ctx.route('**/*', async (route) => {
   const req = route.request(), u = new URL(req.url());
-  if (u.origin === base) return route.continue();
+  if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname === 'kdb-finance.mekovacs22.workers.dev') {
@@ -70,7 +71,12 @@ const page = await ctx.newPage(); const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 const T = { timeout: 8000 };
-const ask = async (text, n) => { await page.locator('#what').fill(text); await page.click('#send'); await page.waitForFunction((n) => document.querySelectorAll('#msgs .bfc').length >= n, n, T).catch(() => {}); return page.locator('#msgs .bfc').last(); };
+const ask = async (text, n) => { // wait for a NEW card (count must grow past what was there), never a hard-coded total, then for its buttons to be wired
+  const before = await page.locator('#msgs .bfc').count();
+  await page.locator('#what').fill(text); await page.click('#send');
+  await page.waitForFunction((b) => document.querySelectorAll('#msgs .bfc').length > b, before, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => { const l = [...document.querySelectorAll('#msgs .bfc')].pop(); return !!l && (!!l.querySelector('button[data-go]') || (l.innerText || '').trim().length > 20); }, null, { timeout: 15000 }).catch(() => {});
+  return page.locator('#msgs .bfc').last(); };
 const confirm = async (card, label) => { await card.locator('button[data-go]').click(); if (await card.locator('button[data-go]').innerText().then(t => /sure|again|confirm/i.test(t)).catch(() => false)) await card.locator('button[data-go]').click(); };
 try {
   await page.goto(`${base}/${PAGE}?k=${KEY}`, { waitUntil: 'load' });
@@ -96,9 +102,9 @@ try {
   check(rec.mail.length === 1 && rec.mail[0].mail.to[0] === 'tony@example.com' && rec.mail[0].mail.subject === 'Delivery Friday', 'sub message is emailed to the typed address');
   check(rec.dash.length === 1 && rec.dash[0].job === 'zz-test-sched' && rec.dash[0].audience === 'subs', 'sent message is recorded in the job thread');
   c = await ask('tell Jaime on the test job tile arrives Friday', 4);
-  check(/not sent|draft/i.test(await c.innerText()), 'client message card says it is a draft and not sent');
-  await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (!rec.filed.length) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
-  check(rec.mail.length === 1 && rec.filed.length === 1 && /DRAFT message to the CLIENT/.test(rec.filed[0].what), 'client message was NOT emailed; saved as a draft request');
+  check(!/not sent/i.test(await c.innerText()), 'client message card no longer says it is held (the person\u2019s own Send is the approval)');
+  await c.locator('button[data-go]').click(); await page.waitForTimeout(600); if (rec.mail.length < 2) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }
+  check(rec.mail.length === 2 && rec.mail[1].mail.to[0] === 'jaime@example.com' && rec.dash.length === 2 && rec.dash[1].audience === 'client', 'client message is emailed from the person and recorded in the job thread as a client message');
   // 4. to-do opens an editable card (does not apply on its own)
   const before = rec.filed.length;
   c = await ask('add a punch item on the test job: touch up paint in hall for Tony', 5);
@@ -144,6 +150,8 @@ try {
   c = await ask('todonojob add a punch item touch up paint for Tony', 9);
   await c.locator('[data-edit]').click().catch(() => {});
   check(await c.locator('select').first().inputValue() === '' && /No specific job/.test(await c.innerHTML()), 'to-do shows an optional job picker');
+  c = await ask('lognojob log the framing inspection', 10);
+  check(/Posts the log on the job you pick/.test(await c.innerText()) && !/\bon\s{2,}/.test(await c.innerText()), 'daily log with no job yet does not read "on  for" (12/10 QA)');
   // 6. ambiguous word: HVAC matches two lines, so the person picks; nothing is guessed
   c = await ask('raise HVAC to 6000 on the test job', 10);
   await page.waitForFunction(() => /HVAC rough/.test(document.getElementById('msgs').innerText), null, T).catch(() => {});
@@ -151,7 +159,8 @@ try {
   check(okSel, 'ambiguous budget word asks which line (nothing preselected)');
   const sel = c.locator('select');
   const n0 = rec.fin.filter(x => x.path === '/api/budget/save').length;
-  await c.locator('button[data-go]').click(); await page.waitForTimeout(400);
+  await c.locator('button[data-go]').click();
+  await page.waitForFunction(() => /Pick which budget line/.test(([...document.querySelectorAll('#msgs .bfc')].pop() || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
   check(/Pick which budget line/.test(await c.innerText()) && rec.fin.filter(x => x.path === '/api/budget/save').length === n0, 'confirm is refused until a line is picked');
   await sel.first().selectOption({ index: 1 }); owner = false;
   await c.locator('button[data-go]').click(); await page.waitForTimeout(500); if (rec.fin.filter(x => x.path === '/api/budget/save').length === n0) { await c.locator('button[data-go]').click(); await page.waitForTimeout(600); }

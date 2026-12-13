@@ -2,6 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* Address move. This page used to be the only address. When the company has its own app address (the chat service reports it), anyone who opens this old address is forwarded there, keeping the link and (if signed in) the sign-in, so saved Home Screen icons, old links and emails keep working and nobody signs in again. If anything goes wrong the page just stays and works as before. */
+(function () {
+  try {
+    var LEGACY = 'buildflowaihq.github.io'; if (location.hostname !== LEGACY) return;
+    var CHAT = 'https://buildflowai-chat.mekovacs22.workers.dev', root = document.documentElement, done = false;
+    root.style.visibility = 'hidden';
+    var show = function () { if (!done) { done = true; root.style.visibility = ''; } };
+    setTimeout(show, 4000);
+    var go = function (dest, code) { var u = new URL(dest + location.pathname + location.search + location.hash); if (code) { u.searchParams.delete('k'); u.searchParams.set('login', code); } done = true; location.replace(u.href); };
+    fetch(CHAT + '/api/auth/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
+      var dest = ''; try { dest = new URL(c.app_url).origin; } catch (e) { }
+      if (!dest || dest === location.origin) { show(); return; }
+      var tok = ''; try { tok = localStorage.getItem('abf_k') || ''; } catch (e) { }
+      if (/[?&]login=/.test(location.search) || !/^bf_/.test(tok)) { go(dest); return; }   // an unused sign-in link goes along untouched; signed-out people just land on the new address
+      fetch(CHAT + '/api/auth/handoff', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: '{}' })
+        .then(function (r) { return r.json(); }).then(function (d) { if (d && d.code) go(dest, d.code); else go(dest); }).catch(function () { go(dest); });
+    }).catch(show);
+  } catch (e) { try { document.documentElement.style.visibility = ''; } catch (e2) { } }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BuildFlowAI Questions</title>
 <meta name="robots" content="noindex">

@@ -27,10 +27,10 @@ const run = async (who) => {
   const sc = scenarios[who], rec = { assign: [], ret: [], done: [], todoPost: [] };
   const browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
   const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 375, height: 800 } }));
-  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
   const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
   await ctx.route('**/*', async (route) => {
-    const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
+    const req = route.request(), u = new URL(req.url()); if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/dash/todo-team') return json(route, { ok: true, may_assign: sc.may, team: sc.team });

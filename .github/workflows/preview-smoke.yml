@@ -4,6 +4,7 @@ on:
   push: { paths: ['requests-preview/**', 'app.html', 'voice/**', 'voice-preview/**', 'test/smoke/**'] }
   pull_request: { paths: ['requests-preview/**', 'app.html', 'voice/**', 'test/smoke/**'] }
   workflow_dispatch: {}
+  schedule: [{ cron: '30 9 * * *' }]   # nightly: card pickers are operated, not just photographed
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -11,10 +12,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: for i in 1 2 3; do npm i --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium && break; echo "install try $i failed"; sleep 10; done; test -d node_modules/playwright
       - run: node test/smoke/smoke.mjs app.html   # the live page (requests-preview/app.html is now only a redirect to it)
       - run: node test/smoke/popups.mjs app.html
       - run: node test/smoke/livevoice.mjs app.html
+      - run: node test/smoke/spanishvoice.mjs app.html
+      - run: node test/smoke/newchat.mjs app.html
+      - run: node test/smoke/mychat.mjs app.html
       - run: node test/smoke/portalinvite.mjs app.html
       - run: node test/smoke/bankcatchup.mjs
       - run: node test/smoke/dashretry.mjs app.html
@@ -23,5 +27,8 @@ jobs:
       - run: node test/smoke/errorlog.mjs app.html
       - run: node test/smoke/signin.mjs
       - run: node test/smoke/oldkey.mjs
+      - run: node test/smoke/googlemode.mjs
       - run: node test/smoke/cocard.mjs
+      - run: node test/smoke/cardpickers.mjs app.html
+      - run: node test/smoke/proofbox.mjs
       - run: node test/smoke/finrefresh.mjs

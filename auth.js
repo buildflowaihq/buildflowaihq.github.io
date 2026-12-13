@@ -8,9 +8,18 @@
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tok() { return q.get('k') || st('abf_k') || ''; }
+  // Why was the person asked to sign in again? Remembered here (never the key itself), and reported once after the next sign-in so support can see it in the usage log.
+  function why(reason, server) { try { var seen = +st('abf_seen') || 0; st('abf_signin_why', JSON.stringify({ reason: reason, server: server || '', at: Date.now(), idle_h: seen ? Math.round((Date.now() - seen) / 360000) / 10 : null, standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true, build: (document.documentElement.innerHTML.match(/BUILD = '(\d+)'/) || [])[1] || '', cookie_copy: /(?:^|; )abf_k=/.test(document.cookie), idb_wait: !!window.__bfNeedIdb, ua: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop' })); } catch (e) { } }
+  (function () { try { var w = st('abf_signin_why'); if (w && tok()) { document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { try { if (window.__bfReport) { window.__bfReport('signin-asked', w, '', 0); st('abf_signin_why', null); } } catch (e) { } }, 4000); }); } st('abf_seen', String(Date.now())); } catch (e) { } })();
   function api(path, method, body) {
     return fetch(CHAT + '/api/auth/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+  // A saved sign-in is only dropped when the server refuses it three times in a row (now, +1.5 s, +4 s). One failed or odd answer (a busy moment, a cold server) must never sign someone out.
+  function meChecked() {
+    var tries = 0;
+    function go() { return api('me').then(function (d) { if (d._status === 401 && tries < 2) { var wait = tries ? 4000 : 1500; tries++; return new Promise(function (ok) { setTimeout(ok, wait); }).then(go); } return d; }); }
+    return go();
   }
   function papi(path, method, body) {
     return fetch(PORTAL + '/api/app/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined })
@@ -33,11 +42,23 @@
   }
   function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   // "View as client": a read-only portal view of one job (2 hours, nothing is sent, never signs in as the client). Works from the job page and the Team screen.
+  // iPhone/iPad: a blank window opened first and pointed at the link later ends up white (home-screen app and Safari both); the link is opened from a fresh tap instead
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function openCard(url, title) {
+    var old = document.getElementById('tm-open'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'tm-open';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px';
+    o.innerHTML = '<div style="background:#faf6ec;color:#1d1d1b;border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;font:16px/1.4 system-ui,-apple-system,sans-serif"><div style="font-weight:600;margin-bottom:6px">' + esc(title || 'Ready') + '</div><div style="font-size:14px;color:#5f6358;margin-bottom:16px">Tap Open to view it.</div><a href="' + esc(url) + '" target="_blank" rel="noopener" style="display:block;background:#00280f;color:#f2ebdd;border-radius:10px;padding:13px;text-decoration:none;font-weight:600">Open</a><button type="button" style="margin-top:10px;background:none;border:0;color:#5f6358;font:inherit;padding:8px">Close</button></div>';
+    o.querySelector('a').addEventListener('click', function () { setTimeout(function () { o.remove(); }, 300); });
+    o.querySelector('button').addEventListener('click', function () { o.remove(); });
+    document.body.appendChild(o);
+  }
+  window.bfIsIOS = isIOS; window.bfOpenCard = openCard;
   function viewClient(appName, jobId) {
-    var w = window.open('', '_blank');
-    var fail = function (m) { if (w) w.close(); var msg = m || 'Could not open the preview.'; if (document.getElementById('tm-pv')) { var el = document.getElementById('tm-pv'); el.textContent = msg; el.className = 'msg bad'; } else { try { alert(msg); } catch (e) { } } };
+    var w = isIOS() ? null : window.open('', '_blank');
+    var fail = function (m) { if (w) { try { w.close(); } catch (e) { } } var el = document.getElementById('tm-pv'); if (el) { el.textContent = m; el.className = 'msg err'; } else { var t = document.getElementById('dash-toast'); if (t) { t.textContent = m; t.hidden = false; setTimeout(function () { t.hidden = true; }, 3500); } else alert(m); } };   // no blank tab left behind when the view can't open
     var find = function (list) { return (list || []).filter(function (j) { return normName(j.name) === normName(appName); })[0] || null; };
-    var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
+    var go = function (pj) { if (!pj) return fail('This job has no client portal yet.'); return papi('preview', 'POST', { job: pj.id, name: '' }).then(function (d) { if (d.url) { if (w) w.location = d.url; else openCard(d.url, 'Client view ready'); var el = document.getElementById('tm-pv'); if (el) { el.textContent = 'Opened a read-only view of what the client sees.'; el.className = 'msg ok'; } } else fail(d.error); }); };
     if (T.portalJobs) return go(find(T.portalJobs));
     return papi('jobs').then(function (d) { if (d._status !== 200) return fail(d.error || 'Could not reach the client portal.'); T.portalJobs = d.jobs || []; return go(find(T.portalJobs)); });
   }
@@ -89,32 +110,41 @@
     o.innerHTML = '<div class="c">' + inner + '</div>'; return o;
   }
   function setMsg(t, bad) { var m = document.querySelector('#si .msg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); } }
-  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); location.replace(u.pathname + (u.search || '') + u.hash); }
+  function done(token) { st('abf_k', token); var u = new URL(location.href); u.searchParams.delete('login'); u.searchParams.delete('k'); u.searchParams.delete('signin'); u.searchParams.delete('gmode'); u.searchParams.delete('gerr'); location.replace(u.pathname + (u.search || '') + u.hash); }
 
   function loadGsi(cid, cb) {
     if (window.google && google.accounts && google.accounts.id) return cb();
     var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = cb; s.onerror = function () { }; document.head.appendChild(s);
   }
+    // Where Google's pop-up sign-in does not work (Chrome and other browsers on iPhone, in-app browsers such as a link opened from another app), use Google's full-page sign-in instead. Only offered once the server says its address is registered with Google.
+  function needsFullPage() { var ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(ua); }
+  function gMode() { return q.get('gmode') || (needsFullPage() ? 'redirect' : 'popup'); }
+  function randNonce() { try { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); } }
   function showSignIn(note) {
+    if (!note && q.get('gerr')) note = q.get('gerr') === 'notset' ? 'This Google account is not set up yet. Ask the company owner to add you.' : 'Google sign-in did not check out. Try again, or use the email link below.';
     try { var sn = sessionStorage.getItem('abf_note'); if (sn) { sessionStorage.removeItem('abf_note'); note = note || sn; } } catch (e) { }
-    overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or</div>' +
+    overlay('<h1>Sign in</h1><p>' + esc(note || 'Use the Google account or email the company added for you.') + '</p><div id="si-g" style="min-height:44px;display:flex;justify-content:center"></div><div class="or" id="si-or" hidden>or get a sign-in link by email</div>' +
       '<input id="si-e" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"><button class="go" id="si-b" type="button">Email me a link</button><div class="msg" role="status"></div>');
     var email = document.getElementById('si-e');
     document.getElementById('si-b').onclick = function () {
       var v = (email.value || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { setMsg('Type your email address first.', true); return; }
       setMsg('Sending…'); fetch(CHAT + '/api/auth/link/request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: v, return_to: location.origin + location.pathname }) })
-        .then(function (r) { return r.json(); }).then(function () { setMsg('If that email is set up, a sign-in link is on its way. It works once, for 15 minutes.'); }).catch(function () { setMsg('Could not reach the server. Try again.', true); });
+        .then(function (r) { return r.json(); }).then(function () { setMsg('If that email is set up for email links, one is on its way (it works once, for 15 minutes). If you sign in with Google, use the Google button instead.'); }).catch(function () { setMsg('Could not reach the server. Try again.', true); });
     };
     fetch(CHAT + '/api/auth/config').then(function (r) { return r.json(); }).then(function (c) {
       if (!c.email_link) { document.getElementById('si-b').hidden = true; email.hidden = true; }
       if (!c.google_client_id) return;
       loadGsi(c.google_client_id, function () {
         try {
-          google.accounts.id.initialize({ client_id: c.google_client_id, callback: function (resp) {
+          var full = c.google_redirect_uri && gMode() === 'redirect';
+          var init = { client_id: c.google_client_id, callback: function (resp) {
             setMsg('Checking…');
             fetch(CHAT + '/api/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) })
               .then(function (r) { return r.json(); }).then(function (d) { if (d.token) done(d.token); else setMsg(d.error || 'Sign-in did not work.', true); }).catch(function () { setMsg('Could not reach the server.', true); });
-          } });
+          } };
+          if (full) { var rn = randNonce(); st('abf_rn', rn); init.ux_mode = 'redirect'; init.login_uri = c.google_redirect_uri; init.nonce = rn; delete init.callback; }
+          google.accounts.id.initialize(init);
+          if (c.google_redirect_uri) { var alt = document.createElement('p'); alt.className = 'note'; alt.style.cssText = 'text-align:center;font-size:13px;margin:8px 0 0'; var al = document.createElement('a'); al.href = '#'; al.textContent = full ? 'Google pop-up instead' : 'Google not working? Try the full-page way'; al.onclick = function (ev) { ev.preventDefault(); var u = new URL(location.href); u.searchParams.set('gmode', full ? 'popup' : 'redirect'); u.searchParams.delete('gerr'); location.href = u.pathname + u.search + u.hash; }; alt.appendChild(al); var g = document.getElementById('si-g'); g.parentNode.insertBefore(alt, g.nextSibling); }
           google.accounts.id.renderButton(document.getElementById('si-g'), { theme: 'filled_black', size: 'large', text: 'signin_with', width: 280 });
           if (c.email_link) document.getElementById('si-or').hidden = false;
         } catch (e) { }
@@ -130,15 +160,16 @@
   if (code) {
     document.addEventListener('DOMContentLoaded', function () {
       overlay('<h1>Signing you in…</h1><div class="msg" role="status"></div>');
-      fetch(CHAT + '/api/auth/link/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code }) })
-        .then(function (r) { return r.json(); }).then(function (d) { if (d.token) done(d.token); else { var u = new URL(location.href); u.searchParams.delete('login'); history.replaceState(null, '', u.pathname + u.search); showSignIn(d.error || 'That link has expired or was already used.'); } })
+      fetch(CHAT + '/api/auth/link/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code, nonce: st('abf_rn') || '' }) })
+        .then(function (r) { return r.json(); }).then(function (d) { st('abf_rn', null); if (d.token) done(d.token); else { var u = new URL(location.href); u.searchParams.delete('login'); history.replaceState(null, '', u.pathname + u.search); showSignIn(d.error || 'That link has expired or was already used.'); } })
         .catch(function () { showSignIn('Could not reach the server. Try again.'); });
     });
   } else if (!tok()) {
+    why('no-token');
     document.addEventListener('DOMContentLoaded', function () { showSignIn(); });
   } else {   // any saved key (real login or an old ?k= link): check it still works; a refused key goes back to sign-in. Only a 401 signs out, a network error does not.
     document.addEventListener('DOMContentLoaded', function () {
-      api('me').then(function (d) { if (d._status === 401 && st('abf_k_orig')) { st('abf_k', st('abf_k_orig')); st('abf_k_orig', null); st('abf_viewas', null); location.reload(); return { _status: 0 }; } if (d && d.read_only) viewBanner(d); else if (d._status === 200 && st('abf_k_orig')) { st('abf_k_orig', null); st('abf_viewas', null); } return d; }).then(function (d) { if (d._status === 401) { st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
+      meChecked().then(function (d) { if (d._status === 401 && st('abf_k_orig')) { st('abf_k', st('abf_k_orig')); st('abf_k_orig', null); st('abf_viewas', null); location.reload(); return { _status: 0 }; } if (d && d.read_only) viewBanner(d); else if (d._status === 200 && st('abf_k_orig')) { st('abf_k_orig', null); st('abf_viewas', null); } return d; }).then(function (d) { if (d._status === 401) { why('me-401', d.reason); st('abf_k', null); showSignIn('This link is no longer active. Sign in to continue.'); } else if (d && d.role) { window.__bfRole = d.role; window.__bfPerms = d.perms || {}; try { if (window.dashRole) window.dashRole(); } catch (e) { } } }).catch(function () { });
     });
   }
 
@@ -154,12 +185,24 @@
     saying('Opening their view…'); draw();
     api('view-as', 'POST', { email: email }).then(function (d) {
       if (d._status !== 200 || !d.token) { saying(d.error || 'Could not open their view.', true); return draw(); }
-      st('abf_k_orig', tok()); st('abf_viewas', email); st('abf_k', d.token); location.href = location.origin + location.pathname;
+      st('abf_k_orig', tok()); st('abf_viewas', email); st('abf_k', d.token); location.href = location.origin + location.pathname + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : '');   /* practice view stays practice view */
     });
   }
 
+  // The dashboard's "View as <name>" picker uses this: open that person's real read-only session (every page re-scoped), not just a re-labelled Summary.
+  // Calls done(false) when it cannot (not a team manager, no unique match) so the dashboard falls back to its own light view.
+  window.bfViewAsName = function (name, done) {
+    var q = String(name || '').trim().toLowerCase(); if (!q) return done(false);
+    api('users').then(function (u) {
+      var ppl = (u && u._status === 200 && u.people) || [];
+      var hit = ppl.filter(function (p) { return !p.disabled && String(p.name || '').trim().toLowerCase().split(/\s+/)[0] === q.split(/\s+/)[0]; });
+      if (hit.length !== 1 || !hit[0].email) return done(false);
+      startViewAs(hit[0].email);
+    }).catch(function () { done(false); });
+  };
+
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', approve_draws: 'Approve draw invoices to send', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', send_portal_invites: 'Send client portal invites (give a client access to their portal)', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
@@ -188,7 +231,7 @@
     var selfEdit = T.me && T.me.email && p.email && String(T.me.email).toLowerCase() === String(p.email).toLowerCase();
     var roleSel = '<select name="role"' + (selfEdit ? ' disabled' : '') + '>' + as.map(function (x) { return '<option value="' + esc(x.role) + '"' + (x.role === r ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + (as.some(function (x) { return x.role === r; }) ? '' : '<option value="' + esc(r) + '" selected>' + esc(p.role_label || r) + '</option>') + '</select>';
     var allJobs = p.jobs === 'all' || (isNew && (cur.all_jobs || !cur.sub));
-    var js = jobsList(), picked = Array.isArray(p.jobs) ? p.jobs : [];
+    var js = jobsList(), picked = Array.isArray(p.jobs_dash) ? p.jobs_dash : (Array.isArray(p.jobs) ? p.jobs : []);   // jobs_dash: the same jobs under the dashboard's names, so a person saved under the portal's name still shows ticked
     var eff = p.effective_perms || cur.defaults || {};
     var perms = Object.keys(PERM).filter(function (k) { return k in eff || !isNew; }).map(function (k) { return '<label class="ck"><input type="checkbox" name="perm_' + k + '"' + (eff[k] ? ' checked' : '') + '><span>' + esc(PERM[k]) + '</span></label>'; }).join('');
     var audience = (cur.sub || r === 'sub') ? 'sub' : 'internal', fe = T.data.features || {};
@@ -328,8 +371,8 @@
       return papi('reply', 'POST', { job: T.portalJob, text: txt }).then(function (d) { T.replyBad = d._status !== 200 || !!d.error; T.replyMsg = T.replyBad ? (d.error || 'Could not send.') : 'Sent. The client sees it in their portal.'; return T.replyBad ? draw() : loadThread(); });
     }
     if (x === 'preview') {
-      var w = window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
-      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url && w) { w.location = d.url; T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
+      var w = isIOS() ? null : window.open('', '_blank'); T.replyMsg = 'Opening…'; T.replyBad = false;
+      return papi('preview', 'POST', { job: T.portalJob, name: '' }).then(function (d) { if (d.url) { if (w) w.location = d.url; else openCard(d.url, 'Client view ready'); T.replyMsg = 'Opened a read-only view of what the client sees.'; } else { if (w) w.close(); T.replyBad = true; T.replyMsg = d.error || 'Could not open the preview.'; } draw(); });
     }
     if (x === 'viewas') return startViewAs(t.getAttribute('data-email'));
     if (x === 'askpriv') return setAskPrivacy(!(T.data.ask_privacy && T.data.ask_privacy.enabled));

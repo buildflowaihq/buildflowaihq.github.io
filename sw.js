@@ -22,8 +22,14 @@ self.addEventListener('push', function (e) {
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
-  var url = (e.notification.data && e.notification.data.url) || ('./?k=' + KEY);
-  e.waitUntil(self.clients.openWindow(url));
+  var url = (e.notification.data && e.notification.data.url) || ('./?bell=1&k=' + KEY);
+  // App already open (iPhone ignores the address when it re-opens a running app): focus it and hand it the link to open in place. Closed: open it at the link.
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var c = list[0];
+    if (!c) return self.clients.openWindow(url);
+    try { c.postMessage({ deeplink: url }); } catch (x) { }
+    return c.focus();
+  }));
 });
 
 // Always load the newest app pages when online (GitHub Pages lets browsers keep an old copy for 10 minutes).

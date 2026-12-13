@@ -1,0 +1,22 @@
+// node test/unit/askmd.test.js : the Ask BF markdown renderer (parse level; DOM safety is covered by test/smoke/askmd.mjs)
+const md = require('../../askmd.js'); let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const flat = (n) => JSON.stringify(n);
+let b = md.parse('# Title\n- one\n- **two** x\n\n1. a\n2. b\n   - sub');
+ok(b[0].t === 'h' && b[1].t === 'ul' && b[1].items.length === 2 && b[2].t === 'ol' && b[2].items[1].sub.t === 'ul', 'headings, bullets, numbers, nesting');
+ok(/"t":"b"/.test(flat(b[1].items[1])), 'bold');
+b = md.parse('Email `kyle@example.com` or call (310) 555-1234 or 310.555.1234.');
+const j = flat(b);
+ok(j.includes('mailto:kyle@example.com') && !j.includes('`'), 'email linked, backticks gone');
+ok((j.match(/tel:\+13105551234/g) || []).length === 2, 'phones linked');
+b = md.parse('[View it](https://x.example/a) and [site](javascript:alert(1)) and [m](mailto:a@b.co)');
+ok(b[0].c[0].btn === true && b[0].c[0].href === 'https://x.example/a', 'view it = button');
+ok(!flat(b).includes('javascript:') && flat(b).includes('"v":"site"'), 'javascript: link dropped to text');
+b = md.parse('<img src=x onerror=alert(1)> <script>x</script>');
+ok(b[0].c.every(n => n.t === 'text'), 'raw html stays text');
+ok(md.safeHref('data:text/html,hi') === '' && md.safeHref('http://x.com') === '', 'only https/mailto/tel');
+b = md.parse('See https://a.example/x?y=1, then stop.');
+ok(flat(b).includes('"href":"https://a.example/x?y=1"'), 'bare url trims trailing comma');
+b = md.parse('2 * 3 * 4 and a*b');
+ok(b[0].c.every(n => n.t === 'text'), 'math asterisks are not italic');
+process.exit(bad ? 1 : 0);

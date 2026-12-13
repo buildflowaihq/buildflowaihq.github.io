@@ -79,7 +79,11 @@
   }
   function kpi(l, v, sub) { return '<div><small>' + esc(l) + '</small><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
   function proposalsView(pr) { return '<details class="fold sub"><summary><h3>Proposals · ' + pr.length + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Proposal</th><th>Status</th><th>Last updated</th><th class="r">Total price</th><th>Client viewed</th></tr></thead><tbody>' + pr.map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td>' + badge(x.status) + '</td><td>' + fdate(x.updated) + '</td><td class="r">' + money(x.total) + '</td><td>' + fdate(x.viewed) + '</td></tr>'; }).join('') + '</tbody></table></div></details>'; }
-  function estTab(d) { var e = d.job.estimate, pr = d.job.proposals || []; return (e && (e.lines || []).length ? estimateView(e).replace('<details class="fold sub">', '<details class="fold sub" open>') : '<p class="dk-empty">No estimate loaded for this job yet.</p>') + (pr.length ? proposalsView(pr) : ''); }
+  // Finished estimate PDFs (staff only). The server lists only PDFs that passed the render check; replaced versions stay, marked Superseded.
+  function estDocsView(ds) { var live = ds.filter(function (x) { return x.status !== 'Superseded'; }), old = ds.filter(function (x) { return x.status === 'Superseded'; });
+    var row = function (x) { return '<tr' + (x.status === 'Superseded' ? ' class="bf-old"' : '') + '><td>' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>' : esc(x.title)) + '</td><td>' + esc(x.version || '') + '</td><td>' + badge(x.status) + '</td><td>' + fdate(x.updated) + '</td><td class="r">' + (x.total ? money(x.total) : '') + '</td></tr>'; };
+    return '<details class="fold sub" open><summary><h3>Estimate PDFs · ' + live.length + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Estimate (tap to open the PDF)</th><th>Version</th><th>Status</th><th>Last updated</th><th class="r">Total price</th></tr></thead><tbody>' + (live.concat(old)).map(row).join('') + '</tbody></table></div><p class="dk-src">Staff only. Clients never see these here.</p></details>'; }
+  function estTab(d) { var e = d.job.estimate, pr = d.job.proposals || [], ds = d.job.estimate_docs || [], hasE = e && (e.lines || []).length; return (ds.length ? estDocsView(ds) : '') + (hasE ? estimateView(e).replace('<details class="fold sub">', '<details class="fold sub"' + (ds.length ? '' : ' open') + '>') : (ds.length ? '' : '<p class="dk-empty">No estimate loaded for this job yet.</p>')) + (pr.length ? proposalsView(pr) : ''); }
   function jcbTab(d) { // owner can edit the original budget per cost code (same as the old software's budget edit)
     var can = S.cfg && S.cfg.can_approve, bar = '';
     if (can && !S.bedit) bar = '<div class="bf-bar"><button class="bf-btn alt" data-bf-bedit="1">Edit budget</button></div>';
@@ -125,7 +129,7 @@
     var total = e.lines.reduce(function (a, l) { return a + l.cost; }, 0), rows = '';
     groups.forEach(function (g) { rows += '<tr class="grp"><td colspan="5"><b>' + esc(g.name) + '</b></td><td class="r"><b>' + money(g.total) + '</b></td><td></td><td></td></tr>'; g.lines.forEach(function (l) { rows += '<tr><td>' + esc(l.title) + '</td><td>' + esc(l.code) + '</td><td>' + esc(l.desc) + '</td><td class="r">' + l.qty + '</td><td class="r">' + money(l.unit_cost) + '</td><td class="r">' + money(l.cost) + '</td><td class="r">' + (l.markup == null ? '' : l.markup + '%') + '</td><td class="r">' + (l.markup == null ? '' : (l.unit_price != null ? '$' + Number(l.unit_price).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : money((l.unit_cost || 0) * (1 + l.markup / 100)))) + '</td></tr>'; }); });
     rows += '<tr class="grp"><td colspan="5"><b>Builder cost</b></td><td class="r"><b>' + money(total) + '</b></td><td></td><td></td></tr>' + (e.profit ? '<tr><td colspan="5">' + esc(e.profit_label || 'Profit') + '</td><td class="r">' + money(e.profit) + '</td></tr><tr class="grp"><td colspan="5"><b>Total price</b></td><td class="r"><b>' + money(e.price || total + e.profit) + '</b></td></tr>' : '');
-    return '<details class="fold sub"><summary><h3>Estimate · ' + e.lines.length + ' lines' + (e.locked ? ' · ' + esc(e.locked) : '') + ' · Total price ' + money(e.price || (total + (e.profit || 0))) + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Title</th><th>Cost code</th><th>Description</th><th class="r">Qty</th><th class="r">Unit cost</th><th class="r">Builder cost</th><th class="r">Markup</th><th class="r">Unit price</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+    return '<details class="fold sub"><summary><h3>Estimate · ' + e.lines.length + ' lines' + (e.locked ? ' · ' + (typeof e.locked === 'string' && e.locked !== 'true' ? esc(e.locked) : 'Locked') : '') + ' · Total price ' + money(e.price || (total + (e.profit || 0))) + '</h3></summary><div class="tw"><table class="bt"><thead><tr><th>Title</th><th>Cost code</th><th>Description</th><th class="r">Qty</th><th class="r">Unit cost</th><th class="r">Builder cost</th><th class="r">Markup</th><th class="r">Unit price</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
   }
   function jcb(r) { // Job costing budget: same columns and grouping as the old software (category rows with cost codes under them)
     var est = (S.data && S.data.job && S.data.job.estimate) || null, estBy = {};
@@ -156,8 +160,9 @@
   function cc(c) { var k = (c[2] ? 'r' : '') + (LOWP.indexOf(c[0]) >= 0 ? ' lo' : ''); return k.trim() ? ' class="' + k.trim() + '"' : ''; }
   function table(cols, rows, kind, empty, foot) {
     if (!rows.length) return '<p class="dk-empty">' + empty + '</p>';
+    if (kind && rows.every(function (r) { return r && r.created_at; })) rows = rows.slice().sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); });   // newest on top, everywhere (Michael 12/12)
     return '<div class="tw"><table class="bt bf-click"><thead><tr>' + cols.map(function (c) { return '<th' + cc(c) + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + '>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
+      rows.map(function (r) { return '<tr data-bf-open="' + kind + ':' + r.id + '" tabindex="0">' + cols.map(function (c) { var v = c[1](r); return '<td' + cc(c) + ' data-l="' + esc(String(c[0])) + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' + (foot ? '<tfoot><tr>' + cols.map(function (c, i) { return '<td' + cc(c) + '><b>' + (i === 0 ? 'Totals' : (foot[c[0]] != null ? foot[c[0]] : '')) + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
   }
   function insBadge(v) { return v.insurance_status === 'ok' ? badge('Insured') : v.insurance_status === 'expiring' ? badge('Draft').replace('Draft', 'Expires ' + fdate(v.insurance_expires)) : v.insurance_status === 'expired' ? badge('Void').replace('Void', 'Insurance expired') : '<span class="dk-m">None on file</span>'; }
   var BILL_TABS = [['inbox', 'Inbox', function (b) { return b.display === 'Draft'; }], ['review', 'In Review', function (b) { return /review|pending/i.test(b.display); }], ['ready', 'Ready for Payment', function (b) { return b.display === 'Ready For Payment' || b.display === 'Partially paid' || b.display === 'Available'; }], ['paid', 'Paid', function (b) { return b.display === 'Paid'; }], ['all', 'All Bills', function (b) { return b.display !== 'Draft'; }]];
@@ -172,7 +177,7 @@
     var rec = id ? (S.data.bills || []).filter(function (x) { return x.id === id; })[0] : null;
     var b = rec ? JSON.parse(JSON.stringify(rec)) : { title: '', vendor: { name: '' }, cost_code: '', amount: '', bill_date: ymd(new Date()), due_date: '', notes: '', status: 'draft', payments: [], events: [] };
     var m = document.createElement('div'); m.className = 'bf-modal'; document.documentElement.classList.add('bf-lock');
-    var can = S.cfg.can_approve, ro = b.status === 'void' || !!b.imported;
+    var can = S.cfg.can_approve, ro = b.status === 'void';
     function close() { m.remove(); document.documentElement.classList.remove('bf-lock'); }
     function paint() {
       var t = b.totals || { amount: n2(b.amount), paid: 0, remaining: n2(b.amount) };
@@ -243,17 +248,17 @@
     if (!rows.length) return '';
     return '<div class="bf-ready"><b>Still waiting on the client · ' + rows.length + '</b>' + rows.map(function (c) { var n = Math.floor((Date.now() - Date.parse(c.sent_at)) / 864e5); return '<div class="bf-ready-row"><span>' + esc(c.number) + ' ' + esc(c.title) + ' · sent ' + n + ' days ago</span></div>'; }).join('') + '<div class="dk-m">Worth a call. Nothing is sent from here.</div></div>';
   }
-  function drawCard(d) {
-    var rows = (d.invoices || []).filter(function (i) { return i.approval && i.approval.status === 'awaiting_approval'; });
+  function drawCard(d) {   // drafted invoices (a due draw or a signed change order) waiting for ONE tap that approves and sends them to the client
+    var rows = (d.invoices || []).filter(function (i) { return i.approval && i.approval.status === 'awaiting_approval' && i.status === 'draft'; });
     if (!rows.length) return '';
-    var can = S.cfg.settings.can_send_invoice;
-    return '<div class="bf-ready"><b>Draws ready to bill · ' + rows.length + '</b>' + rows.map(function (i) { return '<div class="bf-ready-row"><span>' + esc(i.title) + ' · ' + money(i.totals ? i.totals.total : i.flat_amount) + '<br><small class="dk-m">' + esc(i.approval.because || 'Schedule step done') + '</small></span>' + (can ? '<span class="bf-ready-btns"><button class="bf-btn" data-bf-drw="approve:' + esc(i.id) + '">Approve draw</button><button class="bf-btn alt" data-bf-drw="dismiss:' + esc(i.id) + '">Not now</button></span>' : '<small class="dk-m">Waiting on the approver</small>') + '</div>'; }).join('') + '<small class="dk-m">Approved draws go to QuickBooks as an invoice' + (S.cfg.settings.qbo && S.cfg.settings.qbo.enabled ? '.' : ' once QuickBooks is connected. Until then they are held. Nothing is sent to the client from here.') + '</small></div>';
+    var st = S.cfg.settings, can = st.can_release_invoice != null ? st.can_release_invoice : (st.can_approve_draw != null ? st.can_approve_draw : st.can_send_invoice);
+    return '<div class="bf-ready"><b>Invoices ready to send · ' + rows.length + '</b>' + rows.map(function (i) { var to = i.client && (i.client.name || i.client.email); return '<div class="bf-ready-row"><span>' + esc(i.title) + ' · ' + money(i.totals ? i.totals.total : i.flat_amount) + (to ? ' · to ' + esc(to) : '') + '<br><small class="dk-m">' + esc(i.approval.because || 'Ready') + '</small></span>' + (can ? '<span class="bf-ready-btns"><button class="bf-btn" data-bf-drw="approve:' + esc(i.id) + '">Approve and send to client</button><button class="bf-btn alt" data-bf-drw="dismiss:' + esc(i.id) + '">Not now</button></span>' : '<small class="dk-m">Waiting on the approver</small>') + '</div>'; }).join('') + '<small class="dk-m">One tap sends it to the client. It does not wait for QuickBooks; it is listed under "QuickBooks changes" until it is entered there.</small></div>';
   }
   function billingCard(d) {
     var rows = (d.cos || []).filter(function (c) { return c.billing && c.billing.status === 'awaiting_approval'; });
     if (!rows.length) return '';
     var can = S.cfg.settings.can_send_invoice;
-    return '<div class="bf-ready"><b>Signed change orders to bill · ' + rows.length + '</b>' + rows.map(function (c) { return '<div class="bf-ready-row"><span>' + esc(c.number) + ' ' + esc(c.title) + ' · ' + money(c.billing.amount) + '</span>' + (can ? '<span class="bf-ready-btns"><button class="bf-btn" data-bf-bill="approve:' + esc(c.id) + '">Approve billing</button><button class="bf-btn alt" data-bf-bill="dismiss:' + esc(c.id) + '">Not now</button></span>' : '<small class="dk-m">Waiting on the approver</small>') + '</div>'; }).join('') + '<small class="dk-m">Approved billing goes to QuickBooks as an invoice' + (S.cfg.settings.qbo && S.cfg.settings.qbo.enabled ? '.' : ' once QuickBooks is connected. Until then it is held.') + '</small></div>';
+    return '<div class="bf-ready"><b>Signed change orders to bill · ' + rows.length + '</b>' + rows.map(function (c) { return '<div class="bf-ready-row"><span>' + esc(c.number) + ' ' + esc(c.title) + ' · ' + money(c.billing.amount) + '</span>' + (can ? '<span class="bf-ready-btns"><button class="bf-btn" data-bf-bill="approve:' + esc(c.id) + '">Approve billing</button><button class="bf-btn alt" data-bf-bill="dismiss:' + esc(c.id) + '">Not now</button></span>' : '<small class="dk-m">Waiting on the approver</small>') + '</div>'; }).join('') + '<small class="dk-m">Approving drafts the invoice at once (it never waits for QuickBooks). Send it with one tap under "Invoices ready to send".</small></div>';
   }
   function invReady(d) {
     var rows = (d.invoices || []).filter(function (i) { return i.status === 'draft' && i.draw_id && !i.approval; });
@@ -310,7 +315,7 @@
   function invSettings() {
     if (!S.cfg.user || (S.cfg.user.role !== 'owner' && S.cfg.user.login_role !== 'owner')) return '';
     var st = S.cfg.settings;
-    return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<label class="bf-chk"><input type="checkbox" data-bf-igoogle' + (st.require_google ? ' checked' : '') + '> Money screens need Google sign-in (people who signed in by emailed link cannot open invoices or payments)</label>' : '') + '<button class="bf-btn alt" data-bf-isave>Save</button></details>';
+    return '<details class="fold sub bf-iset"><summary><h3>Invoice settings</h3></summary><label>Who sends invoices (names, comma separated; blank = any approver)<input data-bf-iapp value="' + esc((st.invoice_approvers || []).join(', ')) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-iqb' + (st.qbo && st.qbo.enabled ? ' checked' : '') + '> Hand sent invoices to QuickBooks (turn on after QuickBooks is connected)</label>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<label class="bf-chk"><input type="checkbox" data-bf-igoogle' + (st.require_google ? ' checked' : '') + '> Money screens need Google sign-in (people who signed in by emailed link cannot open invoices or payments)</label>' : '') + '<button class="bf-btn alt" data-bf-isave>Save</button></details>' + (S.cfg.user && S.cfg.user.role === 'owner' ? '<details class="fold sub bf-bank" data-bf-bank><summary><h3>Pay by bank (small invoices)</h3></summary><div data-bf-bankbody class="muted">Open to load.</div></details>' : '');
   }
   function invFoot(d) { var a = (d.invoices || []).filter(function (i) { return i.status !== 'void'; }), t = function (f) { return money(a.reduce(function (x, i) { return x + n2(f(i)); }, 0)); }; return { Total: t(function (i) { return i.totals.total; }), Paid: t(function (i) { return i.totals.paid; }), 'Balance due': t(function (i) { return i.totals.balance; }) }; }
   function invStrip(d) {
@@ -319,7 +324,7 @@
   }
   function invList(d) {
     return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + swPanel() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
-      table([['Invoice', function (r) { return esc(r.number) + (r.imported ? ' <small class="bf-imp">Imported</small>' : ''); }], ['Title', function (r) { return esc(r.title); }], ['Status', function (r) { return badge(r.display); }], ['Total', function (r) { return money(r.totals.total); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Balance due', function (r) { return money(r.totals.balance); }, 1], ['Viewed', function (r) { return r.viewed_at ? 'Yes' : ''; }], ['Due', function (r) { return fdate(r.due_date); }], ['QuickBooks', function (r) { return r.qb && r.qb.status === 'synced' ? 'Synced' : r.qb && (r.qb.status === 'ready' || r.qb.status === 'queued') ? (r.qb.status === 'queued' ? 'Queued' : 'Ready') : '—'; }]], (d.invoices || []).slice().sort(function (a, b) { return String(a.number).localeCompare(String(b.number), undefined, { numeric: true }); }), 'inv', 'No invoices yet.', invFoot(d));
+      table([['Invoice', function (r) { return esc(r.number) + (r.imported ? ' <small class="bf-imp">Imported</small>' : ''); }], ['Title', function (r) { var ds = r.description || ''; return esc(r.title) + (ds && String(r.title || '').indexOf(ds) < 0 ? '<br><small class="dk-m">' + esc(ds) + '</small>' : ''); }], ['Status', function (r) { return badge(r.display); }], ['Total', function (r) { return money(r.totals.total); }, 1], ['Paid', function (r) { return money(r.totals.paid); }, 1], ['Balance due', function (r) { return money(r.totals.balance); }, 1], ['Viewed', function (r) { return r.viewed_at ? 'Yes' : ''; }], ['Due', function (r) { return fdate(r.due_date); }], ['QuickBooks', function (r) { return r.qb && r.qb.status === 'synced' ? 'Synced' : r.qb && (r.qb.status === 'ready' || r.qb.status === 'queued') ? (r.qb.status === 'queued' ? 'Queued' : 'Ready') : '—'; }]], (d.invoices || []).slice().sort(function (a, b) { return String(a.number).localeCompare(String(b.number), undefined, { numeric: true }); }), 'inv', 'No invoices yet.', invFoot(d));
   }
 
   // ---------- editor (one panel for all three, same grid as the current job software)
@@ -353,6 +358,11 @@
     return { builder: r2(b), price: r2(p), lt: lt, bc: bcs };
   }
   // read-only record from the old system: a plain summary instead of a form full of empty fields
+  function billingBox(r) {
+    var out = ''; { var BB = [['unknown', 'Not checked yet'], ['not_billed', 'Not billed'], ['partly_billed', 'Partly billed'], ['billed', 'Billed']], cur = (r.bt_billing && r.bt_billing.status) || 'unknown'; out += '<div class="bf-sum"><p><b>Billed in the old system?</b> ' + esc((BB.filter(function (x) { return x[0] === cur; })[0] || BB[0])[1]) + (r.bt_billing && r.bt_billing.note ? ' <span class="dk-m">(' + esc(r.bt_billing.note) + ')</span>' : '') + '</p>' + (S.cfg.can_approve ? '<div class="bf-row"><select data-bf-btb>' + BB.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><button class="bf-btn alt" type="button" data-bf-act="co_billing">Save</button></div>' : '') + '<p class="dk-m">Only change orders marked "Not billed" are added to a new draw invoice. The old invoices are not linked to them, so this is how we avoid billing one twice.</p></div>'; 
+ }
+    return out;
+  }
   function importedSummary(k, r) {
     var t = r.totals || {}, total = k === 'inv' ? t.total : (t.price != null ? t.price : t.total), nm = k === 'po' ? 'purchase order' : k === 'co' ? 'change order' : 'invoice';
     var st = k === 'co' ? ({ draft: 'Draft', pending: 'Waiting on client', approved: 'Approved', declined: 'Declined', void: 'Void' }[r.status]) : (r.display || r.status);
@@ -365,7 +375,7 @@
   }
   function drawEditor() {
     var ed = S.ed; if (!ed) return; var k = ed.kind, r = ed.rec, d = S.data, can = S.cfg.can_approve;
-    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void') || r.imported;
+    var locked = (k === 'po' && r.status === 'void') || (k === 'co' && r.status !== 'draft') || (k === 'inv' && r.status === 'void');   // invoices copied from the old system are edited like any other; the other types stay a read-only summary for now
     var title = (k === 'po' ? 'Purchase order' : k === 'co' ? 'Change order' : 'Invoice') + (r.number ? ' ' + r.number : ' (new)');
     var stat = k === 'po' ? r.display || 'Draft' : k === 'co' ? ({ draft: 'Draft', pending: 'Waiting on client', approved: 'Approved', declined: 'Declined', void: 'Void' }[r.status]) : r.display || 'Draft';
     var h = '<div class="bf-head"><div><b>' + esc(title) + '</b> ' + badge(stat) + (r.imported ? ' <small class="bf-imp">from your current software</small>' : '') + '</div><button class="bf-x big" data-bf-close aria-label="Close">×</button></div><div class="bf-body">';
@@ -380,7 +390,7 @@
       var draws = (d.job.draws || []).filter(function (x) { return !x.invoice_id || x.invoice_id === r.id; });
       h += '<div class="bf-row"><label>Bill to<input data-f="client.name" value="' + esc(r.client.name) + '"></label><label>Their email<input data-f="client.email" type="email" value="' + esc(r.client.email) + '"></label></div>' +
         '<div class="bf-row"><label>Invoice date<input data-f="invoice_date" type="date" value="' + esc(r.invoice_date) + '"></label><label>Payment terms<select data-f="terms">' + S.cfg.settings.payment_terms.map(function (t) { return '<option' + (t === r.terms ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label><label>Due<input data-f="due_date" type="date" value="' + esc(r.due_date) + '"></label></div>' +
-        '<div class="bf-row"><label>Milestone / draw<input data-f="milestone" value="' + esc(r.milestone) + '" list="bf-draws"></label><label>Build it as<select data-f="mode"><option value="lines"' + (r.mode === 'lines' ? ' selected' : '') + '>Line items</option><option value="flat"' + (r.mode === 'flat' ? ' selected' : '') + '>Flat fee</option></select></label></div><datalist id="bf-draws">' + draws.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>';
+        '<label>Description (shows under the title for the client)<textarea data-f="description" rows="2">' + esc(r.description || '') + '</textarea></label>' + '<div class="bf-row"><label>Milestone / draw<input data-f="milestone" value="' + esc(r.milestone) + '" list="bf-draws"></label><label>Build it as<select data-f="mode"><option value="lines"' + (r.mode === 'lines' ? ' selected' : '') + '>Line items</option><option value="flat"' + (r.mode === 'flat' ? ' selected' : '') + '>Flat fee</option></select></label></div><datalist id="bf-draws">' + draws.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>';
     }
     var flat = k === 'inv' && r.mode === 'flat';
     if (flat) h += '<label>Amount<input data-f="flat_amount" inputmode="decimal" value="' + esc(r.flat_amount) + '"></label>';
@@ -404,16 +414,21 @@
         ((d.pos || []).length ? '<h4>Related purchase orders</h4><div class="bf-checks">' + d.pos.map(function (x) { return '<label class="bf-chk"><input type="checkbox" data-poid="' + esc(x.id) + '"' + ((r.po_ids || []).indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.number + ' ' + x.title) + '</label>'; }).join('') + '</div>' : '');
     }
     h += '</fieldset></form>';
-    if (r.imported) h = h.slice(0, hForm) + importedSummary(k, r);
+    if (k === 'co' && r.imported && r.status === 'approved') h += billingBox(r);
     if (!S.ed.isNew) h += attachBox(r, k) + (k === 'po' ? waiverBox(r) : '');
     // bills / payments
     if (k === 'po' && r.status === 'approved') h += '<h4>Bills</h4>' + payTable(r.bills, 'bill_delete', 'bill_id') + (r.totals.remaining > 0.004 ? '<p class="dk-m">Fills in what is left on this PO (' + money(r.totals.remaining) + '). Change the amount if the bill is smaller.</p><form class="bf-form bf-inline" data-bf-pay="bill"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.remaining + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><select name="method" aria-label="How it was paid"><option value="">Not paid yet</option><option>Zelle</option><option>Check</option><option>ACH</option><option>Card</option><option>Cash</option></select><input name="ref" placeholder="Bill / ref #"><label class="bf-file">Proof of payment <input name="proof" type="file" accept="image/*,application/pdf" multiple></label><button class="bf-btn" type="submit">Record bill</button></form>' : '');
-    if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank.</div>' + (S.cfg.can_approve ? '<button class="bf-btn" type="button" data-bf-act="confirm_payment">Funds cleared</button>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
-    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount" value="' + r.totals.balance + '" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref"><button class="bf-btn" type="submit">Record payment</button></form>' : '');
+    if (k === 'inv' && r.pending_payment && r.status !== 'void') h += '<div class="bf-ready"><b>Payment pending: ' + money(r.pending_payment.amount) + '</b><div class="bf-note">' + esc(r.pending_payment.note || 'Paid in the old system, funds not cleared') + (r.pending_payment.date ? ' (shown paid ' + esc(r.pending_payment.date) + ')' : '') + '. The invoice stays unpaid until the money reaches the bank. When it does, tap Funds cleared. There is no need to record the payment separately.</div>' + (S.cfg.can_approve ? '<form class="bf-form" data-bf-clear="1">' + proofBox(r.pending_payment.amount, '') + '<button class="bf-btn" type="submit">Funds cleared</button></form>' : '<div class="bf-note">An owner confirms when the funds clear.</div>') + '</div>';
+    if (k === 'inv' && r.status !== 'draft' && r.status !== 'void') h += '<h4>Payments</h4>' + payTable(r.payments, 'payment_delete', 'payment_id') + (r.totals.balance > 0.004 && !r.pending_payment ? '<form class="bf-form bf-inline" data-bf-pay="payment"><input name="amount" inputmode="decimal" placeholder="Amount received (balance ' + money(r.totals.balance) + ')" value="" required><input name="date" type="date" value="' + ymd(new Date()) + '"><input name="method" placeholder="Method" value="Check"><input name="ref" placeholder="Check # / ref">' + proofBox(null, '') + '<button class="bf-btn" type="submit">Record payment</button></form>' : '');
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
-    if (!S.ed.isNew) h += commentsBox(r);
+    if (!S.ed.isNew) h += (k === 'inv' || k === 'co') ? cmPanel(k, r) : commentsBox(r);
+    if (k === 'inv' && !locked && r.status !== 'draft') {   // 12/12 (Michael, same as Buildertrend): a sent invoice's title, dates, amount, lines, tax and retainage are locked for everyone; notes, description and the client's name and email still save
+      var head = h.slice(0, hForm), rest = h.slice(hForm);
+      rest = rest.replace(/data-f="(title|invoice_date|terms|due_date|mode|flat_amount|tax_pct|retainage_pct)"/g, 'data-f="$1" disabled').replace(/<table class="bf-lines">[\s\S]*?<\/table>/, function (t) { return t.replace(/<(input|select|textarea|button)\b/g, '<$1 disabled'); });
+      h = head + '<p class="bf-warn" data-sentlock>Sent invoices can\u2019t be changed. Issue a credit memo or void and reissue.</p>' + rest;
+    }
     h += '</div><div class="bf-foot">' + actions(k, r, locked, can) + '</div>';
     var m = S.el.querySelector('.bf-modal');
     if (!m) { m = document.createElement('div'); m.className = 'bf-modal'; m.setAttribute('data-editor', '1'); S.el.appendChild(m); document.documentElement.classList.add('bf-lock'); }
@@ -421,26 +436,85 @@
     m.innerHTML = '<div class="bf-panel" role="dialog" aria-modal="true">' + h + '</div>';
     lockRo();
     var nb = m.querySelector('.bf-body'); if (nb) nb.scrollTop = st;
+    if (S.review && !S.review.seen) { S.review.seen = true; var rvb = m.querySelector('.bf-review'); if (rvb && rvb.scrollIntoView) setTimeout(function () { rvb.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30); }   // Resend: the preview opens below the form; bring it into view so the tap visibly does something (iPad 12/12)
     refreshTotals();
   }
+  // BT-style comments side panel for an invoice or change order: Internal (team only) and Clients (the client's own conversation on this item, same as the portal).
+  var CMS = {}, CM_PORTAL = 'https://kdb-portal.mekovacs22.workers.dev', CM_TYPE = { inv: 'invoice', co: 'changeorder' };
+  function cmCall(method, path, body) {
+    return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { return { ok: false, error: 'Could not reach the client portal.' }; });
+  }
+  // the finance job id and the portal job id can differ: match by id, else by the job's name
+  var CM_JOBS = null;
+  function cmPortalJob() {
+    if (CM_JOBS) return Promise.resolve(CM_JOBS);
+    return cmCall('GET', '/api/app/jobs').then(function (d) { CM_JOBS = (d && d.jobs) || []; return CM_JOBS; });
+  }
+  function cmJobId() {
+    return cmPortalJob().then(function (js) {
+      var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }, id = S.job.id, name = nm(S.job.name);
+      var hit = js.filter(function (j) { return j.id === id; })[0] || js.filter(function (j) { return !/^zz-/.test(j.id) && name && nm(j.name) === name; })[0];
+      return hit ? hit.id : id;
+    });
+  }
+  function cmLoad(st, k, r) {
+    if (st.busy) return; st.busy = true;
+    cmJobId().then(function (pj) { st.pj = pj; return cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(pj) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)); }).then(function (d) { st.busy = false; st.data = d; if (S.ed && S.ed.rec && S.ed.rec.id === r.id) drawEditor(); });
+  }
+  function cmPanel(k, r) {
+    var key = k + '|' + r.id, st = CMS[key] || (CMS[key] = { tab: 'clients' });
+    if (!st.data) cmLoad(st, k, r);
+    var cl = st.data && st.data.ok && st.data.found ? st.data.client : [], intl = r.comments || [];
+    var tabs = '<div class="bf-btabs"><button class="bf-btab" type="button" data-bf-cmtab="clients" data-cmk="' + key + '" aria-selected="' + (st.tab === 'clients') + '">Clients <span>' + cl.length + '</span></button><button class="bf-btab" type="button" data-bf-cmtab="internal" data-cmk="' + key + '" aria-selected="' + (st.tab === 'internal') + '">Internal <span>' + intl.length + '</span></button></div>';
+    var body;
+    if (st.tab === 'internal') body = '<p class="dk-m">Only your team sees these.</p>' + (intl.length ? '<ul class="bf-hist">' + intl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No internal comments yet.</p>') +
+      '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add an internal comment" required><button class="bf-btn alt" type="submit">Send</button></form>';
+    else if (r.status === 'draft') body = '<p class="dk-empty">Not sent to the client yet. Once it is sent, their comments on it show here.</p>';
+    else if (!st.data) body = '<p class="dk-empty">Loading the client conversation…</p>';
+    else if (!st.data.ok) body = '<p class="bf-warn">' + esc(st.data.error || 'Could not load the client comments.') + '</p>';
+    else if (!st.data.found) body = '<p class="dk-empty">This is not on the client portal yet, so there is no client conversation.</p>';
+    else body = '<p class="dk-m">Visible to the client and your team.</p>' + (cl.length ? '<ul class="bf-hist">' + cl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.from) + (c.by_client ? '' : ' (team)') + '</b> ' + esc(c.body) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments from the client yet.</p>') +
+      '<form class="bf-form bf-inline" data-bf-clcm="' + key + '"><input name="text" placeholder="Reply to the client on this ' + (k === 'inv' ? 'invoice' : 'change order') + '" required><button class="bf-btn" type="submit">Send</button></form>';
+    return '<aside class="bf-cmside"><h4>Comments</h4>' + tabs + body + '</aside>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-bf-cmtab]'); if (!t) return;
+    var st = CMS[t.getAttribute('data-cmk')]; if (st) { st.tab = t.getAttribute('data-bf-cmtab'); if (S.ed) drawEditor(); }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f || !f.getAttribute || !f.getAttribute('data-bf-clcm')) return;
+    e.preventDefault(); var st = CMS[f.getAttribute('data-bf-clcm')], txt = f.text.value.trim(); if (!st || !st.data || !txt) return;
+    cmCall('POST', '/api/app/comment', { job: st.pj || S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; if (S.ed) drawEditor(); });
+  });
   function commentsBox(r) {
     return '<h4>Comments</h4>' + ((r.comments || []).length ? '<ul class="bf-hist">' + r.comments.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments yet. These are for your team only.</p>') +
       '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add a comment for the team" required><button class="bf-btn alt" type="submit">Post</button></form>';
   }
+  // Proof that the money is in the bank (bank-feed date, amount, description). Required only when the client setting payment_proof.enforce is on.
+  function proofOn() { return !!(S.cfg && S.cfg.settings && S.cfg.settings.payment_proof && S.cfg.settings.payment_proof.enforce); }
+  function proofBox(amount, date) {
+    var req = proofOn() ? ' required' : '';
+    return '<fieldset class="bf-proof"><legend>Proof it is in the bank' + (proofOn() ? '' : ' (recommended)') + '</legend><div class="bf-note">Copy the line from the QuickBooks bank feed that shows this money.</div><input name="pdate" type="date" aria-label="Bank-feed date" value="' + esc(date || ymd(new Date())) + '"' + req + '><input name="pamount" inputmode="decimal" aria-label="Bank-feed amount" placeholder="Bank-feed amount" value="' + esc(amount == null ? '' : amount) + '"' + req + '><input name="pdesc" aria-label="Bank-feed description" placeholder="Bank-feed description" maxlength="200"' + req + '></fieldset>';
+  }
+  function readProof(f) {
+    var d = f.pdate && f.pdate.value, a = f.pamount && f.pamount.value, t = f.pdesc && f.pdesc.value.trim();
+    if (!d && !a && !t) return null;
+    return { date: d, amount: a, description: t };
+  }
   function payTable(rows, act, idf) {
     if (!rows || !rows.length) return '<p class="dk-empty">None recorded yet.</p>';
-    return '<div class="tw"><table class="bt"><thead><tr><th>Date</th><th>Method</th><th>Ref</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + rows.map(function (p) { return '<tr><td>' + fdate(p.date) + '</td><td>' + esc(p.method) + '</td><td>' + esc(p.ref) + '</td><td class="r">' + money(p.amount) + '</td><td>' + (S.ed.rec.imported ? '' : '<button class="bf-x" data-bf-act="' + act + '" data-idf="' + idf + '" data-idv="' + p.id + '" title="Remove">×</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    return '<div class="tw"><table class="bt"><thead><tr><th>Date</th><th>Method</th><th>Ref</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + rows.map(function (p) { return '<tr><td>' + fdate(p.date) + '</td><td>' + esc(p.method) + '</td><td>' + esc(p.ref) + '</td><td class="r">' + money(p.amount) + '</td><td>' + (S.cfg.can_approve && !p.dep_id ? '<button class="bf-btn alt bf-rm" type="button" data-bf-act="' + act + '" data-idf="' + idf + '" data-idv="' + p.id + '" data-amt="' + esc(money(p.amount)) + '" data-what="' + (act === 'payment_delete' ? 'payment' : 'bill') + '">Remove</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function actions(k, r, locked, can) {
     var h0 = actions0(k, r, locked, can);
     if (k !== 'co' || S.ed.isNew) return h0;
     var bb = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
-    return bb('contract', 'Preview contract', 'alt') + (r.imported && r.status === 'draft' ? bb('finish', 'Finish in BuildFlow') : '') + h0;
+    return bb('contract', 'Preview contract', 'alt') + h0;
   }
   function actions0(k, r, locked, can) {
     var b = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
     var h = '';
-    if (r.imported) return b('close', 'Close', 'alt');
     if (k === 'po') {
       if (r.status === 'draft') h += b('save', 'Save') + (can && !S.ed.isNew ? b('approve', 'Approve') : '') + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       if (r.status === 'approved') h += b('save', 'Save (needs re-approval)', 'alt') + b('send', 'Send to vendor') + b('work', r.work_status === 'complete' ? 'Reopen work' : 'Mark work complete', 'alt') + b('void', 'Void', 'alt');
@@ -461,8 +535,8 @@
   }
   function reviewBox() {
     var v = S.review;
-    return '<div class="bf-review"><h4>Review before it goes out</h4><dl class="mt"><dt>To</dt><dd>' + v.to.map(esc).join(', ') + '</dd><dt>Subject</dt><dd>' + esc(v.subject) + '</dd><dt>Message</dt><dd style="white-space:pre-wrap">' + esc(v.body) + '</dd></dl>' +
-      (S.cfg.settings.mail_mode !== 'live' ? '<p class="bf-warn">Test mode: nothing is emailed to the real recipient. The message goes only to Michael, and you get the link below to try the client page yourself.</p>' : '') +
+    return '<div class="bf-review"><h4>Review before it goes out</h4><dl class="mt"><dt>To</dt><dd>' + v.to.map(esc).join(', ') + '</dd>' + (v.message != null ? '<dt>Subject</dt><dd><input data-bf-subj value="' + esc(v.subject) + '" maxlength="150" style="width:100%"></dd><dt>Message (you can change this)</dt><dd><textarea data-bf-msg rows="4" maxlength="1500" style="width:100%">' + esc(v.message) + '</textarea></dd><dt>Invoice details (fixed)</dt><dd style="white-space:pre-wrap">' + esc(v.details) + '</dd>' : '<dt>Subject</dt><dd>' + esc(v.subject) + '</dd><dt>Message</dt><dd style="white-space:pre-wrap">' + esc(v.body) + '</dd>') + '</dl>' +
+      (S.cfg.settings.mail_mode === 'test' ? '<p class="bf-warn">Test mode: nothing is emailed to the real recipient. The message goes only to the operator, and you get the link below to try the client page yourself.</p>' : '') + (S.ed && S.ed.rec && S.ed.rec.internal_only ? '<p class="bf-warn">This invoice was kept internal. Sending releases it to the client; its invoice and due dates stay the same.</p>' : '') +
       (v.needEmail ? '<p class="bf-warn">This job has no client email yet. Type it here and it is saved to the job for next time.</p><input class="bf-in" type="email" data-bf-ce placeholder="client@email.com" style="width:100%;margin:6px 0" value="' + esc(v.ce || '') + '">' : '') + '<div class="bf-bar"><button class="bf-btn" type="button" data-bf-act="confirm-' + v.action + '">Yes, send it</button><button class="bf-btn alt" type="button" data-bf-act="cancel-review">Cancel</button></div></div>';
   }
   function refreshTotals() {
@@ -490,11 +564,15 @@
     var ed = S.ed, r = ed.rec, b = { job: S.job.id, id: ed.isNew ? undefined : r.id, title: r.title, lines: r.lines, notes_internal: r.notes_internal };
     if (ed.kind === 'po') Object.assign(b, { vendor: r.vendor, materials_only: r.materials_only, due_date: r.due_date, completion_date: r.completion_date, plans_url: r.plans_url, ref_po: r.ref_po, ref_co: r.ref_co, scope: r.scope, variance: r.variance, notes_vendor: r.notes_vendor });
     if (ed.kind === 'co') Object.assign(b, { description: r.description, days_impact: r.days_impact, approval_deadline: r.approval_deadline, notes_client: r.notes_client, notes_vendor: r.notes_vendor, terms: r.terms, subs: r.subs, po_ids: r.po_ids, sections: sectionsOf(r), payment_effect: r.payment_effect, payment_text: r.payment_text, invoice_on_approval: r.invoice_on_approval, plans_url: r.plans_url, signers: (r.signers_planned || []).filter(function (s) { return s.name || s.email; }) });
-    if (ed.kind === 'inv') Object.assign(b, { mode: r.mode, flat_amount: r.flat_amount, invoice_date: r.invoice_date, terms: r.terms, due_date: r.due_date, milestone: r.milestone, tax_pct: r.tax_pct, retainage_pct: r.retainage_pct, notes_client: r.notes_client, client: r.client, co_ids: r.co_ids, draw_id: r.draw_id });
+    if (ed.kind === 'inv') Object.assign(b, { mode: r.mode, flat_amount: r.flat_amount, invoice_date: r.invoice_date, terms: r.terms, due_date: r.due_date, milestone: r.milestone, description: r.description || '', tax_pct: r.tax_pct, retainage_pct: r.retainage_pct, notes_client: r.notes_client, client: r.client, co_ids: r.co_ids, draw_id: r.draw_id });
     return b;
   }
   function save() {
     var ed = S.ed, ep = { po: 'po/save', co: 'co/save', inv: 'inv/save' }[ed.kind];
+    if (ed.kind === 'inv' && !ed.isNew && ed.rec.status !== 'draft') {   // an invoice already sent: changing its amount changes what the client owes. One plain confirm; the client is not emailed.
+      var was = ((S.data && S.data.invoices) || []).filter(function (x) { return x.id === ed.rec.id; })[0], nowAmt = ed.rec.mode === 'flat' ? n2(ed.rec.flat_amount) : null;
+      if (was && was.mode === 'flat' && nowAmt != null && Math.abs(nowAmt - n2(was.flat_amount)) > 0.004 && !confirm('Change the amount of ' + (ed.rec.number || 'this invoice') + ' from ' + money(was.flat_amount) + ' to ' + money(nowAmt) + '? It was already sent. The client is not emailed about the change.')) return Promise.resolve(null);
+    }
     return call('POST', ep, payload()).then(function (r) {
       if (!r.ok) { flash(r.error, true); return null; }
       var rec = r.po || r.co || r.invoice; S.ed = { kind: ed.kind, rec: rec, isNew: false }; flash('Saved ' + rec.number + '.'); return load().then(function () { return rec; });
@@ -520,6 +598,7 @@
     var needEmail = false; if (kind === 'co') { var jc = (S.data && S.data.job && S.data.job.client) || {}, pl = (r.signers_planned || []).filter(function (s) { return s.email; }), js = (jc.signers || []).filter(function (s) { return s.email; }); if (!js.length && jc.email) js = [{ name: jc.name, email: jc.email }]; var sg = js.length ? js : pl; needEmail = !sg.length; to = needEmail ? ['(no client email yet)'] : sg.map(function (s) { return s.name + ' <' + s.email + '>'; }); subj = 'Change order ' + r.number + ' for your approval'; body = r.title + '\nPrice ' + money(r.totals ? r.totals.price : calc('co', r).price) + (n2(r.days_impact) ? ', adds ' + n2(r.days_impact) + ' day(s)' : '') + '\nA link to review and approve online. They never see your cost or markup.'; }
     if (kind === 'inv') { to = [(r.client.name || '') + ' <' + r.client.email + '>']; subj = 'Invoice ' + r.number + ' from ' + S.cfg.settings.company; body = r.title + '\nBalance due ' + money(r.totals ? r.totals.balance : 0) + ' by ' + fdate(r.due_date) + '\nA link to view the invoice.'; }
     S.review = { action: 'send', to: to, subject: subj, body: body, needEmail: needEmail }; drawEditor();
+    if (kind === 'inv') call('POST', 'inv/act', { job: S.job.id, id: r.id, action: 'preview_send' }).then(function (p) { if (p && p.ok && S.review && S.review.action === 'send') { S.review.subject = p.subject; S.review.message = p.message; S.review.msg0 = p.message; S.review.subj0 = p.subject; S.review.details = p.details; S.review.body = p.body; drawEditor(); } });   // the real email, so the person can change its wording before it goes
   }
 
 
@@ -614,12 +693,14 @@
     if (t.closest('[data-bf-vcancel]')) { S.vEdit = null; draw(); return; }
     if ((b = t.closest('[data-bf-vdel]'))) { if (confirm('Remove this vendor from your list? Existing purchase orders keep their name.')) call('POST', 'vendor/delete', { id: b.dataset.bfVdel }).then(function () { flash('Vendor removed.'); load(); }); return; }
     if (t.closest('[data-bf-bnew]')) { openBill(); return; }
-    if ((b = t.closest('[data-bf-drw]'))) { var dq = b.dataset.bfDrw.split(':'); call('POST', 'inv/act', { job: S.job.id, id: dq[1], action: dq[0] === 'approve' ? 'draw_approve' : 'draw_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(dq[0] === 'approve' ? 'Draw approved.' : 'Dismissed.'); load(); }); return; }
+    if ((b = t.closest('[data-bf-drw]'))) { var dq = b.dataset.bfDrw.split(':'); call('POST', 'inv/act', { job: S.job.id, id: dq[1], action: dq[0] === 'approve' ? 'approve_send' : 'draw_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(dq[0] === 'approve' ? 'Approved and sent to the client.' : 'Dismissed.'); load(); }); return; }
     if ((b = t.closest('[data-bf-bill]'))) { var q = b.dataset.bfBill.split(':'); call('POST', 'co/act', { job: S.job.id, id: q[1], action: q[0] === 'approve' ? 'billing_approve' : 'billing_dismiss' }).then(function (r) { if (!r.ok) return flash(r.error, true); flash(q[0] === 'approve' ? 'Billing approved.' : 'Dismissed.'); load(); }); return; }
     if ((b = t.closest('[data-bf-rm]'))) { var rbox = S.el.querySelector('[data-bf-rmbox]'), rk = b.getAttribute('data-bf-rm');
       if (rk === 'list') { call('GET', 'removed/list?job=' + encodeURIComponent(S.job.id)).then(function (r) { if (!r.ok) { flash(r.error, true); return; } rbox.innerHTML = r.removed.length ? '<table class="bt"><thead><tr><th>Kind</th><th>Number</th><th>Title</th><th>Removed by</th><th></th></tr></thead><tbody>' + r.removed.map(function (x) { return '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.number) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.removed_by) + '</td><td><button type="button" class="bf-btn" data-bf-rm="' + esc(x.key) + '">Restore</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="dk-m">Nothing has been removed on this job.</p>'; }); return; }
       call('POST', 'removed/restore', { key: rk }).then(function (r) { if (!r.ok) { flash(r.error, true); return; } flash('Restored.'); load(); }); return; }
     if ((b = t.closest('[data-bf-sw]')) && b.tagName === 'INPUT') { var sk = b.getAttribute('data-bf-sw'), sb = {}; sb[sk] = b.checked; call('POST', 'cfg/switches', sb).then(function (r) { if (!r.ok) { flash(r.error, true); b.checked = !b.checked; return; } flash((r.changes || ['Saved'])[0] + '.'); load(); }); return; }
+    if (t.closest('[data-bf-bank] summary')) { var bb = S.el.querySelector('[data-bf-bankbody]'); if (bb && !bb.getAttribute('data-loaded')) { bb.setAttribute('data-loaded', '1'); call('GET', 'stripe/status').then(function (r) { if (!r.ok) { bb.removeAttribute('data-loaded'); bb.textContent = r.error || 'Could not load.'; return; } bb.innerHTML = '<p class="muted">Mode: ' + esc(r.mode) + '. Key installed: ' + (r.key_installed ? 'yes' : 'no') + '. Webhook secret installed: ' + (r.webhook_secret_installed ? 'yes' : 'no') + '.</p><label>Largest invoice that shows Pay by bank, in dollars (0 = no limit)<input type="number" min="0" step="0.01" data-bf-bankmax value="' + esc(String(r.max_amount || 0)) + '"></label><label class="bf-chk"><input type="checkbox" data-bf-bankon' + (r.enabled ? ' checked' : '') + '> Show Pay by bank to clients</label><button class="bf-btn alt" data-bf-banksave>Save</button>'; }); } return; }
+    if (t.closest('[data-bf-banksave]')) { var bm = S.el.querySelector('[data-bf-bankmax]'), bo = S.el.querySelector('[data-bf-bankon]'); call('POST', 'stripe/cfg', { max_amount: Number(bm.value || 0), enabled: bo.checked }).then(function (r) { if (!r.ok) return flash(r.error, true); flash('Saved.'); }); return; }
     if (t.closest('[data-bf-isave]')) { var ap = S.el.querySelector('[data-bf-iapp]').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), qb = S.el.querySelector('[data-bf-iqb]').checked, gg = S.el.querySelector('[data-bf-igoogle]'), body = { approvers: ap, qb_enabled: qb }; if (gg) body.require_google = gg.checked; call('POST', 'cfg/invoicing', body).then(function (r) { if (!r.ok) return flash(r.error, true); S.cfg.settings.invoice_approvers = r.approvers; S.cfg.settings.qbo.enabled = r.qb_enabled; S.cfg.settings.require_google = r.require_google; flash('Saved.'); }); return; }
     if (t.closest('[data-bf-draws]')) { openDraws(); return; }
     if ((b = t.closest('[data-bf-qb]')) && b.dataset.bfQb) { if (b.tagName === 'A') e.preventDefault(); qbAct(b.dataset.bfQb); return; }
@@ -631,7 +712,7 @@
     if (t.closest('[data-bf-addsg]')) { (S.ed.rec.signers_planned = S.ed.rec.signers_planned || []).push({ name: '', email: '' }); drawEditor(); return; }
     if ((b = t.closest('[data-bf-delline]'))) { S.ed.rec.lines.splice(+b.dataset.bfDelline, 1); if (!S.ed.rec.lines.length) S.ed.rec.lines.push(blankLine(S.ed.kind)); drawEditor(); return; }
     if (t.closest('[data-bf-addco]')) {
-      var cos = S.data.cos.filter(function (c) { return c.status === 'approved' && !c.imported && (S.ed.rec.co_ids || []).indexOf(c.id) < 0; });
+      var cos = S.data.cos.filter(function (c) { return c.status === 'approved' && (!c.imported || (c.bt_billing && c.bt_billing.status === 'not_billed')) && (S.ed.rec.co_ids || []).indexOf(c.id) < 0; });
       if (!cos.length) { flash('No approved change orders left to add.', true); return; }
       cos.forEach(function (c) { S.ed.rec.co_ids = (S.ed.rec.co_ids || []).concat(c.id); S.ed.rec.lines.push({ desc: c.number + ' ' + c.title, cost_type: '', cost_code: '', qty: 1, unit: '', unit_cost: c.totals.price, markup_pct: 0 }); });
       S.ed.rec.lines = S.ed.rec.lines.filter(function (l) { return l.desc || n2(l.unit_cost); }); drawEditor(); flash('Added ' + cos.length + ' approved change order(s) at their client price.'); return;
@@ -651,14 +732,15 @@
       if (box) box.innerHTML = '<b>Test signing pages (nothing is emailed in test mode)</b><br>' + res.links.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.email) + '</a>'; }).join('<br>');
     });
     if (a === 'work') return actCall('po', 'work', { complete: r.work_status !== 'complete' }).then(function (res) { if (res) afterAct(res, res.po.work_status === 'complete' ? 'Work marked complete.' : 'Work reopened.'); });
-    if (a === 'bill_delete' || a === 'payment_delete') { var x = {}; x[btn.dataset.idf] = btn.dataset.idv; return actCall(k, a, x).then(function (res) { if (res) afterAct(res, 'Removed.'); }); }
+    if (a === 'bill_delete' || a === 'payment_delete') { if (!confirm('Remove this ' + (btn.dataset.what || 'payment') + (btn.dataset.amt ? ' of ' + btn.dataset.amt : '') + '? It stays on file and an owner can restore it.')) return; var x = {}; x[btn.dataset.idf] = btn.dataset.idv; return actCall(k, a, x).then(function (res) { if (res) afterAct(res, 'Removed.'); }); }
     if (a === 'confirm_payment') { if (!confirm('Confirm the money has reached the bank? This records ' + money(r.pending_payment ? r.pending_payment.amount : 0) + ' as paid.')) return; return actCall(k, 'confirm_payment').then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); }
-    if (a === 'send') { return save().then(function (rec) { if (rec) startSend(k); }); }
+    if (a === 'send') { if (k === 'inv' && r.status !== 'draft') return startSend(k); return save().then(function (rec) { if (rec) startSend(k); }); }   // Resend previews the invoice as saved (no edit needed, so a login that cannot edit invoices can still resend); Save is its own button
     if (a === 'confirm-send') { var ex = null; if (S.review && S.review.needEmail) { var ci = S.el.querySelector('[data-bf-ce]'), cv = ci ? ci.value.trim() : ''; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cv)) { flash('Type the client email first.', true); return; } ex = { client_email: cv, client_name: ((S.data && S.data.job && S.data.job.client) || {}).name || '' }; } }
-    if (a === 'confirm-send') return actCall(k, 'send', ex).then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode !== 'live' ? ' in test mode: the email went only to Michael, not the real recipient.' : '.') : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.'); });
+    if (a === 'confirm-send') { if (k === 'inv' && r.internal_only) ex = Object.assign({}, ex || {}, { release: true }); if (k === 'inv' && S.review && S.review.message != null) { var si = S.el.querySelector('[data-bf-subj]'), mi = S.el.querySelector('[data-bf-msg]'); if (si && si.value.trim() && si.value.trim() !== S.review.subj0) ex = Object.assign({}, ex || {}, { subject: si.value.trim() }); if (mi && mi.value.trim() && mi.value.trim() !== S.review.msg0) ex = Object.assign({}, ex || {}, { message: mi.value.trim() }); } } if (a === 'confirm-send') return actCall(k, 'send', ex).then(function (res) { if (res) afterAct(res, res.mail && res.mail.delivered ? 'Sent' + (res.mail.mode === 'test' ? ' in test mode: the email went only to the operator, not the real recipient.' : ' to ' + ((res.mail.redirected_to || []).join(', ') || 'the client') + '.') : 'Link ready. The email service is not connected yet, so nothing was emailed. Copy the link below to send it yourself.'); });
     if (a === 'approve') return save().then(function (rec) { if (rec) actCall('po', 'approve').then(function (res) { if (res) afterAct(res, 'Approved. It now counts as a committed cost.'); }); });
     if (a === 'void') { if (!confirm('Void this ' + (k === 'po' ? 'purchase order' : k === 'co' ? 'change order' : 'invoice') + '? It stops counting everywhere.')) return; return actCall(k, 'void').then(function (res) { if (res) afterAct(res, 'Voided.'); }); }
     if (a === 'contract') { return call('GET', 'co/contract?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(S.ed.rec.id)).then(function (res) { if (!res.ok) return flash(res.error || 'Could not open the contract', true); var m = document.createElement('div'); m.className = 'bf-modal bf-contract'; document.documentElement.classList.add('bf-lock'); m.innerHTML = '<div class="bf-panel"><div class="bf-head"><b>Contract preview</b><button class="bf-x big" data-bf-close2>×</button></div><div class="bf-body bf-cbody"><iframe class="bf-cframe" title="Contract preview"></iframe></div></div>'; m.querySelector('iframe').srcdoc = res.html; m.addEventListener('click', function (e) { if (e.target.closest('[data-bf-close2]')) { m.remove(); if (!S.ed) document.documentElement.classList.remove('bf-lock'); } }); S.el.appendChild(m); }); }
+    if (a === 'co_billing') { var bsel = document.querySelector('.bf-modal [data-bf-btb]'); if (!bsel) return; return actCall('co', 'set_billing_status', { status: bsel.value }).then(function (res) { if (res) afterAct(res, 'Saved.'); }); }
     if (a === 'finish') { if (!confirm('Make an editable BuildFlow copy of this change order? The imported one stays on file, marked as replaced.')) return; return actCall('co', 'finish').then(function (res) { if (!res) return; flash('Copy ' + res.co.number + ' created. Fill in the rest, preview the contract, then send.'); closeEditor(); S.tab = 'co'; load().then(function () { openEditor('co', res.co.id); }); }); }
     if (a === 'recall') return actCall(k, 'recall').then(function (res) { if (res) afterAct(res, 'The sent link no longer works. Edit it, then send it again.'); });
     if (a === 'del') { if (!confirm('Delete this draft?')) return; return actCall(k, 'delete').then(function (res) { if (res) afterAct(res, 'Deleted.'); }); }
@@ -682,8 +764,15 @@
       e.preventDefault(); var vb = {}; ['id', 'name', 'trade', 'email', 'phone', 'insurance_expires', 'workers_comp_expires', 'payment_method', 'trade_agreement', 'notes'].forEach(function (n) { vb[n] = f[n].value.trim(); }); vb.w9_on_file = f.w9_on_file.checked; vb.contacts = f.contacts.value.split('\n').map(function (l) { var p = l.split(',').map(function (x) { return x.trim(); }); return { name: p[0] || '', role: p[1] || '', phone: p[2] || '', email: p[3] || '' }; }).filter(function (c) { return c.name || c.phone || c.email; }); if (!vb.id) delete vb.id;
       call('POST', 'vendor/save', vb).then(function (r) { if (!r.ok) return flash(r.error, true); S.vEdit = null; flash('Saved ' + r.vendor.name + '.'); load(); }); return;
     }
+    if (f.hasAttribute('data-bf-clear')) {
+      e.preventDefault(); var cp = readProof(f), cr = S.ed.rec;
+      if (!confirm('Confirm the money has reached the bank? This records ' + money(cr.pending_payment ? cr.pending_payment.amount : 0) + ' as paid.')) return;
+      actCall(S.ed.kind, 'confirm_payment', cp ? { proof: cp } : {}).then(function (res) { if (res) afterAct(res, 'Marked paid: funds cleared.'); }); return;
+    }
     if (f.hasAttribute('data-bf-pay')) {
       e.preventDefault(); var kind = f.getAttribute('data-bf-pay'), body = { amount: f.amount.value, date: f.date.value, method: f.method.value, ref: f.ref.value };
+      if (kind === 'payment' && !confirm('Record ' + money(n2(body.amount)) + ' as paid on this invoice? Only do this if the money is in the bank feed.')) return;   // Return in a field must never mark money paid by accident
+      if (kind === 'payment') { var pr = readProof(f); if (pr) body.proof = pr; }
       var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
       actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
@@ -739,15 +828,23 @@
     S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.el = el;
     var jobs = [], sel = '', msg = '';
     function paint() {
-      el.innerHTML = '<div class="bf-note' + (msg ? ' show' : '') + '">' + esc(msg) + '</div><h2>Add a receipt</h2>' + (jobs.length ? '<label>Which job?<select data-bf-rj>' + jobs.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === sel ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label><p><label class="bf-btn">Take or choose a photo<input type="file" accept="image/*" capture="environment" multiple data-bf-rf style="display:none"></label></p>' : '<p class="dk-empty">No jobs are set up for your login yet.</p>');
+      el.innerHTML = '<div class="bf-note' + (msg ? ' show' : '') + '">' + esc(msg) + '</div><h2>Add a receipt</h2>' + (jobs.length ? '<label>Which job?<select data-bf-rj>' + (sel ? '' : '<option value="" selected>Choose the job…</option>') + jobs.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === sel ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label><p><label class="bf-btn">Take or choose a photo<input type="file" accept="image/*" capture="environment" multiple data-bf-rf style="display:none"></label></p>' : '<p class="dk-empty">No jobs are set up for your login yet.</p>');
     }
     el.addEventListener('change', function (e) {
-      if (e.target.hasAttribute('data-bf-rj')) { sel = e.target.value; return; }
+      if (e.target.hasAttribute('data-bf-rj')) { sel = e.target.value; try { localStorage.setItem('bf_rcpt_job', sel); } catch (x) { } return; }
       if (!e.target.hasAttribute('data-bf-rf')) return;
+      if (!sel) { e.target.value = ''; msg = 'Choose the job first, then take the photo.'; paint(); return; }
       var list = [].slice.call(e.target.files), n = 0; msg = 'Sending ' + list.length + '…'; paint();
       list.reduce(function (p, f) { return p.then(function () { return shrink(f).then(function (b64) { return call('POST', 'receipt/upload', { job: sel, mime: 'image/jpeg', image: b64 }); }).then(function (r) { if (r.ok) n++; }).catch(function () {}); }); }, Promise.resolve()).then(function () { msg = n + ' receipt' + (n === 1 ? '' : 's') + ' saved. The office will check ' + (n === 1 ? 'it' : 'them') + '.' + (n < list.length ? ' ' + (list.length - n) + ' did not go through, try again.' : ''); paint(); });
     });
-    call('GET', 'receipt/jobs').then(function (r) { jobs = r.ok ? r.jobs : []; sel = jobs[0] ? jobs[0].id : ''; if (!r.ok) msg = r.error || 'Could not load'; paint(); });
+    call('GET', 'receipt/jobs').then(function (r) {
+      jobs = r.ok ? r.jobs : [];
+      /* only the jobs actually being built (same list the Dash shows), in the Dash's order; pre-sale and old jobs are left out so a receipt cannot land on the wrong one */
+      try { var dj = window.dashJobs ? window.dashJobs() : null; if (dj && dj.length) { var live = dj.filter(function (x) { return !x.presale; }), byId = {}; jobs.forEach(function (x) { byId[x.id] = x; }); var f = live.map(function (x) { return byId[x.id] && { id: x.id, name: x.name }; }).filter(Boolean); if (f.length) jobs = f; } } catch (e) { }
+      var last = ''; try { last = localStorage.getItem('bf_rcpt_job') || ''; } catch (e) { }
+      sel = jobs.some(function (x) { return x.id === last; }) ? last : (jobs.length === 1 ? jobs[0].id : '');   /* never guess: with several jobs and no earlier choice, ask which job first */
+      if (!r.ok) msg = r.error || 'Could not load'; paint();
+    });
     paint();
   }
   window.BFFinance = {
@@ -756,7 +853,7 @@
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
-      S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab;
+      S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab; if (opts.fresh && !opts.tab) S.tab = 'overview';   /* opening Job Price Summary from the menu starts on Overview, not the last tab used */
       S.api = String(opts.api || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.snap = opts.snap || null; S.el = el; bind(el);
       if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }

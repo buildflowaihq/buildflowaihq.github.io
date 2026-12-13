@@ -12,10 +12,10 @@ const DASH = { jobs: [{ id: 'glenrose', name: '3501 Glenrose Ave.', client: 'Jai
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 async function run(failsBeforeOk) {
   const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 1200, height: 900 } }));
-  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); } catch (e) {} }, { key: KEY });
+  await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
   let calls = 0; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   await ctx.route('**/*', async (route) => {
-    const req = route.request(), u = new URL(req.url()); if (u.origin === base) return route.continue();
+    const req = route.request(), u = new URL(req.url()); if (u.origin === base && u.pathname.endsWith('/phone-shell.json')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"who":[]}' }); if (u.origin === base) return route.continue();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/dash') { calls++; return calls <= failsBeforeOk ? route.fulfill({ status: 503, headers: cors, body: '{}' }) : route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(DASH) }); }
     return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false }) });

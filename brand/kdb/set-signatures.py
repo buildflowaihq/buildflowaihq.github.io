@@ -23,7 +23,7 @@ PEOPLE = [('kyle@kdbla.com', 'Kyle Kovacs', 'Founder, Lead Builder', '818.231.95
 def html(n, t, p):
     return ('<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;border-collapse:collapse"><tr><td style="vertical-align:middle;padding:0 14px 0 0"><img src="https://buildflowaihq.github.io/brand/kdb/email-mark.png" height="84" alt="KDB"></td>'
             '<td style="vertical-align:middle;padding:0 0 0 14px;border-left:2px solid #00280F;line-height:1.45"><div style="font-size:15px;font-weight:bold;color:#00280F">' + n + '</div><div style="font-size:13px;color:#333">' + t + '</div>'
-            '<div style="font-size:13px;font-weight:bold;color:#00280F">Kovacs Design Build</div><div style="font-size:13px;color:#333">' + p + '</div><div style="font-size:12px;color:#5f6368">CSLB 1088610 &middot; Los Angeles</div>'
+            '<div style="font-size:13px;font-weight:bold;color:#00280F">Kovacs Design Build</div><div style="font-size:13px;color:#333">' + p + '</div><div style="font-size:12px;color:#5f6368">CSLB B 1088610 &middot; Los Angeles</div>'
             '<div style="font-size:12px"><a href="https://kdbla.com" style="color:#00280F">kdbla.com</a></div></td></tr></table>')
 mode = sys.argv[1] if len(sys.argv) > 1 else 'check'
 # Mary's mailbox is mary@aramyankovacsdesign.com with mary@kdbla.com as an alias: sign in as the primary and set every send-as address she has.
