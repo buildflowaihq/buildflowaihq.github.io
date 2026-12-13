@@ -533,6 +533,7 @@
     if (k === 'inv') {
       if (r.status === 'draft') h += b('save', 'Save') + b('send', 'Send to client') + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       else if (r.status !== 'void') h += b('save', 'Save', 'alt') + b('send', 'Resend', 'alt') + (r.payments && r.payments.length ? '' : b('void', 'Void', 'alt'));
+      if (!S.ed.isNew) h += b('print', 'Print', 'alt');   // staff copy of the invoice PDF the client link prints
     }
     return h + b('close', 'Close', 'alt');
   }
@@ -781,6 +782,16 @@
     if (a === 'close') return closeEditor();
     if (a === 'cancel-review') { S.review = null; return drawEditor(); }
     if (a === 'save') return save();
+    if (a === 'print') {   // the same PDF the client's invoice link prints; opened in a tab opened right now so a phone's pop-up blocker allows it
+      var pw = null; try { pw = window.open('', '_blank'); } catch (e) { pw = null; }
+      return call('GET', 'inv/pdf?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(r.id)).then(function (res) {
+        if (!res || !res.ok) { if (pw) pw.close(); return flash((res && res.error) || 'Could not make the PDF.', true); }
+        var bin = atob(res.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+        if (pw) { pw.location.href = url; return; }
+        var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Invoice.pdf'; document.body.appendChild(dl); dl.click(); dl.remove();   // no new tab allowed: save the file instead
+      });
+    }
     if (a === 'signlink') return call('GET', 'co/test-signing-link?id=' + encodeURIComponent(r.id)).then(function (res) {   // test documents only; the server refuses live ones and non owner/office roles
       if (!res || !res.ok) return flash((res && res.error) || 'Could not get the signing page.', true);
       if (!res.links || !res.links.length) return flash('No test signing link for this change order. Live ones are emailed to the signer.', true);
