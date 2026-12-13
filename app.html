@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612122500', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612130640', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -978,7 +978,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612122500";
+(function(){var BUILD="202612130640";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2008,7 +2008,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     rows = rows.map(function (r) { if (!r.email) { var m = ow.filter(function (o) { return o.name && o.name.toLowerCase() === r.name.toLowerCase(); })[0]; if (m) r = { name: r.name, email: m.email, phone: r.phone }; } return r; });
     ow.forEach(function (o) { if (o.email && !rows.some(function (r) { return r.email.toLowerCase() === o.email.toLowerCase() || r.name.toLowerCase() === (o.name || '').toLowerCase(); })) rows.push({ name: o.name, email: o.email, phone: '' }); });
     rows = rows.slice(0, 5); rows.push({ name: '', email: '', phone: '' });
-    var one = function (i, r) { return '<div class="jd-g" data-clrow="' + i + '"><label class="jd-f"><span>' + (i === 0 ? 'Client name' : 'Name') + '</span><input id="jd-cn' + i + '" value="' + esc(r.name) + '" autocomplete="off"></label><label class="jd-f"><span>Email</span><input id="jd-ce' + i + '" type="email" value="' + esc(r.email) + '" autocomplete="off"></label><label class="jd-f"><span>Phone</span><input id="jd-cp' + i + '" type="tel" value="' + esc(r.phone) + '" autocomplete="off"></label></div>'; };
+    var pp = (S.jdPeople || {})[j && j.id] || [], seen = {}, nm = function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var fmtD = function (iso) { try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
+    var badge = function (i, r) { if (!r.name && !r.email) return ''; var key = nm(r.name) || String(r.email).toLowerCase(); if (seen[key]) return ''; seen[key] = 1;   // one status per person, even with two addresses
+      var m = pp.filter(function (x) { return nm(x.name) === key || (r.email && (x.emails || []).indexOf(String(r.email).toLowerCase()) >= 0); })[0] || {}, mails = (m.emails && m.emails.length > 1) ? ' (' + m.emails.join(', ') + ')' : '';
+      var hasMail = rows.some(function (x) { return (nm(x.name) || String(x.email).toLowerCase()) === key && x.email; });
+      var t = m.active_since ? 'Active since ' + fmtD(m.active_since) : m.invited_at ? 'Invited ' + fmtD(m.invited_at) + ', not signed in yet' : 'Not invited yet';
+      return '<div class="jd-pi" data-clstatus="' + i + '"><span class="dk-src">Portal access: ' + esc(t + mails) + '</span>' + (m.active_since || !j || !j.id ? '' : ' <button type="button" class="dk-chip" data-askbf="send the portal invite for job ' + esc(j.id) + ' to ' + esc(r.name || r.email) + '"' + (hasMail ? '' : ' disabled title="Add an email first"') + '>' + (m.invited_at ? 'Resend invite' : 'Send invite') + '</button>') + '</div>'; };
+    var one = function (i, r) { return '<div class="jd-g" data-clrow="' + i + '"><label class="jd-f"><span>' + (i === 0 ? 'Client name' : 'Name') + '</span><input id="jd-cn' + i + '" value="' + esc(r.name) + '" autocomplete="off"></label><label class="jd-f"><span>Email</span><input id="jd-ce' + i + '" type="email" value="' + esc(r.email) + '" autocomplete="off"></label><label class="jd-f"><span>Phone</span><input id="jd-cp' + i + '" type="tel" value="' + esc(r.phone) + '" autocomplete="off"></label>' + badge(i, r) + '</div>'; };
     return '<h3>Clients</h3>' + rows.map(function (r, i) { return one(i, r); }).join('') + '<p class="dk-src">The last row is empty so you can add another client. Saving puts these people on the client portal for this job. It does not send them an invite.</p>';
   }
   function jobEditHtml(j) {
@@ -2125,6 +2132,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-layout]'))) { try { localStorage.setItem('dk-layout', b.getAttribute('data-layout')); } catch (e2) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
+    if ((b = e.target.closest('div.dk-bt-r')) && !e.target.closest('a,button') && b.closest('.dk-bt')) { var vb = b.closest('.dk-bt').querySelector('[data-pg]'); if (vb) { vb.click(); return; } }   /* QA 12/13: phone Home rows looked tappable and did nothing; a row now opens its card's "View ..." page */
     if ((b = e.target.closest('[data-htab]'))) { S.htab = b.getAttribute('data-htab'); render(); return; }
     if ((b = e.target.closest('[data-fab]'))) { S.fab = !S.fab; render(); return; }
     if ((b = e.target.closest('[data-billrcpt]'))) { S.fab = false; render(); if (window.showTab) window.showTab('chat'); setTimeout(function () { var pl = document.getElementById('plus'); if (pl && document.getElementById('plusMenu').hidden) pl.click(); }, 250); return; }
@@ -2166,7 +2174,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-pickjob]'))) { S.view = b.getAttribute('data-pickjob'); remember(S.view); render(); window.scrollTo({ top: 0 }); return; }
     if ((b = e.target.closest('[data-lead]'))) { toast('Leads open in their own page. Coming next.'); return; }
     if ((b = e.target.closest('[data-snall]'))) { S.snAll = !S.snAll; render(); return; }
-    if ((b = e.target.closest('[data-jdedit]'))) { S.jdEdit = b.getAttribute('data-jdedit'); render(); var jeid = S.jdEdit; fetch(S.base + '/api/dash/jobdetails?job=' + encodeURIComponent(jeid), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok && Array.isArray(d.owners) && d.owners.length) { S.jdOwners = S.jdOwners || {}; S.jdOwners[jeid] = d.owners; if (S.jdEdit === jeid && Array.prototype.every.call(document.querySelectorAll('#dk-jdedit input'), function (el) { return el.value === el.defaultValue; })) render(); } }).catch(function () { }); return; }
+    if ((b = e.target.closest('[data-jdedit]'))) { S.jdEdit = b.getAttribute('data-jdedit'); render(); var jeid = S.jdEdit; fetch(S.base + '/api/dash/jobdetails?job=' + encodeURIComponent(jeid), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok && Array.isArray(d.owners) && d.owners.length) { S.jdOwners = S.jdOwners || {}; S.jdOwners[jeid] = d.owners; S.jdPeople = S.jdPeople || {}; S.jdPeople[jeid] = d.people || []; if (S.jdEdit === jeid && Array.prototype.every.call(document.querySelectorAll('#dk-jdedit input'), function (el) { return el.value === el.defaultValue; })) render(); } }).catch(function () { }); return; }
     if (e.target.closest('[data-jdcancel]')) { S.jdEdit = ''; render(); return; }
     if ((b = e.target.closest('[data-jdsave]'))) {
       var jid = b.getAttribute('data-jdsave'), jb = job(jid), g = function (k) { return ((document.getElementById('jd-' + k) || {}).value || '').trim(); }, ch = function (k) { var el = document.getElementById('jd-' + k); return !!el && el.value !== (el.tagName === 'SELECT' ? el.getAttribute('data-o') : el.defaultValue); };
@@ -2267,6 +2275,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (e.target.closest('[data-mcancel]')) { S.mc = null; render(); return; }
     if ((b = e.target.closest('[data-msend]'))) { sendThreadMsg(b.getAttribute('data-msend'), b); return; }
     if (e.target.closest('[data-todo]')) { closeDlg(); if (window.showTab) window.showTab('todo'); return; }
+    if ((b = e.target.closest('[data-askbf]'))) { e.preventDefault(); closeDlg(); if (window.chatAsk) window.chatAsk(b.getAttribute('data-askbf')); return; }
     if ((b = e.target.closest('[data-say]'))) { var sy = b.getAttribute('data-say'), sm = /^Add a (daily log|site note) to (.+): $/.exec(sy); if (sm && window.bfOpenForm) { var sj = (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return j.name === sm[2]; })[0]; if (sj) { window.bfOpenForm(sm[1] === 'daily log' ? 'dailylog' : 'sitenote', sj.id, sj.name); return; } } if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
     if (e.target.closest('[data-add]')) { var f = $('dash-addd'); if (!S.cal) { toast('The company calendar isn’t connected yet.'); return; } f.hidden = !f.hidden; if (!f.hidden) { f.date.value = DATA.today; f.title.focus(); } return; }
     if (e.target.closest('[data-addx]')) { $('dash-addd').hidden = true; return; }
@@ -2848,18 +2857,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612122225">
+<link rel="stylesheet" href="finance.css?v=202612130559">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612122225"></script>
+<script src="auth.js?v=202612130559"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612121600"></script>
+<script src="phoneshell.js?v=202612130559"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612122500"></script>
-<script src="finance.js?v=202612122500"></script>
+<script src="entry-confirm.js?v=202612130640"></script>
+<script src="finance.js?v=202612130640"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2909,6 +2918,7 @@ window.dashJobMounted = function (el, job) {
     if (type === 'dailylog' && !card.date) card.date = window.bfLocalToday();
     hist.push({ role: 'assistant', text: 'Fill this in and press the green button to save.', card: card }); save(); show('chat'); redraw();
   };
+  window.chatAsk = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); $('f').requestSubmit(); };   // a button that asks Ask BF right away (e.g. Send portal invite): the card still waits for Approve
   window.chatDraft = function (text) { show('chat'); box.value = String(text || ''); box.dispatchEvent(new Event('input')); box.focus(); }; // e.g. "Message Jaime" from the Dashboard
   $('tabChat').onclick = function () { show('chat'); };
   $('tabTodo').onclick = function () { show('todo'); };
@@ -3600,9 +3610,17 @@ window.dashJobMounted = function (el, job) {
     }
   };
   ACT.invitesent = { send: function (v, c) { return invPost('/cancel', { id: c.id }).then(function (r) { if (r.error) throw new Error(r.error); return 'Canceled. A cancel notice went to everyone.'; }); } };
+  ACT.cosend = {   // send a change order to the client (Ask BF): only after Send; finance refuses a second send, so one tap by Kyle, Mary or Sam is the only send.
+    send: function (v, c) {
+      return finPost('co/act', { job: c.job, id: c.id, action: 'send' }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'The change order was NOT sent.');
+        return 'Change order ' + c.number + ' sent to ' + ((c.to || []).join(', ') || 'the client') + '.';
+      });
+    }
+  };
   ACT.invoicesend = {   // resend an invoice (Ask BF or the Financial screen): sends the invoice email to the client ONLY after Send. An invoice that was kept internal is released and sent in the same step (dates unchanged).
     send: function (v, c) {
-      return finPost('inv/act', { job: c.job, id: c.id, action: 'send', release: c.internal === true }).then(function (r) {
+      return finPost('inv/act', { job: c.job, id: c.id, action: 'send', release: c.internal === true, subject: (v.subject && v.subject !== c.subject) ? v.subject : '', message: (v.message && v.message !== (c.message || c.body)) ? v.message : '' }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'The invoice was NOT sent.');
         return 'Invoice ' + c.number + ' sent to ' + ((c.to || []).join(', ') || 'the client') + '.';
       });
@@ -3610,7 +3628,7 @@ window.dashJobMounted = function (el, job) {
   };
   ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
     send: function (v, c) {
-      return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '' }) })
+      return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '', person: c.person || '' }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r.ok) throw new Error(r.error || 'The invite did not go out. Nothing was sent.');
           return 'Portal invites sent for ' + (c.jobName || c.job) + ': ' + r.sent + ' of ' + r.total + ' delivered' + (r.held ? ', ' + r.held + ' held (not on the approved list)' : '') + '. The job is now live for its clients.';
@@ -4051,7 +4069,7 @@ window.dashJobMounted = function (el, job) {
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
   // Never because a reply says "completed", and never from a card that only saved or drafted something else (daily log, to-do, schedule change...): those leave the To-do open with its own Done button.
-  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, invoicesend: 1 };
+  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, invoicesend: 1, cosend: 1 };
   function closeTodoOnSend(msg) { if (!msg || !msg.todo || !msg.card || !CLOSE_ON_SEND[msg.card.type]) return false; try { act(msg.todo, 'done'); } catch (e) { } return true; }
   window.__bfCloseTodoOnSend = closeTodoOnSend;
   function drawCard(host, msg) {
