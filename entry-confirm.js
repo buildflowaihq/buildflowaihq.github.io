@@ -55,6 +55,7 @@
       review: 'full', area: 'Client portal', noun: 'Portal invite', verb: 'Invite', confirm: 'Approve and send invites', twoStep: true, clientTab: true, effectsHead: 'When you approve this',
       fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'to', l: 'Sent to', v: (c.owners || []).map(function (o) { return o.name + ' <' + o.email + '>'; }).join('\n'), area: 1, ro: 1 }, { k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'note', l: 'Add a note to the email (optional)', v: c.note || '', area: 1 }]; },
       effects: function (c, v) { var n = (c.owners || []).length; return ['Emails ' + n + ' client' + (n === 1 ? '' : 's') + ' the link to sign in to their portal (see the tab “What the client sees” for the full email).', c.live ? 'The job is already live for its clients.' : 'Marks ' + esc(c.jobName || c.job) + ' live for its clients. Portal emails only reach live jobs.', 'They sign in with a one-time code sent to their email. No password.']; },
+      clientRaw: function (c, v) { var em = c.emails || []; if (!em.length || !em[0].html) return ''; var note = String((v && v.note) || '').trim(); return em.map(function (e) { return '<div style="margin:0 0 14px"><p class="m" style="margin:0 0 4px;color:#9aa;font-size:12px">To: ' + esc(e.name ? e.name + ' <' + e.to + '>' : e.to) + '</p>' + (note ? '<p style="margin:0 0 6px;font-size:12px;color:#9aa">Your note is added above the button when it is sent: ' + esc(note) + '</p>' : '') + '<iframe sandbox="" title="Email to ' + esc(e.name || e.to) + '" style="width:100%;height:440px;border:1px solid #ccc;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + e.html) + '"></iframe></div>'; }).join(''); },
       client: function (c, v) { var body = String(c.body || ''), note = String((v && v.note) || '').trim(); if (note) body = body.replace(/Open it here:/, note + '\n\nOpen it here:'); var link = String(c.link || ''); var h = esc(body); if (link) h = h.split(esc(link)).join('<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link) + '</a>'); return '<p class="m">To: ' + esc((c.owners || []).map(function (o) { return o.email; }).join(', ')) + '</p><h4>' + esc(c.subject) + '</h4><p style="white-space:pre-wrap">' + h + '</p>'; }
     },
     invoicesend: {
@@ -238,7 +239,9 @@
       h += '<div class="bfc-body">';
       if (tab === 'client' && T.client) {
         var b = cfg.brand || {};
-        h += '<div class="bfc-cl"><div class="lh">' + esc(b.name || '') + '</div>' + T.client(card, vals, cfg) + '</div><p class="bfc-note" style="margin:8px 0 0">This is what the client sees, with the company’s own look. Switch back to Details to change it.</p>';
+        var raw = T.clientRaw ? T.clientRaw(card, vals, cfg) : '';   // the real email, one box per person, white like the email itself (no app styling around it)
+        if (raw) h += raw + '<p class="bfc-note" style="margin:8px 0 0">This is each email exactly as it is sent, one email per person. Switch back to Details to change the note.</p>';
+        else h += '<div class="bfc-cl"><div class="lh">' + esc(b.name || '') + '</div>' + T.client(card, vals, cfg) + '</div><p class="bfc-note" style="margin:8px 0 0">This is what the client sees, with the company’s own look. Switch back to Details to change it.</p>';
       } else {
         h += '<div class="bfc-grid">';
         fields.forEach(function (f) {
