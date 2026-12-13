@@ -425,7 +425,7 @@
     if (k === 'inv' && r.qb) h += '<p class="dk-m">QuickBooks: ' + (r.qb.status === 'synced' ? 'synced' + (r.qb.qbo_id ? ' (#' + esc(r.qb.qbo_id) + ')' : '') : r.qb.status === 'ready' ? 'ready to sync later (not connected yet)' : 'not ready until sent') + '</p>';
     if (S.review) h += reviewBox();
     h += '<details class="fold sub"><summary><h3>History</h3></summary><ul class="bf-hist">' + (r.events || []).slice().reverse().map(function (e) { return '<li><time>' + ftime(e.at) + '</time> <b>' + esc(e.who) + '</b> ' + esc(e.what) + '</li>'; }).join('') + '</ul></details>';
-    if (!S.ed.isNew) h += (k === 'inv' || k === 'co') ? cmPanel(k, r) : commentsBox(r);
+    if (!S.ed.isNew) h += (k === 'inv' || k === 'co' || k === 'cm') ? cmPanel(k, r) : commentsBox(r);
     if (k === 'inv' && !locked && r.status !== 'draft') {   // 12/12 (Michael, same as Buildertrend): a sent invoice's title, dates, amount, lines, tax and retainage are locked for everyone; notes, description and the client's name and email still save
       var head = h.slice(0, hForm), rest = h.slice(hForm);
       rest = rest.replace(/data-f="(title|invoice_date|terms|due_date|mode|flat_amount|tax_pct|retainage_pct)"/g, 'data-f="$1" disabled').replace(/<table class="bf-lines">[\s\S]*?<\/table>/, function (t) { return t.replace(/<(input|select|textarea|button)\b/g, '<$1 disabled'); });
@@ -442,7 +442,7 @@
     refreshTotals();
   }
   // BT-style comments side panel for an invoice or change order: Internal (team only) and Clients (the client's own conversation on this item, same as the portal).
-  var CMS = {}, CM_PORTAL = 'https://kdb-portal.mekovacs22.workers.dev', CM_TYPE = { inv: 'invoice', co: 'changeorder' };
+  var CMS = {}, CM_PORTAL = 'https://kdb-portal.mekovacs22.workers.dev', CM_TYPE = { inv: 'invoice', co: 'changeorder', cm: 'creditmemo' };
   function cmCall(method, path, body) {
     return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { return { ok: false, error: 'Could not reach the client portal.' }; });
@@ -462,8 +462,9 @@
   }
   function cmLoad(st, k, r) {
     if (st.busy) return; st.busy = true;
-    cmJobId().then(function (pj) { st.pj = pj; return cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(pj) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)); }).then(function (d) { st.busy = false; st.data = d; if (S.ed && S.ed.rec && S.ed.rec.id === r.id) drawEditor(); });
+    cmJobId().then(function (pj) { st.pj = pj; return cmCall('GET', '/api/app/item-comments?job=' + encodeURIComponent(pj) + '&type=' + CM_TYPE[k] + '&ref=' + encodeURIComponent(r.number || r.id)); }).then(function (d) { st.busy = false; st.data = d; if (S.ed ? (S.ed.rec && S.ed.rec.id === r.id) : k === 'cm') redrawCmp(); });
   }
+  function redrawCmp() { if (S.ed) drawEditor(); else draw(); }
   function cmPanel(k, r) {
     var key = k + '|' + r.id, st = CMS[key] || (CMS[key] = { tab: 'clients' });
     if (!st.data) cmLoad(st, k, r);
@@ -471,23 +472,23 @@
     var tabs = '<div class="bf-btabs"><button class="bf-btab" type="button" data-bf-cmtab="clients" data-cmk="' + key + '" aria-selected="' + (st.tab === 'clients') + '">Clients <span>' + cl.length + '</span></button><button class="bf-btab" type="button" data-bf-cmtab="internal" data-cmk="' + key + '" aria-selected="' + (st.tab === 'internal') + '">Internal <span>' + intl.length + '</span></button></div>';
     var body;
     if (st.tab === 'internal') body = '<p class="dk-m">Only your team sees these.</p>' + (intl.length ? '<ul class="bf-hist">' + intl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No internal comments yet.</p>') +
-      '<form class="bf-form bf-inline" data-bf-comment><input name="text" placeholder="Add an internal comment" required><button class="bf-btn alt" type="submit">Send</button></form>';
+      '<form class="bf-form bf-inline" data-bf-comment data-ck="' + k + '" data-cid="' + esc(r.id) + '"><input name="text" placeholder="Add an internal comment" required><button class="bf-btn alt" type="submit">Send</button></form>';
     else if (r.status === 'draft') body = '<p class="dk-empty">Not sent to the client yet. Once it is sent, their comments on it show here.</p>';
     else if (!st.data) body = '<p class="dk-empty">Loading the client conversation…</p>';
     else if (!st.data.ok) body = '<p class="bf-warn">' + esc(st.data.error || 'Could not load the client comments.') + '</p>';
     else if (!st.data.found) body = '<p class="dk-empty">This is not on the client portal yet, so there is no client conversation.</p>';
     else body = '<p class="dk-m">Visible to the client and your team.</p>' + (cl.length ? '<ul class="bf-hist">' + cl.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.from) + (c.by_client ? '' : ' (team)') + '</b> ' + esc(c.body) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments from the client yet.</p>') +
-      '<form class="bf-form bf-inline" data-bf-clcm="' + key + '"><input name="text" placeholder="Reply to the client on this ' + (k === 'inv' ? 'invoice' : 'change order') + '" required><button class="bf-btn" type="submit">Send</button></form>';
+      '<form class="bf-form bf-inline" data-bf-clcm="' + key + '"><input name="text" placeholder="Reply to the client on this ' + (k === 'inv' ? 'invoice' : k === 'cm' ? 'credit memo' : 'change order') + '" required><button class="bf-btn" type="submit">Send</button></form>';
     return '<aside class="bf-cmside"><h4>Comments</h4>' + tabs + body + '</aside>';
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-bf-cmtab]'); if (!t) return;
-    var st = CMS[t.getAttribute('data-cmk')]; if (st) { st.tab = t.getAttribute('data-bf-cmtab'); if (S.ed) drawEditor(); }
+    var st = CMS[t.getAttribute('data-cmk')]; if (st) { st.tab = t.getAttribute('data-bf-cmtab'); redrawCmp(); }
   });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!f || !f.getAttribute || !f.getAttribute('data-bf-clcm')) return;
     e.preventDefault(); var st = CMS[f.getAttribute('data-bf-clcm')], txt = f.text.value.trim(); if (!st || !st.data || !txt) return;
-    cmCall('POST', '/api/app/comment', { job: st.pj || S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; if (S.ed) drawEditor(); });
+    cmCall('POST', '/api/app/comment', { job: st.pj || S.job.id, text: txt, on: st.data.item_id }).then(function (r) { if (!r.ok) return flash(r.error || 'Could not send.', true); flash('Sent to the client.'); st.data = null; st.busy = false; redrawCmp(); });
   });
   function commentsBox(r) {
     return '<h4>Comments</h4>' + ((r.comments || []).length ? '<ul class="bf-hist">' + r.comments.map(function (c) { return '<li><time>' + ftime(c.at) + '</time> <b>' + esc(c.who) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="dk-empty">No comments yet. These are for your team only.</p>') +
@@ -667,7 +668,7 @@
   function cmTab(d) {
     var l = d.cms || [];
     return cmForm() + '<p class="dk-m">A credit memo lowers what the client owes. Release it and it lowers the job balance the client sees, and goes on the QuickBooks changes list. You can also apply it to one sent invoice (optional). Or tell Ask BF the property, amount and reason.</p>' +
-      (l.length ? l.map(function (c) { return '<div class="bf-card"><b>' + esc(c.number + ' ' + c.title) + '</b> ' + pill(c.status === 'void' ? 'Void' : c.status === 'awaiting_ok' ? 'Waiting for OK \u00b7 ' + money(c.amount) : c.status === 'draft' ? 'Draft \u00b7 Not released \u00b7 ' + money(c.amount) : money(c.remaining) + ' left of ' + money(c.amount)) + (c.client_visible === false ? ' ' + pill('Internal only') : '') + (c.reason ? '<div class="dk-m">' + esc(c.reason) + '</div>' : '') + (c.applied || []).map(function (a) { return '<div class="dk-m">Applied ' + money(a.amount) + ' to ' + esc(a.inv_number) + ' · <button class="link" data-bf-x2="cm:unapply:' + esc(c.id) + ':' + esc(a.id) + '">Remove</button></div>'; }).join('') + cmAtt(c) + (c.status === 'draft' ? '<button class="bf-btn" data-bf-x2="cm:release:' + esc(c.id) + '">Release</button>' : '') + (c.status === 'issued' && c.client_visible !== false && S.cfg && S.cfg.can_release_invoice && S.cfg.switches && S.cfg.switches.credit_email ? (c.emailed_at ? '<div class="dk-m">Emailed to the client (' + esc(c.emailed_to || '') + ').</div>' : '') + '<button class="bf-btn alt" type="button" data-bf-cmmail="' + esc(c.id) + (c.emailed_at ? ':again' : '') + '">' + (c.emailed_at ? 'Resend to client' : 'Email to client') + '</button>' : '') + (c.status === 'awaiting_ok' ? '<div class="dk-m">From an approved deductive change order. It comes off the next draw invoice once approved.</div><button class="bf-btn" data-bf-x2="cm:approve:' + esc(c.id) + '">Approve credit</button>' : '') + (c.status !== 'void' && c.status !== 'awaiting_ok' && c.status !== 'draft' && c.remaining > 0.004 ? '<form class="bf-form bf-inline" data-bf-apply="cm:' + esc(c.id) + '">' + invSelect(d) + '<input name="amount" inputmode="decimal" value="' + c.remaining + '"><button class="bf-btn alt" type="submit">Apply to invoice</button></form>' : '') + (c.status !== 'void' && !(c.applied || []).length ? '<button class="link" data-bf-x2="cm:void:' + esc(c.id) + '">Void</button> <button class="link" data-bf-x2="cm:delete:' + esc(c.id) + '">Delete</button>' : '') + '</div>'; }).join('') : '<p class="dk-empty">No credit memos.</p>');
+      (l.length ? l.map(function (c) { return '<div class="bf-card"><b>' + esc(c.number + ' ' + c.title) + '</b> ' + pill(c.status === 'void' ? 'Void' : c.status === 'awaiting_ok' ? 'Waiting for OK \u00b7 ' + money(c.amount) : c.status === 'draft' ? 'Draft \u00b7 Not released \u00b7 ' + money(c.amount) : money(c.remaining) + ' left of ' + money(c.amount)) + (c.client_visible === false ? ' ' + pill('Internal only') : '') + (c.reason ? '<div class="dk-m">' + esc(c.reason) + '</div>' : '') + (c.applied || []).map(function (a) { return '<div class="dk-m">Applied ' + money(a.amount) + ' to ' + esc(a.inv_number) + ' · <button class="link" data-bf-x2="cm:unapply:' + esc(c.id) + ':' + esc(a.id) + '">Remove</button></div>'; }).join('') + cmAtt(c) + (c.status !== 'void' ? '<div><button class="link" type="button" data-bf-cmcom="' + esc(c.id) + '">' + (S.cmcom && S.cmcom[c.id] ? 'Hide comments' : 'Comments') + '</button></div>' + (S.cmcom && S.cmcom[c.id] ? cmPanel('cm', c) : '') : '') + (c.status === 'draft' ? '<button class="bf-btn" data-bf-x2="cm:release:' + esc(c.id) + '">Release</button>' : '') + (c.status === 'issued' && c.client_visible !== false && S.cfg && S.cfg.can_release_invoice && S.cfg.switches && S.cfg.switches.credit_email ? (c.emailed_at ? '<div class="dk-m">Emailed to the client (' + esc(c.emailed_to || '') + ').</div>' : '') + '<button class="bf-btn alt" type="button" data-bf-cmmail="' + esc(c.id) + (c.emailed_at ? ':again' : '') + '">' + (c.emailed_at ? 'Resend to client' : 'Email to client') + '</button>' : '') + (c.status === 'awaiting_ok' ? '<div class="dk-m">From an approved deductive change order. It comes off the next draw invoice once approved.</div><button class="bf-btn" data-bf-x2="cm:approve:' + esc(c.id) + '">Approve credit</button>' : '') + (c.status !== 'void' && c.status !== 'awaiting_ok' && c.status !== 'draft' && c.remaining > 0.004 ? '<form class="bf-form bf-inline" data-bf-apply="cm:' + esc(c.id) + '">' + invSelect(d) + '<input name="amount" inputmode="decimal" value="' + c.remaining + '"><button class="bf-btn alt" type="submit">Apply to invoice</button></form>' : '') + (c.status !== 'void' && !(c.applied || []).length ? '<button class="link" data-bf-x2="cm:void:' + esc(c.id) + '">Void</button> <button class="link" data-bf-x2="cm:delete:' + esc(c.id) + '">Delete</button>' : '') + '</div>'; }).join('') : '<p class="dk-empty">No credit memos.</p>');
   }
   function depTab(d) {
     var l = d.deps || [];
@@ -688,6 +689,7 @@
     if (t.closest('[data-bf-askcm]')) { var af = t.closest('form'), amt0 = af && af.amount && af.amount.value ? String(af.amount.value).trim() : (af ? String(cmRead(af).reduce(function (a, x) { return a + x.amount; }, 0) || '') : ''), why0 = af && af.reason && af.reason.value ? String(af.reason.value).trim() : ''; if (window.chatDraft) window.chatDraft('Issue a credit memo for ' + (amt0 ? '$' + amt0.replace(/^\$/, '') : '$') + ' on ' + (S.job.name || S.job.id) + (why0 ? (/^(because|for|due to)\b/i.test(why0) ? ' ' : ' because ') + why0 : ' because ')); return true; }   // opens Ask BF with the sentence started; Ask BF drafts the review screen
     if ((b = t.closest('[data-bf-creditoffer]'))) { var oid = b.dataset.bfCreditoffer; if (!confirm('Apply the open credit to this invoice? It covers the rest of what is owed.')) return true; b.disabled = true; call('POST', 'cm/apply-open', { job: S.job.id, inv_id: oid, action: 'apply_open' }).then(function (r) { b.disabled = false; if (!r.ok) return flash(r.error, true); flash(r.held ? 'Sent to Kyle or Mary for OK.' : 'Credit applied.'); load(); }); return true; }
     if ((b = t.closest('[data-bf-cmmail]'))) { var mq = b.dataset.bfCmmail.split(':'); b.disabled = true; call('GET', 'cm/email-preview?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(mq[0])).then(function (pv) { if (!pv.ok) { b.disabled = false; return flash(pv.error, true); } if (!(pv.to || []).length) { b.disabled = false; return flash("Add the client's email first.", true); } if (!confirm((mq[1] ? 'Send this credit memo to the client again?\n\n' : 'Email this credit memo to the client?\n\n') + 'To: ' + pv.to.join(', ') + '\n' + pv.card.greeting + ' ' + pv.card.intro + ' Credit ' + pv.card.amount[1])) { b.disabled = false; return; } call('POST', 'cm/email-send', { job: S.job.id, id: mq[0], again: !!mq[1] }).then(function (r) { b.disabled = false; if (!r.ok) return flash(r.error, true); flash('Emailed to ' + r.sent_to.join(', ') + '.'); load(); }); }); return true; }
+    if ((b = t.closest('[data-bf-cmcom]'))) { var cid = b.getAttribute('data-bf-cmcom'); S.cmcom = S.cmcom || {}; S.cmcom[cid] = !S.cmcom[cid]; draw(); return true; }
     if ((b = t.closest('[data-bf-cmfdel]'))) { var cq = b.dataset.bfCmfdel.split(':'); if (!confirm('Remove this file?')) return true; call('POST', 'file/delete', { job: S.job.id, kind: 'cm', id: cq[0], file_id: cq[1] }).then(function (r) { if (!r.ok) return flash(r.error, true); load(); }); return true; }
     if ((b = t.closest('[data-bf-x2]'))) {
       var p = b.dataset.bfX2.split(':'), body = { job: S.job.id, id: p[2], action: p[1] }; if (p[3]) body.applied_id = p[3];
@@ -810,7 +812,7 @@
       var proofs = f.proof && f.proof.files && f.proof.files.length ? [].slice.call(f.proof.files) : [], ed0 = S.ed;
       actCall(S.ed.kind, kind, body).then(function (res) { if (!res) return; if (kind === 'bill' && proofs.length) { afterAct(res, 'Bill recorded. Attaching proof of payment…'); attachFiles(proofs, undefined, 'post'); } else afterAct(res, (kind === 'bill' ? 'Bill' : 'Payment') + ' recorded.'); }); return;
     }
-    if (f.hasAttribute('data-bf-comment')) { e.preventDefault(); var ed2 = S.ed; call('POST', 'comment/add', { job: S.job.id, kind: ed2.kind, id: ed2.rec.id, text: f.text.value }).then(function (r) { if (!r.ok) return flash(r.error, true); ed2.rec.comments = r.comments; drawEditor(); }); return; }
+    if (f.hasAttribute('data-bf-comment')) { e.preventDefault(); var ed2 = S.ed || { kind: f.getAttribute('data-ck'), rec: ((S.data && S.data.cms) || []).filter(function (x) { return x.id === f.getAttribute('data-cid'); })[0] || { id: f.getAttribute('data-cid') } }; call('POST', 'comment/add', { job: S.job.id, kind: ed2.kind, id: ed2.rec.id, text: f.text.value }).then(function (r) { if (!r.ok) return flash(r.error, true); ed2.rec.comments = r.comments; redrawCmp(); }); return; }
     if (f.hasAttribute('data-bf-form')) e.preventDefault();
   }
   function openText(title, text, note) {
