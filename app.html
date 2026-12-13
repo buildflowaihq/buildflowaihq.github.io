@@ -3700,6 +3700,28 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.creditmemo = {   // credit memo pop-up: a credit to the client for removed work or materials. A non-approver's request waits for Kyle or Mary's OK (money gate); once issued it lowers the job balance
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the credit amount.'));
+      if (!String(v.reason || '').trim()) return Promise.reject(new Error('Add the reason: what work or materials were removed.'));
+      return finPost('cm/save', { job: c.job, amount: amt, reason: String(v.reason).trim(), client_visible: true }).then(function (r) {
+        if (r.pending) return 'Sent to Kyle or Mary for OK (' + moneyTxt(amt) + ' credit on ' + (c.jobName || c.job) + '). Nothing has changed until they tap OK. Once OK\u2019d it lowers the job balance.';
+        if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was issued.');
+        var cm = r.cm || {};
+        return 'Issued ' + (cm.number ? 'credit memo ' + cm.number : 'a credit memo') + ' for ' + moneyTxt(amt) + ' on ' + (c.jobName || c.job) + '. It lowers the job balance the client sees.';
+      });
+    }
+  };
+  ACT.creditapply = {   // apply an issued credit memo to a sent invoice (money gate holds a non-approver's request for Kyle or Mary)
+    send: function (v, c) {
+      var amt = Number(v.amount); if (!v.credit || !v.invoice) return Promise.reject(new Error('Pick the credit memo and the invoice.')); if (!(amt > 0)) return Promise.reject(new Error('Add the amount to apply.'));
+      return finPost('cm/act', { job: c.job, id: v.credit, action: 'apply', inv_id: v.invoice, amount: amt }).then(function (r) {
+        if (r.pending) return 'Sent to Kyle or Mary for OK (' + moneyTxt(amt) + ' credit on the invoice). Nothing has changed until they tap OK.';
+        if (!r.ok) throw new Error(r.error || 'That did not apply. Nothing changed.');
+        return 'Applied ' + moneyTxt(amt) + ' of credit memo ' + ((r.cm || {}).number || '') + ' to the invoice. It now shows the credit and a new balance due.';
+      });
+    }
+  };
   ACT.schedbuild = {   // build-schedule pop-up: adds each item to the job's real schedule one by one (stops and says so if one fails)
     send: function (v, c) {
       var items = (c.items || []).filter(function (x) { return x && String(x.title || '').trim(); });
@@ -3769,7 +3791,7 @@ window.dashJobMounted = function (el, job) {
   var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
-  ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
+  ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'creditmemo', 'creditapply', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
     ACT[t] = { send: function (v, c, photos) { var txt = 'CONFIRMED BY ' + me + ' on the preview screen. File this as a DRAFT only (' + t + ') on ' + (c.jobName || c.job) + ': ' + JSON.stringify(v) + '. Do not send anything to a client, sub or vendor and do not move money.'; return fileRequest(txt, []).then(function (d) { return 'Filed as a draft for ' + (c.jobName || c.job) + '. Nothing was sent.' + (d && d.slow ? ' (The tracker is slow right now; it will show up shortly.)' : ''); }); } };
   });
@@ -3956,6 +3978,32 @@ window.dashJobMounted = function (el, job) {
   function drawConfirm(host, msg) {
     var c = msg.card;
     if (c.type === 'po' && c.vendor && !c.vendorEmail && !c._vl && !(msg.edits && msg.edits.vendorEmail)) { c._vl = 1; vendorEmailFor(c.vendor).then(function (em) { if (em) { c.vendorEmail = em; if (msg.edits && !msg.edits.vendorEmail) msg.edits.vendorEmail = em; save(); redraw(); } }); }
+    if (c.type === 'creditmemo' && c.canApprove == null && !c._ck) { c._ck = 1; fetch(FINW + '/api/moneygate/pending', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { if (r && r.ok && r.enabled) return !!r.can_decide; return fetch(FINW + '/api/config', { headers: { Authorization: 'Bearer ' + key } }).then(function (q) { return q.json(); }).then(function (q) { return !!(q && q.ok && q.can_approve); }); }).then(function (v) { c.canApprove = v; save(); redraw(); }).catch(function () { c.canApprove = false; }); }   // owners issue directly; everyone else waits for Kyle or Mary
+    if (c.type === 'creditapply' && c.job && !c._lk) {   // find the job's open credits and sent invoices once, match the numbers as said, prefill the amount
+      c._lk = 1; c.checking = true;
+      fetch(FINW + '/api/job?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        c.checking = false; if (!r.ok) throw new Error(r.error || 'finance');
+        var nn = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+        c.cms = (r.cms || []).filter(function (x) { return x.status === 'issued' && x.remaining > 0.004; }).map(function (x) { return { id: x.id, number: x.number, title: x.title, reason: x.reason, remaining: x.remaining }; });
+        c.invs = (r.invoices || []).filter(function (x) { return x.status !== 'draft' && x.status !== 'void' && x.totals && x.totals.balance > 0.004; }).map(function (x) { return { id: x.id, number: x.number, title: x.title, balance: x.totals.balance }; });
+        var words = function (t) { return String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(the|a|an|credit|memo|credits|invoice|inv|for|to|on|of|and)$/.test(w); }); };
+        var byText = function (list, q, hay) { var qw = words(q); if (!qw.length) return null; var hit = list.filter(function (x) { var hw = words(hay(x)).join(' '); return qw.every(function (w) { return hw.indexOf(w) >= 0; }); }); return hit.length === 1 ? hit[0] : null; };   // a credit or invoice named by its title or reason is preselected only when ONE matches; two or more show the pick list
+        var pick = function (list, q, one, hay) { if (!q) return list.length === 1 ? list[0] : null; return list.filter(function (x) { return nn(x.number) === nn(q); })[0] || byText(list, q, hay); };
+        var cm = pick(c.cms, c.credit, 1, function (x) { return x.title + ' ' + (x.reason || ''); }), iv = pick(c.invs, c.invoice, 1, function (x) { return x.title + ' ' + x.number; });
+        if (cm) c.creditId = cm.id; if (iv) c.invId = iv.id;
+        if (!(c.amount > 0) && cm && iv) c.amount = Math.min(cm.remaining, iv.balance);
+        save(); redraw();
+      }).catch(function (e) { c.checking = false; c.lookupError = 'Could not load the credit memos and invoices (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
+    }
+    if (c.type === 'creditapply' && c.canApprove == null && !c._ck) { c._ck = 1; fetch(FINW + '/api/moneygate/pending', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) { c.canApprove = !!(r && r.ok && r.enabled ? r.can_decide : true); save(); redraw(); }).catch(function () {}); }
+    if (c.type === 'creditmemo' && c.job && (c.line || c.reason) && !c._lk) {   // "credit for the air system, line 11.5": find the matching line(s) in the job's approved contract/estimate and show them on the card, reason prefilled from the line
+      c._lk = 1; c.checking = true;
+      fetch(FINW + '/api/contract/lines?job=' + encodeURIComponent(c.job) + '&q=' + encodeURIComponent(c.line + ' ' + (c.reason || '')), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
+        c.checking = false; if (!r.ok) throw new Error(r.error || 'finance'); c.matches = (r.matches || []).slice(0, 5); c.hasEstimate = !!r.has_estimate;
+        var top = c.matches[0]; if (top) { var tag = top.code + (top.title && top.code.indexOf(top.title) < 0 ? ' ' + top.title : ''); if (c.line && (!c.reason || c.reason.indexOf(top.code) < 0)) c.reason = (c.reason ? c.reason + ' ' : '') + '(line ' + tag + ')'; if (!(c.amount > 0) && top.client_price) c.hintPrice = top.client_price; }   // no amount said: leave it blank and show the line price as a hint, never guess the credit
+        save(); redraw();
+      }).catch(function (e) { c.checking = false; c.lookupError = 'Could not look up the contract line (' + ((e && e.message) || 'finance') + '). You can still type the reason.'; save(); redraw(); });
+    }
     if (c.type === 'budget' && c.job && !c.rows && !c.lookupError && !c._lk) {   // look the job's budget up once, then draw the card with was and now
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
@@ -3976,7 +4024,7 @@ window.dashJobMounted = function (el, job) {
         el.classList.add('bf-seeflash'); if (!scrolled) { scrolled = true; t0 = Date.now(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
       }, 300);
     };
-    var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
+    var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', creditmemo: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
       if (host.querySelector('.bf-see')) return; var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip bf-see'; sb.textContent = 'See it'; sb.style.cssText = 'margin-top:8px;min-height:44px;padding:0 16px';

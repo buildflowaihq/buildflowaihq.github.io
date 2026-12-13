@@ -19,6 +19,7 @@
     "bill": {},
     "payment": {},
     "invoice": {},
+    "creditmemo": {},
     "po": {},
     "budget": {},
     "estimate": {},
