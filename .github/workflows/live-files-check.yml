@@ -1,25 +1,33 @@
-# After every Pages publish: every shipped file must be live at git's size (no empty or short files). One automatic re-run of the publish if not; then it fails loudly (red run + email from GitHub).
+# After every push to main (= a Pages publish, "pages build and deployment") and hourly: every shipped file must be live at git's size (no empty or short files).
+# The publish does not trigger workflow_run for this repo (12/13 it never fired), so this runs on the push itself and waits for the publish to reach the edges.
+# If files are wrong it re-runs the publish ONCE, checks again, then fails loudly (red run + email from GitHub).
 name: live-files-check
 on:
-  workflow_run: { workflows: ['pages build and deployment'], types: [completed] }
+  push: { branches: [main] }
   workflow_dispatch: {}
   schedule: [{ cron: '17 * * * *' }]   # hourly safety net
 permissions: { contents: read, actions: write }
+concurrency: { group: live-files-check, cancel-in-progress: false }
 jobs:
   live-files-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event.workflow_run.head_sha || 'main' }}" }
+        with: { ref: main }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - id: check
-        run: node tools/live-files-check.mjs --wait=420
+      - name: wait for the publish to start, then check
+        id: first
+        run: sleep 45; node tools/live-files-check.mjs --wait=420
         continue-on-error: true
-      - name: one automatic re-run of the publish, then fail loudly
-        if: steps.check.outcome == 'failure'
+      - name: files wrong - re-run the publish once
+        id: rerun
+        if: steps.first.outcome == 'failure'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          RID="${{ github.event.workflow_run.id }}"; ATT="${{ github.event.workflow_run.run_attempt }}"
-          if [ -n "$RID" ] && [ "$ATT" = "1" ]; then gh api -X POST repos/${{ github.repository }}/actions/runs/$RID/rerun && echo "publish re-run started; this check runs again when it finishes"; fi
-          exit 1
+          RID=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=$(git rev-parse HEAD)&per_page=20" --jq '[.workflow_runs[]|select(.name=="pages build and deployment")][0].id')
+          echo "re-running publish run $RID"; gh api -X POST repos/${{ github.repository }}/actions/runs/$RID/rerun || true
+          sleep 120
+      - name: check again after the re-run, fail loudly if still wrong
+        if: steps.first.outcome == 'failure'
+        run: node tools/live-files-check.mjs --wait=480
