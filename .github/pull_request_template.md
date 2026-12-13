@@ -10,6 +10,7 @@
 Dropped functions must be listed above with the reason. Not copying from BT: write "n/a".
 
 ## Checks
+- [ ] Client portal view: does this change anything a client sees (screens, emails, invoices, credits, amounts)? If yes, Michael approved it with a screenshot in the project chat BEFORE merge/deploy (link the approval). If no, write n/a.
 - [ ] READY MEANS (CLAUDE.md): each role ran the button AND the Ask BF wording to the real result; phone + iPad + desktop (Safari/WebKit, untested in-app browsers listed); BT checked per function; side effects listed; money safety checked; report leads with a yes/no table + untested list (N/A for changes no person or client touches)
 - [ ] I read `CLAUDE.md` and the engine system map for what I changed
 - [ ] `node test/guard.mjs` says PASSED (nothing skipped, loosened or deleted)
