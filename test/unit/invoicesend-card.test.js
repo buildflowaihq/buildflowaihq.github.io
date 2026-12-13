@@ -4,11 +4,15 @@ const root = {}; new Function('window', 'document', fs.readFileSync(path.join(__
 const T = root.BFConfirm.types.invoicesend, c = { jobName: 'One St', to: ['a@b.co'], subject: 'Invoice X-1 from Co', message: 'Hello Pat,\n\nHere is your invoice for Roof.', details: 'Invoice ID: X-1\nAmount due: $100.00', number: 'X-1' };
 const f = T.fields(c), by = (k) => f.find((x) => x.k === k);
 assert.ok(!by('subject').ro && !by('message').ro, 'subject and message can be changed'); assert.ok(by('details').ro && by('to').ro, 'details and recipients are fixed');
-const h = T.client(c, { subject: 'Corrected invoice', message: 'Hello Pat,\n\nSorry about the date.' });
-assert.match(h, /Corrected invoice/); assert.match(h, /Sorry about the date/); assert.match(h, /Amount due: \$100\.00/); assert.doesNotMatch(h, /Here is your invoice for Roof/);
 // the client tab shows the real email body the portal drew (white, in a box), not our own cream card, and never the raw link text
-assert.strictEqual(T.clientRaw(c, {}), '', 'no html yet: the plain preview is used');
+assert.strictEqual(T.clientRaw(c, {}), '', 'no html yet: nothing is drawn in its place');
 const raw = T.clientRaw(Object.assign({}, c, { html: '<div bgcolor="#fff">Hello Pat, <a href="https://x">View in client portal</a></div>' }), {});
 assert.match(raw, /<iframe sandbox=""/); assert.match(raw, /srcdoc="/); assert.match(raw, /View in client portal/); assert.doesNotMatch(raw, /Invoice ID: X-1/);
 assert.match(T.clientRaw(Object.assign({}, c, { html: '<p>x</p>' }), { message: 'Changed words' }), /You changed the words/);
+const BT = root.BFConfirm.types;
+assert.strictEqual(BT.cosend.clientRaw({ to: ['a@b.co'], subject: 'S' }), '', 'change order: no server picture, nothing drawn');
+assert.match(BT.cosend.clientRaw({ to: ['a@b.co'], subject: 'Change order X for your approval', html: '<div>real</div>' }), /<iframe sandbox=""[^>]*srcdoc="[^"]*real/);
+assert.match(BT.email.clientRaw({}, { to: 'a@b.co', subject: 'Hi', body: 'Line <b>one</b>' }), /Line &lt;b&gt;one/);
+assert.match(BT.staffinvite.clientRaw({ email: 'a@b.co', subject: 'Invite', body: 'Open it' }), /Open it/);
+['changeorder', 'estimate', 'invoice', 'creditmemo'].forEach(function (k) { assert.ok(!BT[k].clientTab && !BT[k].client, k + ' has no hand-drawn client tab'); });
 console.log('ok invoice send card');
