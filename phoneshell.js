@@ -585,7 +585,7 @@
           gs.map(function (g) { var op = !!moreOpen[g.name]; return '<button type="button" class="ps-row" data-ps-act="grp:' + esc(g.name) + '"><span class="ps-t">' + esc(g.name) + '</span><span class="ps-ch">' + (op ? '&#8964;' : '&rsaquo;') + '</span></button>' + (op ? '<div class="ps-sub">' + lastFirst(g.pages).map(function (p) { return '<button type="button" class="ps-row ps-subrow" data-ps-act="pg:' + esc(p.id) + '"><span class="ps-t">' + esc(p.label) + (p.id === lastFin() ? '<small>Last opened</small>' : '') + '</span></button>'; }).join('') + '</div>' : ''); }).join('') +
           row('todo', 'To-do list', '', 'todo') + row('ask', 'Ask BF', '', 'chat') + (/^(owner|admin|operator|coordinator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('msg', 'Client view', 'What the client sees on their phone', 'clientview') : '') + row('idea', 'Suggest an idea', '', 'idea') + (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('file', 'Desk', 'Owner Desk', 'desk') : '') + (/^(admin|operator)$/.test(String(window.__bfRole || '').toLowerCase()) ? row('dot', 'Bugs', 'Daily bug list', 'bfbugs:bugs') + row('dot', 'All Ask BF questions', 'Every staff question, by day', 'bfbugs:asks') : '') + row('gear', 'Settings', 'Phone view switch', 'settings');
       } else if (more === 'settings') {
-        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p>' +
+        h = '<h3>Settings</h3><label class="ps-sw">Phone view (this device)<input type="checkbox" id="psSw"' + (sess(KEY) === '0' ? '' : ' checked') + '></label><p class="ps-note">Turn off to go back to the old phone layout on this device. Takes effect right away.</p><p class="ps-note" id="psAbout">About: BuildFlow build ' + esc(window.__bfBuild || '') + '</p>' +
           (function () { var pg2 = pages(), r = ''; if (!/^(admin|operator|owner)$/.test(String(window.__bfRole || '').toLowerCase())) return ''; if (pg2.ctint) r += row('dot', 'Staff rights', 'Internal Users: each person\'s access', 'pg:ctint'); if (pg2.finv) r += row('dot', 'Feature switches', 'Invoices: team-wide on/off switches', 'pg:finv'); return r ? '<div class="psp-muted" style="margin:10px 2px 6px">Owner settings</div>' + r : ''; })();
       } else {
         var g = ((window.dashNav && window.dashNav()) || []).filter(function (x) { return x.name === more; })[0];
@@ -674,7 +674,7 @@
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
     setTimeout(sync, 250);
-    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,.bf-modal,.dk-mc')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
+    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,#psPh,.bf-modal,.dk-mc')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
     if (t.id === 'psSw') { if (t.checked) { sess(KEY, null); store(KEY, '1'); } else sess(KEY, '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
     if (t.closest('#psMic')) { e.preventDefault(); act('mic'); return; }

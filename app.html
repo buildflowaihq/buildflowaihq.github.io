@@ -80,6 +80,7 @@
       if (buf.length) timer = setTimeout(flush, 5000);
     } catch (e) { }
   };
+  window.__bfBuild = BUILD;
   var push = function (ev, soon) { try { ev.t = new Date().toISOString(); ev.build = BUILD; if (buf.length < 200) buf.push(ev); if (!timer || soon) { if (timer) clearTimeout(timer); timer = setTimeout(flush, soon ? 4000 : 45000); } } catch (e) { } };
   var report = function (kind, msg, path, status) {
     try {
@@ -2172,7 +2173,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     if ((b = e.target.closest('a[data-pview]'))) {   /* a picture filed from the app (kept on the job's client page): the link needs the person's sign-in, so fetch it and open the picture */
       e.preventDefault(); var ios = window.bfIsIOS && window.bfIsIOS(), pw = ios ? null : window.open('', '_blank'), pu = b.getAttribute('href');
-      fetch(pu, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { var u = URL.createObjectURL(bl); if (pw) pw.location = u; else if (window.bfOpenCard) window.bfOpenCard(u, 'Picture ready'); else window.location = u; }).catch(function () { if (pw) pw.close(); toast('The picture did not open. Try again.'); });
+      fetch(pu, { headers: { Authorization: 'Bearer ' + S.key }, cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) { var u = URL.createObjectURL(bl); if (pw) pw.location = u; else if (/^image\//.test(bl.type || '') && window.bfViewPicture) window.bfViewPicture(u); else if (window.bfOpenCard) window.bfOpenCard(u, 'Picture ready'); else window.location = u; }).catch(function () { if (pw) pw.close(); toast('The picture did not open. Try again.'); });
       return;
     }
     if ((b = e.target.closest('[data-hidphotos]'))) {   /* photos on this job the client cannot see yet, each with a Show button (the portal's one-photo switch) */
@@ -2943,9 +2944,24 @@ window.dashJobMounted = function (el, job) {
     }).join('\n');
   }
   function printPrep(title, text, when) {
-    var w = window.open('', '_blank');
-    if (!w) { alert('Allow pop-ups for this page to open the prep sheet.'); return; }
-    w.document.write(prepDoc(title, text, when)); w.document.close();
+    var ios = window.bfIsIOS && window.bfIsIOS(), w = ios ? null : window.open('', '_blank');
+    if (w) { w.document.write(prepDoc(title, text, when)); w.document.close(); return; }
+    // iPhone/iPad (and any browser that blocks pop-ups) quietly ignore a new window: show the sheet on top of the app instead, with Close and Print
+    var old = document.getElementById('bf-prepov'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'bf-prepov'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#F2EBDD;display:flex;flex-direction:column';
+    o.innerHTML = '<div style="display:flex;gap:10px;padding:10px 12px;background:#00280F"><button type="button" data-x style="min-height:44px;padding:0 16px;border-radius:12px;border:0;font:600 15px system-ui;background:#F2EBDD;color:#00280F">Close</button><button type="button" data-p style="min-height:44px;padding:0 16px;border-radius:12px;border:0;font:600 15px system-ui;background:#E9C97A;color:#00280F;margin-left:auto">Print / Save as PDF</button></div><iframe title="Prep sheet" style="flex:1;border:0;width:100%"></iframe>';
+    var fr = o.querySelector('iframe'); fr.srcdoc = prepDoc(title, text, when).replace(/<div class="bar">.*?<\/div>/, '');
+    o.querySelector('[data-x]').onclick = function () { o.remove(); };
+    o.querySelector('[data-p]').onclick = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { } };
+    document.body.appendChild(o);
+  }
+  window.bfViewPicture = viewPicture;
+  function viewPicture(url) {   // an in-app picture viewer: iPhone/iPad do not open a blob address in a new tab
+    var old = document.getElementById('bf-picov'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'bf-picov'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.92);display:flex;flex-direction:column';
+    o.innerHTML = '<div style="padding:10px 12px"><button type="button" style="min-height:44px;padding:0 18px;border-radius:12px;border:0;font:600 15px system-ui;background:#F2EBDD;color:#00280F">Close</button></div><div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center"><img alt="Photo" style="max-width:100%;max-height:100%;object-fit:contain"></div>';
+    o.querySelector('img').src = url; o.querySelector('button').onclick = function () { o.remove(); };
+    document.body.appendChild(o);
   }
   function prepDoc(title, text, when) {
     var BR = Object.assign({ ink: '#00280F', paper: '#F2EBDD', card: '#fbf7ee', line: '#dcd2bb', gold: '#E9C97A', text: '#1d2a20', muted: '#6b6a5c' }, (PREP && PREP.brand) || {});   // the client's colors come from its prep-templates.json
