@@ -106,4 +106,3 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 /* iPad Safari: 100vh is taller than the visible page, which hid the bottom buttons (Save, Resend, Void). Use the visible height and keep clear of the home bar. */
 .bf-panel{max-height:94vh;max-height:calc(100dvh - 24px)}.bf-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 @media(max-width:640px){.bf-panel{height:100vh;height:100dvh;max-height:100dvh}}
-.bf-mailframe{height:420px;margin-top:8px}
