@@ -3760,15 +3760,15 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
-  ACT.creditmemo = {   // credit memo pop-up: a credit to the client for removed work or materials. A non-approver's request waits for Kyle or Mary's OK (money gate); once issued it lands on the next draw invoice that is sent
+  ACT.creditmemo = {   // credit memo pop-up: a credit to the client for removed work or materials. A non-approver's request waits for Kyle or Mary's OK (money gate); once issued it lowers the job balance
     send: function (v, c) {
       var amt = Number(v.amount); if (!(amt > 0)) return Promise.reject(new Error('Add the credit amount.'));
       if (!String(v.reason || '').trim()) return Promise.reject(new Error('Add the reason: what work or materials were removed.'));
       return finPost('cm/save', { job: c.job, amount: amt, reason: String(v.reason).trim(), client_visible: v.visible !== 'internal' }).then(function (r) {
-        if (r.pending) return 'Sent to Kyle or Mary for OK (' + moneyTxt(amt) + ' credit on ' + (c.jobName || c.job) + '). Nothing has changed until they tap OK. Once OK\u2019d it comes off the next draw invoice.';
+        if (r.pending) return 'Sent to Kyle or Mary for OK (' + moneyTxt(amt) + ' credit on ' + (c.jobName || c.job) + '). Nothing has changed until they tap OK. Once OK\u2019d it lowers the job balance.';
         if (!r.ok) throw new Error(r.error || 'That did not save. Nothing was issued.');
         var cm = r.cm || {};
-        return 'Issued ' + (cm.number ? 'credit memo ' + cm.number : 'a credit memo') + ' for ' + moneyTxt(amt) + ' on ' + (c.jobName || c.job) + '. It comes off the next draw invoice that is sent.';
+        return 'Issued ' + (cm.number ? 'credit memo ' + cm.number : 'a credit memo') + ' for ' + moneyTxt(amt) + ' on ' + (c.jobName || c.job) + '. It lowers the job balance the client sees.';
       });
     }
   };
