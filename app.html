@@ -2834,7 +2834,7 @@ if (/[?&]go=dash/.test(location.search)) { var __t = setInterval(function () { v
 window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
-  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
+  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
