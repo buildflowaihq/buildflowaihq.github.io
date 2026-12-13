@@ -1,10 +1,11 @@
 // A device still holding a switched-off old ?k= key: the job list is refused (401) -> the app must say so and show the sign-in screen, not an endless "couldn't load your jobs".
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/app.html'; const f = path.join(root, p); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 const port = srv.address().port;
-const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1200, height: 800 } });
+const b = await chromium.launch(); const ctx = await kdbCfg(await b.newContext({ viewport: { width: 1200, height: 800 } }));
 await ctx.addInitScript(() => { if (!localStorage.getItem('abf_k') && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('abf_k', 'oldstaffkey1234567890abcdef'); } });
 const pg = await ctx.newPage();
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };

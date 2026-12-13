@@ -2,6 +2,7 @@
 // Run: node test/smoke/msgattach.mjs   (from the repo root; needs playwright + chromium).
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -11,7 +12,7 @@ const KEY = 'bf_smoketestkey0123456789abcdef';
 const jobs = [{ id: 'sample-a', name: '100 Sample St', client: 'Sample Owner One', city: 'Town', color: '#8DB8F2', stage: 'Building', build: true, team: ['kyle'], addr: '100 Sample St', zip: '90000', contacts: [['Client', 'Sample Owner One', 'owner.one@example.com', '']] }];
 const history = { 'sample-a': { messages: [{ title: 'Door styles', from: 'Sample Owner One <owner.one@example.com>', to: 'sam@example.com', date: '2026-12-10 09:00', body: 'Here are the doors.', audience: 'client', mail: 1, mid: '<d1@m>', dir: 'in', files: [{ name: 'doors.txt', id: 'drv-mail-abc123' }] }], files: [{ name: 'Permit card.pdf', folder: '100 Sample St / Permits', date: '2026-11-01', url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view' }, { name: 'Contract.pdf', folder: '100 Sample St / Contract', date: '2026-11-02', url: 'https://drive.google.com/file/d/1ZyXwVuTsRqPoNmLkJiHgFe/view' }] } };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 }));
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('dk-layout', 'desktop'); } catch (e) {} }, { key: KEY });
 const json = (route, o, status) => route.fulfill({ status: status || 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {

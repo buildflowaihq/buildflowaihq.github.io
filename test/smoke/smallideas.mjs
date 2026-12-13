@@ -2,6 +2,7 @@
 // Run: node test/smoke/smallideas.mjs (repo root; needs playwright + chromium). SHOT=/tmp/dir saves screenshots.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -17,7 +18,7 @@ const dash = { jobs, me: { id: 'kyle', name: 'Kyle' }, today, people: { kyle: 'k
     notes: { site: [{ id: 'n1', text: 'Confirm soils test Monday', detail: 'Call the lab first.', trade: '', audience: 'internal', date: '2026-12-07', done: false }, { id: 'n2', text: 'Order pad rebar', detail: '', trade: '', audience: 'internal', date: '2026-12-05', done: true, doneBy: 'Kyle', doneAt: '2026-12-06 09:00' }] } } } };
 const mail = { to: 'owner@example.com', to_name: 'Sample Owner', subject: 'Door follow-up', body: 'Hi,\n\nFollowing up on the doors.\n\nThanks' };
 const browser = await chromium.launch({ args: ['--no-sandbox'], ...(fs.existsSync('/usr/bin/google-chrome') && !process.env.PW_BUNDLED ? { executablePath: '/usr/bin/google-chrome' } : {}) });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 }));
 await ctx.addInitScript(({ key, mail }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('dk-layout', 'desktop'); localStorage.setItem('abf_chat_' + key.slice(0, 6), JSON.stringify([{ role: 'user', text: 'Draft the door follow-up email' }, { role: 'ai', text: 'Here is a draft.', mail }])); } catch (e) {} }, { key: KEY, mail });
 const json = (route, o, status) => route.fulfill({ status: status || 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 const posts = [];

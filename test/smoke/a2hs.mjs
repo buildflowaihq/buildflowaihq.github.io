@@ -1,12 +1,13 @@
 // Home Screen nudge: shows once on iPhone Safari (not standalone), hides after "Got it", never in the Home Screen app, never on desktop. Manifest has scope + start_url.
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import fs from 'fs';
+import { kdbCfg } from './kdb-cfg.mjs';
 const html = fs.readFileSync('app.html', 'utf8'), b = await chromium.launch(); let bad = 0;
 const U = 'https://app.example-client.test';
 const mf = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
 const mok = mf.display === 'standalone' && mf.start_url === '/app.html' && mf.scope === '/'; console.log(mok ? 'ok' : 'FAIL', 'manifest standalone + scope + start_url'); if (!mok) bad++;
 async function run(name, { ios = true, standalone = false, skip = false, want, shot }) {
-  const ctx = await b.newContext(ios ? { ...devices['iPhone 14'], deviceScaleFactor: 2 } : { viewport: { width: 1200, height: 800 } }); const pg = await ctx.newPage();
+  const ctx = await kdbCfg(await b.newContext(ios ? { ...devices['iPhone 14'], deviceScaleFactor: 2 } : { viewport: { width: 1200, height: 800 } })); const pg = await ctx.newPage();
   await ctx.route(/.*/, (r) => { const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     if (u.startsWith(U + '/app.html')) return r.fulfill({ contentType: 'text/html', body: html });

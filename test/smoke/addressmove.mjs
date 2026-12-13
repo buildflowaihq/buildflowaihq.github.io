@@ -1,10 +1,11 @@
 // Address move: the old shared address forwards to the company's own app address (reported by the chat service), carrying a signed-in person along with a one-use code, and an unused sign-in link untouched. Any failure leaves the old page working.
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import fs from 'fs';
+import { kdbCfg } from './kdb-cfg.mjs';
 const html = fs.readFileSync('app.html', 'utf8'), b = await chromium.launch(); let bad = 0;
 const OLD = 'https://buildflowaihq.github.io', NEW = 'https://app.example-client.test';
 async function run(name, { cfg, handoff, token, path = '/app.html', expectUrl }) {
-  const ctx = await b.newContext(); const pg = await ctx.newPage(); let handoffCalled = false;
+  const ctx = await kdbCfg(await b.newContext()); const pg = await ctx.newPage(); let handoffCalled = false;
   await ctx.route(/.*/, (r) => {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });

@@ -2,6 +2,7 @@
 // and only what was changed is sent. Run at phone, iPad and desktop sizes. DRY RUN: network mocked.
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/app.html'; const f = path.join(root, p); if (p === '/finance-test.html') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html><link rel="stylesheet" href="finance.css"><div id="host"></div><script src="finance.js"></script>'); } if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : 'application/json' }); r.end(fs.readFileSync(f)); }).listen(0);
 const port = srv.address().port, KEY = 'bf_0123456789abcdef0123456789abcdef';
@@ -11,7 +12,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const MSG = 'Hello Pat,\n\nHere is your invoice for Roof.', DET = 'Invoice ID: X-1\nInvoice date: Dec 12, 2026\nDue date: Dec 19, 2026\nAmount due: $100.00\nView in client portal: https://x.test/i/abc';
 const inv = { id: 'i1', number: 'X-1', title: 'Roof', status: 'sent', kind: 'invoice', created_at: '2026-12-10T01:00:00Z', due_date: '2026-12-19', invoice_date: '2026-12-12', client: { name: 'Pat', email: 'pat@x.com' }, lines: [], payments: [], events: [], totals: { total: 100, balance: 100, paid: 0 }, mode: 'flat', flat_amount: 100 };
 for (const [name, w, h, mobile] of SIZES) {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });
+  const b = await chromium.launch(); const ctx = await kdbCfg(await b.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile }));
   await ctx.addInitScript(k => { localStorage.setItem('abf_k', k); localStorage.setItem('bf-ps', '0'); }, KEY);
   const posts = [];
   await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => {

@@ -1,10 +1,11 @@
 // Re-opening the same job's Change Orders must fetch the latest list (a draft saved from Ask BF used to be missing until a full reload).
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/finance-test.html'; const f = path.join(root, p); if (p === '/finance-test.html') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html><link rel="stylesheet" href="finance.css"><div id="host"></div><script src="finance.js"></script>'); } if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'application/json' }); r.end(fs.readFileSync(f)); }).listen(0);
 const port = srv.address().port;
-const b = await chromium.launch(); const ctx = await b.newContext(); const pg = await ctx.newPage();
+const b = await chromium.launch(); const ctx = await kdbCfg(await b.newContext()); const pg = await ctx.newPage();
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
 // Proof box: "Funds cleared" and "Record payment" carry the bank-feed proof; with payment_proof.enforce on, the fields are required. DRY RUN: network mocked.
 const inv = (id, pend) => ({ id, number: 'Glen-1059', title: 'CO invoice', status: 'sent', kind: 'invoice', created_at: '2026-12-10T01:00:00Z', due_date: '2026-12-20', client: { name: 'Jaime', email: 'j@x.com' }, lines: [], payments: [], comments: [], attachments: [], events: [], totals: { total: 750, paid: 0, balance: 750 }, ...(pend ? { pending_payment: { amount: 750, note: 'Paid in the old system', date: '2026-12-05' } } : {}) });

@@ -1,12 +1,13 @@
 // Ask BF chats follow the person: a conversation saved on the server (by another device) shows up here, new messages are saved back, and New chat starts a new saved conversation. Dry run: the server is faked.
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const file = process.argv[2] || 'app.html', root = process.cwd();
 const srv = http.createServer((q, s) => { const f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\//, '') || 'app.html'); fs.readFile(f, (e, d) => { if (e) { s.statusCode = 404; s.end(); } else s.end(d); }); }).listen(0);
 const base = 'http://localhost:' + srv.address().port, fails = []; const check = (ok, m) => { if (!ok) fails.push('FAIL ' + m); else console.log('ok  ', m); };
 const KEY = 'bf_abcdefghijklmnopqrstuvwxyz123456';
 const server = { cur: 'phone01', convs: { phone01: { id: 'phone01', at: '2026-12-05T20:00:00Z', updated: '2026-12-05T20:05:00Z', title: 'Started on my phone', hist: [{ role: 'user', text: 'Started on my phone' }, { role: 'assistant', text: 'Got it, this came from the phone.' }] } } }, posts = [], news = [];
-const b = await chromium.launch({ args: ['--no-sandbox'] }); const p = await (await b.newContext({ viewport: { width: 1100, height: 800 } })).newPage();
+const b = await chromium.launch({ args: ['--no-sandbox'] }); const p = await (await kdbCfg(await b.newContext({ viewport: { width: 1100, height: 800 } }))).newPage();
 await p.addInitScript((k) => { localStorage.setItem('abf_k', k); localStorage.setItem('bf-ps', '0'); }, KEY);
 await p.route('**/*', async (r) => { const u = new URL(r.request().url()), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, j = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(o) });
   if (r.request().url().startsWith(base)) return r.continue(); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });

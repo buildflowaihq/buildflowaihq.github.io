@@ -1,13 +1,14 @@
 // Google sign-in must work on every browser type: pop-up where it works, Google's full-page sign-in on iPhone Chrome / in-app browsers (only once the server says its address is registered), and the email link is always there.
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/app.html'; const f = path.join(root, p); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 await new Promise(r => srv.on('listening', r)); const port = srv.address().port;
 const UA = { safari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', chromeIos: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0.6478.153 Mobile/15E148 Safari/604.1', android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36', desktop: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', inapp: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0' };
 const b = await chromium.launch(); let bad = 0;
 async function run(name, ua, cfg, query = '') {
-  const ctx = await b.newContext({ userAgent: ua, viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+  const ctx = await kdbCfg(await b.newContext({ userAgent: ua, viewport: { width: 390, height: 844 } })); const pg = await ctx.newPage();
   await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*' };
     if (/gsi\/client/.test(u)) return r.fulfill({ contentType: 'text/javascript', body: "window.google={accounts:{id:{initialize:function(o){window.__init=o},renderButton:function(el){el.setAttribute('data-rendered','1')}}}};" });
@@ -29,7 +30,7 @@ o = await run('android', UA.android, withR); check('Android Chrome: pop-up', o.i
 o = await run('desktop', UA.desktop, withR); check('Desktop: pop-up', o.init && o.init.ux === 'popup', o);
 o = await run('desktop forced', UA.desktop, withR, '&gmode=redirect'); check('Anyone can switch to full-page', o.init && o.init.ux === 'redirect', o);
 { // coming back from Google: the one-use code is sent together with this browser's nonce
-  const ctx = await b.newContext({ userAgent: UA.chromeIos }); const pg = await ctx.newPage(); let sent = null;
+  const ctx = await kdbCfg(await b.newContext({ userAgent: UA.chromeIos })); const pg = await ctx.newPage(); let sent = null;
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('abf_rn', 'nonce1234567890abcdef'); } });
   await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => { const u = r.request().url(), h = { 'access-control-allow-origin': '*' }; if (/link\/verify/.test(u)) { sent = JSON.parse(r.request().postData() || '{}'); return r.fulfill({ json: { token: 'bf_t' }, headers: h }); } return r.fulfill({ json: { role: 'owner', perms: {} }, headers: h }); });
   await pg.goto(`http://localhost:${port}/app.html?login=code123&gmode=redirect`); await pg.waitForTimeout(1500);

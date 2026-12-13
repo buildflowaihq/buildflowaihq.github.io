@@ -2,6 +2,7 @@
 // Run: node test/smoke/jobclients.mjs   (from the repo root; needs playwright + chromium). SHOT=1 saves a desktop screenshot.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
@@ -13,7 +14,7 @@ const jobs = [{ id: 'sample-a', name: '100 Sample St', client: 'Sample Owner One
 const owners = { 'sample-b': [{ name: 'Pat Two', email: 'pat.two@example.com' }, { name: 'Lee Two', email: 'lee.two@example.com' }, { name: 'Lee Two', email: 'lee.second@example.com' }] };
 const people = { 'sample-b': [{ name: 'Pat Two', emails: ['pat.two@example.com'], active_since: '2026-12-03T18:00:00Z' }, { name: 'Lee Two', emails: ['lee.two@example.com', 'lee.second@example.com'] }] };
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
+const ctx = await kdbCfg(await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 }));
 await ctx.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); localStorage.setItem('dk-layout', 'desktop'); } catch (e) {} }, { key: KEY });
 const json = (route, o, status) => route.fulfill({ status: status || 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
 await ctx.route('**/*', async (route) => {

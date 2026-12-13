@@ -3,7 +3,9 @@ const assert = require('assert'), fs = require('fs');
 const L = fs.readFileSync(require('path').join(__dirname, '../../app.html'), 'utf8').split('\n');
 const grab = (start) => { const i = L.findIndex((l) => l.startsWith(start)); let j = i; while (!/^  }\s*$/.test(L[j]) && !(j === i && /}\s*$/.test(L[j]) && start.includes('msgKey'))) j++; return L.slice(i, j + 1).join('\n'); };
 const src = ['  var TEAMRX', '  function msgKey', '  function msgAud(', '  function msgAudList', '  function msgConvCount'].map((s) => (s.startsWith('  var') ? L.find((l) => l.startsWith(s)) : grab(s))).join('\n');
-const f = new Function(src + '; return { msgAudList, msgConvCount };')();
+// The page reads the team pattern from client settings (app.team_rx); give it KDB's, from the same file the page tests use.
+const teamRx = fs.readFileSync(require('path').join(__dirname, '../smoke/kdb-cfg.mjs'), 'utf8').match(/"team_rx":"((?:[^"\\]|\\.)*)"/)[1];
+const f = new Function('S', src + '; return { msgAudList, msgConvCount };')({ client: { team_rx: teamRx } });
 const j = { contacts: [['Client', 'Jaime Rodriguez', 'glenrosedna@gmail.com']] };
 const msgs = [
   { title: '[Casa] Electrical Panel', from: 'Jaime Rodriguez', to: '', date: '2026-12-06 18:36' },

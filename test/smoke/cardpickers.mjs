@@ -2,10 +2,11 @@
 // Added 12/11 after the New Daily Log job picker would not open on an iPad and its Date box ran off the right edge (the old screen check only looked at pictures).
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+import { kdbCfg } from './kdb-cfg.mjs';
 const root = process.cwd();
 const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/app.html'; const f = path.join(root, p); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.json') ? 'application/json' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 const port = srv.address().port, KEY = 'bf_0123456789abcdef0123456789abcdef';
-const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const b = await chromium.launch(); const ctx = await kdbCfg(await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
 await ctx.addInitScript(k => { localStorage.setItem('abf_k', k); localStorage.setItem('bf-ps', '0'); }, KEY);
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : /auth\/me/.test(r.request().url()) ? r.fulfill({ json: { role: 'owner', name: 'Kyle' }, headers: cors }) : r.fulfill({ status: 200, json: {}, headers: cors }));
