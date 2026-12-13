@@ -127,10 +127,7 @@
       '<input id="si-e" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"><button class="go" id="si-b" type="button">Email me a link</button><div class="msg" role="status"></div>');
     var email = document.getElementById('si-e');
     document.getElementById('si-b').onclick = function () {
-      var v = (email.value || '').trim();
-      var pc = v.match(/[?&]login=([0-9a-f]{48})\b/i) || v.match(/^([0-9a-f]{48})$/i);   // a pasted sign-in link or its code: sign in with it (for browsers that cannot open a link, e.g. a test agent)
-      if (pc) { setMsg('Signing you in…'); fetch(CHAT + '/api/auth/link/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: pc[1].toLowerCase(), nonce: st('abf_rn') || '' }) }).then(function (r) { return r.json(); }).then(function (d) { if (d.token) done(d.token); else setMsg(d.error || 'That code has expired or was already used. Ask for a new link.', true); }).catch(function () { setMsg('Could not reach the server. Try again.', true); }); return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { setMsg('Type your email address first.', true); return; }
+      var v = (email.value || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { setMsg('Type your email address first.', true); return; }
       setMsg('Sending…'); fetch(CHAT + '/api/auth/link/request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: v, return_to: location.origin + location.pathname }) })
         .then(function (r) { return r.json(); }).then(function () { setMsg('If that email is set up for email links, one is on its way (it works once, for 15 minutes). If you sign in with Google, use the Google button instead.'); }).catch(function () { setMsg('Could not reach the server. Try again.', true); });
     };
