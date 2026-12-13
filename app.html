@@ -3984,9 +3984,12 @@ window.dashJobMounted = function (el, job) {
       fetch(FINW + '/api/job?job=' + encodeURIComponent(c.job), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (r) {
         c.checking = false; if (!r.ok) throw new Error(r.error || 'finance');
         var nn = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
-        c.cms = (r.cms || []).filter(function (x) { return x.status === 'issued' && x.remaining > 0.004; }).map(function (x) { return { id: x.id, number: x.number, title: x.title, remaining: x.remaining }; });
+        c.cms = (r.cms || []).filter(function (x) { return x.status === 'issued' && x.remaining > 0.004; }).map(function (x) { return { id: x.id, number: x.number, title: x.title, reason: x.reason, remaining: x.remaining }; });
         c.invs = (r.invoices || []).filter(function (x) { return x.status !== 'draft' && x.status !== 'void' && x.totals && x.totals.balance > 0.004; }).map(function (x) { return { id: x.id, number: x.number, title: x.title, balance: x.totals.balance }; });
-        var cm = c.credit ? c.cms.filter(function (x) { return nn(x.number) === nn(c.credit); })[0] : (c.cms.length === 1 ? c.cms[0] : null), iv = c.invoice ? c.invs.filter(function (x) { return nn(x.number) === nn(c.invoice); })[0] : (c.invs.length === 1 ? c.invs[0] : null);
+        var words = function (t) { return String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(the|a|an|credit|memo|credits|invoice|inv|for|to|on|of|and)$/.test(w); }); };
+        var byText = function (list, q, hay) { var qw = words(q); if (!qw.length) return null; var hit = list.filter(function (x) { var hw = words(hay(x)).join(' '); return qw.every(function (w) { return hw.indexOf(w) >= 0; }); }); return hit.length === 1 ? hit[0] : null; };   // a credit or invoice named by its title or reason is preselected only when ONE matches; two or more show the pick list
+        var pick = function (list, q, one, hay) { if (!q) return list.length === 1 ? list[0] : null; return list.filter(function (x) { return nn(x.number) === nn(q); })[0] || byText(list, q, hay); };
+        var cm = pick(c.cms, c.credit, 1, function (x) { return x.title + ' ' + (x.reason || ''); }), iv = pick(c.invs, c.invoice, 1, function (x) { return x.title + ' ' + x.number; });
         if (cm) c.creditId = cm.id; if (iv) c.invId = iv.id;
         if (!(c.amount > 0) && cm && iv) c.amount = Math.min(cm.remaining, iv.balance);
         save(); redraw();
