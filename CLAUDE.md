@@ -12,4 +12,5 @@ This is the PUBLIC app repo (GitHub Pages). No keys, client data, pricing or int
 8. **Screens follow Buildertrend's names, order and behavior**; no user-visible screen change goes live without Michael approving a screenshot (bug fixes still ship).
 9. **Tests use zz data only.** Never message real people from a test.
 10. **Client portal changes need Michael's approval first (Michael 12/13; replaces the 12/12 portal freeze, SUPERSEDED).** Anything that changes what a client sees (portal screens, client emails, invoices, credits or any amount shown) is posted in the project chat with a screenshot and waits for Michael's yes BEFORE it is merged or deployed. Bug fixes are not exempt if the client view changes. Testing the live portal stays fine.
-11. **Done = proof.** One dated KDB Work Log line with the PR link.
+11. **Use the app's styling for every control (Michael 12/13).** Every new checkbox, switch, button, input or select uses the existing app styles and patterns (checkbox: `<label class="bf-chk"><input type="checkbox"> label</label>` from finance.css). Never ship a plain browser control or invent a one-off style. Look at how a neighbouring screen does it first. The guard warns on a new plain checkbox.
+12. **Done = proof.** One dated KDB Work Log line with the PR link.
