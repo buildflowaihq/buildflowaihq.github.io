@@ -3313,9 +3313,10 @@ window.dashJobMounted = function (el, job) {
         var n = reads.length, word = n === 1 ? 'receipt' : n + ' receipts', who = first.vendor ? first.vendor + ' ' : '';
         function paint() {
           box.textContent = '';
-          if (!order.length) line('Which job is this ' + who + word + ' for?');
+          var isAre = n === 1 ? 'is this ' : 'are these ';
+          if (!order.length) line('Which job ' + isAre + who + word + ' for?');
           else if (h.named && order[0] === h.named) line('File this ' + who + word + ' on ' + byId[order[0]].name + '?');
-          else line('Which job is this ' + who + word + ' for? Best guess first.');
+          else line('Which job ' + isAre + who + word + ' for? Best guess first.');
           distinctChoices(order.slice(0, 3), function (id) { return byId[id].name; }, function (id) { return '(' + id + ')'; }).forEach(function (c, i) { var id = c.item, b = btn(c.label + (why[id] && i === 0 ? ' (' + why[id] + ')' : ''), function () { pick(id); }); box.appendChild(b); });
           var wrap = document.createElement('div'); wrap.style.marginTop = '8px';
           var sel = document.createElement('select'); sel.className = 'bf-pick';
