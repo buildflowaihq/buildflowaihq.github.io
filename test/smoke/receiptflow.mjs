@@ -24,6 +24,7 @@ async function run(role, scenario) {
     if (u.pathname === '/api/photo/guess') { seen.guess++; return json(route, { ok: true, job: '', via: '', candidates: [], jobs: JOBS, client_toggle: true, hints: scenario.hints || { named: '', schedule: [], gps: [] } }); }
     if (u.pathname === '/api/photo/file') { seen.file++; return json(route, { ok: true, filed: 1, shared: 0 }); }
     if (u.pathname === '/api/receipt/read') { seen.read++; return json(route, { ok: true, pending_id: 'p' + seen.read, vendor: 'Home Depot', read: true, suggestions: scenario.suggestions || [], jobs: JOBS }); }
+    if (u.pathname === '/api/receipt/bills') { seen.bills = (seen.bills || 0) + 1; return json(route, { ok: true, bills: scenario.bills || [] }); }
     if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, note: 'Receipt saved. The office will check it.' }); }
     if (u.hostname === 'script.google.com' && req.method() === 'GET') return json(route, { ok: true, me: 'Tony', admin: false, items: [], s: {} });
     return json(route, { ok: false });
@@ -84,6 +85,16 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   await send(page, 'receipt'); const b = page.getByRole('button', { name: /3501 Glenrose Ave/ }); await b.waitFor({ timeout: 8000 }); await b.click();
   await page.waitForFunction(() => /expired before it was saved/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
   check(/Take the photo again/.test(await bubbleText(page)) && await page.getByRole('button', { name: /3501 Glenrose Ave/ }).count() === 0, 'expired photo: plain message, no dead buttons');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+// 6. an open bill from the same vendor exists: offer it (BT: crew attaches to the office's bill); one tap attaches, no new bill; "New bill" still possible
+{
+  const { ctx, page, seen, errors } = await run('field', { suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }], bills: [{ id: 'b1', number: 'BILL-0001', vendor: 'Home Depot', title: 'Insulation', bill_date: '2026-12-09', match: true }] });
+  await send(page, 'receipt'); const b = page.getByRole('button', { name: /3501 Glenrose Ave/ }); await b.waitFor({ timeout: 8000 }); await b.click();
+  const a = page.getByRole('button', { name: /Add to Home Depot/ }); await a.waitFor({ timeout: 8000 });
+  check(await page.getByRole('button', { name: 'New bill' }).count() === 1 && !/\$|amount/i.test(await bubbleText(page)), 'existing bill offered with a New bill choice, no amounts');
+  await a.click(); await page.waitForFunction(() => /Added the receipt to the bill/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check(seen.upload.length === 1 && seen.upload[0].bill_id === 'b1', 'attached to the chosen bill');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
 await browser.close(); srv.close(); console.log(log.join('\n') + (fails.length ? '\n' + fails.join('\n') : '')); process.exit(fails.length ? 1 : 0);
