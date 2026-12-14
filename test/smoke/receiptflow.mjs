@@ -24,7 +24,7 @@ async function run(role, scenario) {
     if (u.pathname === '/api/photo/guess') { seen.guess++; return json(route, { ok: true, job: '', via: '', candidates: [], jobs: JOBS, client_toggle: true, hints: scenario.hints || { named: '', schedule: [], gps: [] } }); }
     if (u.pathname === '/api/photo/file') { seen.file++; return json(route, { ok: true, filed: 1, shared: 0 }); }
     if (u.pathname === '/api/receipt/read') { seen.read++; return json(route, { ok: true, pending_id: 'p' + seen.read, vendor: 'Home Depot', read: true, suggestions: scenario.suggestions || [], jobs: JOBS }); }
-    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); return json(route, { ok: true, saved: true, note: 'Receipt saved. The office will check it.' }); }
+    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, note: 'Receipt saved. The office will check it.' }); }
     if (u.hostname === 'script.google.com' && req.method() === 'GET') return json(route, { ok: true, me: 'Tony', admin: false, items: [], s: {} });
     return json(route, { ok: false });
   });
@@ -76,6 +76,14 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   const { ctx, page, seen, errors } = await run('owner', {});
   await send(page); await page.waitForTimeout(2500);
   check(await page.getByRole('button', { name: 'Receipt', exact: true }).count() === 0 && seen.read === 0, 'owner is not asked and no receipt is read');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+// 5. the kept photo expired: say so plainly and stop offering job buttons that cannot work
+{
+  const { ctx, page, seen, errors } = await run('field', { expired: true, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }] });
+  await send(page, 'receipt'); const b = page.getByRole('button', { name: /3501 Glenrose Ave/ }); await b.waitFor({ timeout: 8000 }); await b.click();
+  await page.waitForFunction(() => /expired before it was saved/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check(/Take the photo again/.test(await bubbleText(page)) && await page.getByRole('button', { name: /3501 Glenrose Ave/ }).count() === 0, 'expired photo: plain message, no dead buttons');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
 await browser.close(); srv.close(); console.log(log.join('\n') + (fails.length ? '\n' + fails.join('\n') : '')); process.exit(fails.length ? 1 : 0);

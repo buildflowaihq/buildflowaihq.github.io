@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612141950', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612142000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -969,7 +969,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612141950";
+(function(){var BUILD="202612142000";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2838,18 +2838,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612141950">
+<link rel="stylesheet" href="finance.css?v=202612142000">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612141950"></script>
+<script src="auth.js?v=202612142000"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612141950"></script>
+<script src="phoneshell.js?v=202612142000"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612141950"></script>
-<script src="finance.js?v=202612141950"></script>
+<script src="entry-confirm.js?v=202612142000"></script>
+<script src="finance.js?v=202612142000"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3269,6 +3269,7 @@ window.dashJobMounted = function (el, job) {
       function start() {
         box.textContent = 'Reading the receipt…';
         Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
+          if (r[1].length > 6) { done('That is more than 6 photos. Send up to 6 receipts at a time.'); return; }
           var ex = r[0], data = r[1], g0 = ex.filter(function (e) { return e.lat != null; })[0] || {}, reads = [];
           var guess = fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).catch(function () { return {}; });
           var chain = data.slice(0, 6).reduce(function (c, d) {
@@ -3302,11 +3303,12 @@ window.dashJobMounted = function (el, job) {
           wrap.appendChild(sel); box.appendChild(wrap);
         }
         function file(id) {
-          box.textContent = 'Saving…'; var okN = 0;
-          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) okN++; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
-            try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { }
+          box.textContent = 'Saving…'; var okN = 0, gone = false;
+          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) okN++; else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+            if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
             if (okN === reads.length) done('Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
+            else if (gone) done('That receipt photo expired before it was saved. Nothing was filed. Take the photo again.');
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
           });
         }
