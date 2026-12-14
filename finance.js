@@ -917,9 +917,9 @@
   // Field crew screen: pick the job, photograph the receipt, done. No lists, no amounts.
   function receiptOnly(el, opts) {
     S.api = String(opts.api || '').replace(/\/$/, ''); S.chat = String(opts.chat || '').replace(/\/$/, ''); S.key = opts.key; S.el = el;
-    var jobs = [], sel = '', msg = '';
+    var jobs = [], sel = '', msg = '', loadedJobs = false;
     function paint() {
-      el.innerHTML = '<div class="bf-note' + (msg ? ' show' : '') + '">' + esc(msg) + '</div><h2>Add a receipt</h2>' + (jobs.length ? '<label>Which job?<select data-bf-rj>' + (sel ? '' : '<option value="" selected>Choose the job…</option>') + jobs.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === sel ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label><p><label class="bf-btn">Take or choose a photo<input type="file" accept="image/*" capture="environment" multiple data-bf-rf style="display:none"></label></p>' : '<p class="dk-empty">No jobs are set up for your login yet.</p>');
+      el.innerHTML = '<div class="bf-note' + (msg ? ' show' : '') + '">' + esc(msg) + '</div><h2>Add a receipt</h2>' + (jobs.length ? '<label>Which job?<select data-bf-rj>' + (sel ? '' : '<option value="" selected>Choose the job…</option>') + jobs.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === sel ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select></label><p><label class="bf-btn">Take or choose a photo<input type="file" accept="image/*" capture="environment" multiple data-bf-rf style="display:none"></label></p>' : '<p class="dk-empty">' + (loadedJobs ? 'No jobs are set up for your login yet.' : 'Loading your jobs…') + '</p>');
     }
     el.addEventListener('change', function (e) {
       if (e.target.hasAttribute('data-bf-rj')) { sel = e.target.value; try { localStorage.setItem('bf_rcpt_job', sel); } catch (x) { } return; }
@@ -929,7 +929,7 @@
       list.reduce(function (p, f) { return p.then(function () { return shrink(f).then(function (b64) { return call('POST', 'receipt/upload', { job: sel, mime: 'image/jpeg', image: b64 }); }).then(function (r) { if (r.ok) n++; }).catch(function () {}); }); }, Promise.resolve()).then(function () { msg = n + ' receipt' + (n === 1 ? '' : 's') + ' saved. The office will check ' + (n === 1 ? 'it' : 'them') + '.' + (n < list.length ? ' ' + (list.length - n) + ' did not go through, try again.' : ''); paint(); });
     });
     call('GET', 'receipt/jobs').then(function (r) {
-      jobs = r.ok ? r.jobs : [];
+      loadedJobs = true; jobs = r.ok ? r.jobs : [];
       /* only the jobs actually being built (same list the Dash shows), in the Dash's order; pre-sale and old jobs are left out so a receipt cannot land on the wrong one */
       try { var dj = window.dashJobs ? window.dashJobs() : null; if (dj && dj.length) { var live = dj.filter(function (x) { return !x.presale; }), byId = {}; jobs.forEach(function (x) { byId[x.id] = x; }); var f = live.map(function (x) { return byId[x.id] && { id: x.id, name: x.name }; }).filter(Boolean); if (f.length) jobs = f; } } catch (e) { }
       var last = ''; try { last = localStorage.getItem('bf_rcpt_job') || ''; } catch (e) { }
