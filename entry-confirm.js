@@ -82,7 +82,7 @@
       clientRaw: function (c) { return rawText(c.email, c.subject, c.body); }
     },
     staffadd: {   // Ask BF: add a person to the team and set their rights. Same save as Team > Add a person; nothing is saved until the confirm button.
-      review: 'full', area: 'Team', noun: 'New team member', verb: 'Add', confirm: 'Approve and save', twoStep: true, effectsHead: 'When you approve this',
+      review: 'full', area: 'Team', noun: 'team member', verb: 'Add or change', confirm: 'Approve and save', twoStep: true, effectsHead: 'When you approve this',
       fields: function (c) {
         var list = function (a) { return (a || []).length ? a.join(', ') : 'None'; };
         var f = [{ k: 'person', l: c.exists ? 'Person (already on the team)' : 'Person', v: (c.name ? c.name + ' <' + c.email + '>' : c.email) + (c.title ? ' · ' + c.title : ''), ro: 1 }, { k: 'role', l: 'Role', v: c.role_label || c.role, ro: 1, half: 1 }, { k: 'jobs', l: 'Jobs', v: c.jobs_text || '', ro: 1, half: 1 }, { k: 'on', l: 'What they can do', v: list(c.rights_on), area: 1, ro: 1 }];
