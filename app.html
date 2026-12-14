@@ -702,7 +702,7 @@ body.ps-on .dk-curjob .dk-pl{margin-left:0;display:flex}
 .dash .dk-wd{display:flex;gap:8px;align-items:flex-start}.dash .dk-wd b{font-size:20px;min-width:28px}.dash .dk-wd span{font-size:12px;font-weight:600}.dash .dk-wd small{display:block;font-weight:400;opacity:.7}
 body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .dk-wd span{overflow-wrap:normal;word-break:normal;font-size:13px}
 .dash .dk-week li.now .dk-wd b{background:var(--accent,#c6f04a);color:#101;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;min-width:30px;font-size:15px}
-.dash .dk-wev{font-size:12px;cursor:pointer}.dash .dk-bt-r[data-pg]{cursor:pointer}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
+.dash .dk-wev{font-size:12px;cursor:pointer}.dash .ev[data-wev]{cursor:pointer}.dash .dk-bt-r[data-pg]{cursor:pointer}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
 .dash .dk-fd .dk-ad{font-size:15px;font-weight:700;padding:12px 0 4px;border:0}
 .dash .dk-rowtap tbody tr{cursor:pointer}
 .dash .dk-tw{overflow-x:auto}.dash .dk-tbl{width:100%;border-collapse:collapse;font-size:13px}.dash .dk-tbl th{text-align:left;font-weight:600;font-size:12px;padding:8px 10px;white-space:nowrap;opacity:.75;border-bottom:1px solid rgba(255,255,255,.12)}.dash .dk-tbl td{padding:10px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;white-space:nowrap}
@@ -1070,7 +1070,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       h += '<li class="' + (i === 0 ? 'today' : '') + '"><div class="dk-d"><b>' + (i === 0 ? 'Today' : dayName(iso)) + '</b>' + dayName(iso, { month: 'short', day: 'numeric' }) + (w >= 0 ? '<span class="w"> · ' + icon(DATA.wx.code[w]) + ' ' + DATA.wx.hi[w] + '°</span>' : '') + '</div><div>' +
         (evs.length ? evs.map(function (e) {
           var jc = e.color || (job(e.job) || {}).color || '';
-          return '<' + (e.link ? 'a href="' + esc(e.link) + '" target="_blank" rel="noopener"' : 'div') + (jc ? ' style="--jc:' + esc(jc) + '"' : '') + ' class="ev ' + (e.hol ? 'hol' : e.auto ? 'auto' : e.bt ? 'btv' : 'live') + '"><span class="dk-t">' + esc(e.time || 'All day') + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></' + (e.link ? 'a' : 'div') + '>';
+          return '<' + (e.link ? 'a href="' + esc(e.link) + '" target="_blank" rel="noopener"' : 'div') + (jc ? ' style="--jc:' + esc(jc) + '"' : '') + (!e.link && !e.hol && !e.auto && e.job ? ' role="button" tabindex="0" data-wev="' + esc(e.id || e.itemId || '') + '" data-wjob="' + esc(e.job) + '" data-wtitle="' + esc(e.title) + '" data-wdate="' + esc(iso) + '"' : '') + ' class="ev ' + (e.hol ? 'hol' : e.auto ? 'auto' : e.bt ? 'btv' : 'live') + '"><span class="dk-t">' + esc(e.time || 'All day') + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></' + (e.link ? 'a' : 'div') + '>';
         }).join('') : '<div class="none">Nothing scheduled</div>') + '</div></li>';
     }
     var later = items.filter(function (e) { return e.date > new Date(start.getTime() + (days - 1) * 864e5).toISOString().slice(0, 10); });
@@ -1154,7 +1154,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var t = new Date(DATA.today + 'T12:00'), dow = (t.getDay() + 6) % 7, mon = new Date(t.getTime() - dow * 864e5), h = '';
     for (var i = 0; i < 7; i++) {
       var d = new Date(mon.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), evs = items.filter(function (e) { return e.date === iso; });
-      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '" role="button" tabindex="0" data-wev="' + esc(e.id || e.itemId || '') + '" data-wjob="' + esc(e.job || '') + '"><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
+      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '" role="button" tabindex="0" data-wev="' + esc(e.id || e.itemId || '') + '" data-wjob="' + esc(e.job || '') + '" data-wtitle="' + esc(e.title) + '" data-wdate="' + esc(iso) + '"><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
       h += '<li class="' + (iso === DATA.today ? 'now ' : '') + (wk ? 'wk' : '') + '"><div class="dk-wd"><b>' + d.getDate() + '</b><span>' + dayName(iso, { weekday: 'long' }) + '<small>' + dayName(iso, { month: 'short', year: 'numeric' }) + '</small></span></div><div class="dk-wb">' + body + '</div></li>';
     }
     return '<section class="card"><div class="ch"><h2>This week’s agenda</h2><button class="link" data-pg="sched">View schedule</button></div><ul class="dk-week">' + h + '</ul></section>';
@@ -1800,8 +1800,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function needJob(p) {
     return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>';
   }
+  var SCHED_AL = { glenrose: '3501-glenrose-ave', loma: '320-w-loma-alta-rd', harriet: '422-w-harriet', alameda700: '700-alameda-st', palm1026: '1026-e-palm' };   // dash job id -> the schedule's own job id
   function schedLink(id) {
-    var al = { glenrose: '3501-glenrose-ave', loma: '320-w-loma-alta-rd', harriet: '422-w-harriet', alameda700: '700-alameda-st', palm1026: '1026-e-palm' }, vw = S.sview || 'month';
+    var al = SCHED_AL, vw = S.sview || 'month';
     var tabs = ['month', 'week', 'list', 'gantt'].map(function (v) { return '<button type="button" class="dk-chip' + (vw === v ? ' on' : '') + '" data-sview="' + v + '">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>'; }).join('');
     var url = 'https://kdb-schedule.mekovacs22.workers.dev/?k=' + encodeURIComponent(S.key || '') + (id && al[id] ? '&job=' + al[id] : '')   /* the schedule's own job id: a short name can match a stray one-item job and hide the real schedule */ + '&view=' + vw + '&embed=1' + (S.openItem ? '&item=' + encodeURIComponent(S.openItem) : '');
     return '<section class="card dk-sch"><iframe class="dk-schf" title="Schedule" src="' + url + '" loading="lazy"></iframe><p class="dk-src">Use Push a trade or Move a date inside the calendar: it shows what moves and asks OK first. <a target="_blank" rel="noopener" href="' + url.replace('&embed=1', '') + '">Open full screen</a></p></section>';
@@ -2110,8 +2111,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('submit', function (e) { if (S.ro) { e.preventDefault(); e.stopPropagation(); toast('Read-only view.'); } }, true);
   root.addEventListener('change', function (e) { if (e.target.id === 'dash-as') viewAs(e.target.value); });
   root.addEventListener('click', function (e) { if (e.target.closest('[data-asback]')) viewAs(S.real.id); });
-  root.addEventListener('click', function (e) { var w = e.target.closest && e.target.closest('.dk-wev[data-wev]'); if (!w) return; var iid = w.getAttribute('data-wev'), jb = w.getAttribute('data-wjob');   /* a week item opens the Schedule with that item in its own editor (BT opens the item dialog) */
-    if (jb && window.dashSetJob && S.view !== jb) window.dashSetJob(jb); window.dashSeeItem('sched', iid); });
+  root.addEventListener('click', function (e) { var w = e.target.closest && e.target.closest('.dk-wev[data-wev],.ev[data-wev]'); if (!w) return; var iid = w.getAttribute('data-wev'), jb = w.getAttribute('data-wjob'), ti = w.getAttribute('data-wtitle'), dt = w.getAttribute('data-wdate');   /* a week item opens the Schedule with that item in its own editor (BT opens the item dialog) */
+    var go = function (id) { if (jb && window.dashSetJob && S.view !== jb) window.dashSetJob(jb); window.dashSeeItem('sched', id || ''); };
+    if (iid || !SCHED_AL[jb]) return go(iid);
+    /* imported items carry no schedule id: look the item up by job + title + start date in the schedule's own list, so the editor opens every time */
+    fetch('https://kdb-schedule.mekovacs22.workers.dev/api/items?job=' + encodeURIComponent(SCHED_AL[jb]), { headers: { Authorization: 'Bearer ' + (S.key || '') } }).then(function (r) { return r.json(); }).then(function (j) {
+      var hit = (j.items || []).filter(function (i) { return String(i.start || '').slice(0, 10) <= dt && String(i.end || i.start || '').slice(0, 10) >= dt && (i.titleClean || i.title) === ti; })[0]; go(hit && hit.id); }).catch(function () { go(''); }); });
   root.addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('table.dk-rowtap tbody tr'); if (!tr || e.target.closest('a,button')) return; var td = tr.children, em = tr.querySelector('a[href^="mailto:"]'), ph = tr.querySelector('a[href^="tel:"]'); if (td.length < 2) return;
     dlgShell(esc(td[0].textContent), '<div class="dk-task">' + '<div class="dk-tr"><span>Job</span><b>' + esc(td[1].textContent) + '</b></div>' + (em ? '<div class="dk-tr"><span>Email</span><b><a href="' + esc(em.getAttribute('href')) + '">' + esc(em.textContent) + '</a></b></div>' : '') + (ph ? '<div class="dk-tr"><span>Phone</span><b><a href="' + esc(ph.getAttribute('href')) + '">' + esc(ph.textContent) + '</a></b></div>' : '') + '</div>'); });   /* Client Contacts: tapping a row opens the contact card, as BT does */
   root.addEventListener('submit', function (e) { var f = e.target.closest && e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault(); if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } postComment(f); });
