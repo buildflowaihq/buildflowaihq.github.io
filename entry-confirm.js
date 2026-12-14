@@ -81,6 +81,25 @@
       effects: function (c) { return ['Emails ' + esc(c.name || c.email) + ' a one-use sign-in link, good for 7 days (see “What they see” for the email).', 'Their access does not change. Nothing else is sent.']; },
       clientRaw: function (c) { return rawText(c.email, c.subject, c.body); }
     },
+    staffadd: {   // Ask BF: add a person to the team and set their rights. Same save as Team > Add a person; nothing is saved until the confirm button.
+      review: 'full', area: 'Team', noun: 'New team member', verb: 'Add', confirm: 'Approve and save', twoStep: true, effectsHead: 'When you approve this',
+      fields: function (c) {
+        var list = function (a) { return (a || []).length ? a.join(', ') : 'None'; };
+        var f = [{ k: 'person', l: c.exists ? 'Person (already on the team)' : 'Person', v: (c.name ? c.name + ' <' + c.email + '>' : c.email) + (c.title ? ' · ' + c.title : ''), ro: 1 }, { k: 'role', l: 'Role', v: c.role_label || c.role, ro: 1, half: 1 }, { k: 'jobs', l: 'Jobs', v: c.jobs_text || '', ro: 1, half: 1 }, { k: 'on', l: 'What they can do', v: list(c.rights_on), area: 1, ro: 1 }];
+        if ((c.rights_off || []).length) f.push({ k: 'off', l: 'Switched off', v: list(c.rights_off), area: 1, ro: 1 });
+        if ((c.changed || []).length) f.push({ k: 'chg', l: c.exists ? 'Different from their saved rights' : 'Different from the ' + (c.role_label || 'role') + ' template', v: list(c.changed), area: 1, ro: 1 });
+        if ((c.sees_off || []).length) f.push({ k: 'sees', l: 'Hidden from them', v: list(c.sees_off), area: 1, ro: 1 });
+        return f;
+      },
+      effects: function (c) {
+        var e = [c.exists ? 'Saves the changes to ' + esc(c.name || c.email) + '. Their sign-in stays the same.' : 'Adds ' + esc(c.name || c.email) + ' to the team with the role, jobs and rights shown here.'];
+        if (c.was_off) e.push('Their login was turned off. Saving turns it back on.');
+        e.push(c.invite ? 'Emails them a one-use sign-in link, good for 7 days.' : 'No email goes out. Use “Send invite” in Team, or ask me to send the login invite, when you are ready.');
+        if (c.invite_asked_no_mail) e.push('Email is not set up here, so the invite will not go out.');
+        return e;
+      },
+      valid: function (v, c) { return c && c.payload && c.payload.email ? '' : 'This card is incomplete. Ask again.'; }
+    },
     email: {
       review: 'full', area: 'Messaging', noun: 'Email', verb: 'New', confirm: 'Send', clientTab: true,
       fields: function (c) { return [{ k: 'to', l: 'To', v: (c.to || []).map(function (x) { return x.email; }).join(', ') }, { k: 'subject', l: 'Subject', v: c.subject }, { k: 'body', l: 'Message', v: c.body, area: 1 }]; },
