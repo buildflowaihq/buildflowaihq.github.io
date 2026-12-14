@@ -446,8 +446,9 @@
   // BT-style comments side panel for an invoice or change order: Internal (team only) and Clients (the client's own conversation on this item, same as the portal).
   var CMS = {}, CM_PORTAL = 'https://kdb-portal.mekovacs22.workers.dev', CM_TYPE = { inv: 'invoice', co: 'changeorder', cm: 'creditmemo' };
   function cmCall(method, path, body) {
-    return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { return { ok: false, error: 'Could not reach the client portal.' }; });
+    var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 12000) : 0;   // never leave the panel on "Loading..." if the portal does not answer
+    return fetch(CM_PORTAL + path, { method: method, headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ac ? ac.signal : undefined })
+      .then(function (r) { clearTimeout(tm); return r.json().catch(function () { return { ok: false, error: 'Server said ' + r.status }; }); }).catch(function () { clearTimeout(tm); return { ok: false, error: 'Could not reach the client portal.' }; });
   }
   // the finance job id and the portal job id can differ: match by id, else by the job's name
   var CM_JOBS = null;
