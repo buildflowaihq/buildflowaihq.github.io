@@ -3310,7 +3310,7 @@ window.dashJobMounted = function (el, job) {
           fetch(FIN + '/api/receipt/bills', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: reads[0].pending_id }) }).then(function (x) { return x.json(); }).then(function (j) {
             var bl = (j && j.ok && j.bills) || []; if (!bl.length) return file(id, '');
             box.textContent = ''; line('Is this receipt for a bill the office already entered on ' + byId[id].name + '?');
-            bl.slice(0, 3).forEach(function (bb, i) { box.appendChild(btn('Add to ' + (bb.vendor || bb.title || bb.number) + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''), function () { file(id, bb.id); })); });
+            bl.slice(0, 3).forEach(function (bb, i) { box.appendChild(btn('Add to ' + (bb.vendor || bb.number) + (bb.title ? ' - ' + bb.title : '') + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''), function () { file(id, bb.id); })); });
             box.appendChild(btn('New bill', function () { file(id, ''); }));
           }).catch(function () { file(id, ''); });
         }
