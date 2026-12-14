@@ -571,6 +571,7 @@
   }
   function payload() {
     var ed = S.ed, r = ed.rec, b = { job: S.job.id, id: ed.isNew ? undefined : r.id, title: r.title, lines: r.lines, notes_internal: r.notes_internal };
+    if (ed.kind === 'co' && ed.isNew && r.reverses_id) b.reverses = r.reverses_id;   // a correction to a signed change order points at it
     if (ed.kind === 'po') Object.assign(b, { vendor: r.vendor, materials_only: r.materials_only, due_date: r.due_date, completion_date: r.completion_date, plans_url: r.plans_url, ref_po: r.ref_po, ref_co: r.ref_co, scope: r.scope, variance: r.variance, notes_vendor: r.notes_vendor });
     if (ed.kind === 'co') Object.assign(b, { description: r.description, days_impact: r.days_impact, approval_deadline: r.approval_deadline, notes_client: r.notes_client, notes_vendor: r.notes_vendor, terms: r.terms, subs: r.subs, po_ids: r.po_ids, sections: sectionsOf(r), payment_effect: r.payment_effect, payment_text: r.payment_text, invoice_on_approval: r.invoice_on_approval, plans_url: r.plans_url, signers: (r.signers_planned || []).filter(function (s) { return s.name || s.email; }) });
     if (ed.kind === 'inv') Object.assign(b, { mode: r.mode, flat_amount: r.flat_amount, invoice_date: r.invoice_date, terms: r.terms, due_date: r.due_date, milestone: r.milestone, description: r.description || '', tax_pct: r.tax_pct, retainage_pct: r.retainage_pct, notes_client: r.notes_client, client: r.client, co_ids: r.co_ids, draw_id: r.draw_id });
