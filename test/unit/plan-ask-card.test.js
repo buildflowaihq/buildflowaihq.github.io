@@ -8,3 +8,4 @@ test('plan ask has Show to client and Keep hidden; other to-dos keep Do it and D
 });
 test('keep hidden sends the exact text the server expects', () => { assert.match(src, /'Keep these hidden \[plan-ask ' \+ t\.id \+ '\]'/); });
 test('the link markers are rendered from escaped text only', () => { assert.match(src, /planLinks\(esc\(scrubKeys\(t\.detail\)\)\)/); });
+test('a double tap on Show to client sends once', () => { assert.match(src, /window\._paLast && window\._paLast\.id === t\.id && Date\.now\(\) - window\._paLast\.at < 8000\) return/); });
