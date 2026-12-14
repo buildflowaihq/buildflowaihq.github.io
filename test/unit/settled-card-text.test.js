@@ -5,3 +5,4 @@ const html = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
 assert.match(html, /else if \(msg\.card && msg\.cardDone && msg\.card\.type !== 'choose'\) \{ t\.style\.display = 'none'/, 'settled card hides the stale model text (every card type goes through bubble())');
 assert.doesNotMatch(html, />Start a change order</, 'no second create button on the Change Orders page');
 console.log('settled card text checks passed');
+assert.match(html, /onDone: function \(m\) \{ draftDone\(msg\.card, 'sent'\); msg\.cardDone = m; closeTodoOnSend\(msg\); save\(\); redraw\(\);/, 'confirming a card redraws the chat so the old words above it go');
