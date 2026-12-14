@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612142100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612142130', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -971,7 +971,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612142100";
+(function(){var BUILD="202612142130";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2840,18 +2840,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612142100">
+<link rel="stylesheet" href="finance.css?v=202612142130">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612142100"></script>
+<script src="auth.js?v=202612142130"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612142100"></script>
+<script src="phoneshell.js?v=202612142130"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612142100"></script>
-<script src="finance.js?v=202612142100"></script>
+<script src="entry-confirm.js?v=202612142130"></script>
+<script src="finance.js?v=202612142130"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3296,19 +3296,29 @@ window.dashJobMounted = function (el, job) {
           if (!order.length) line('Which job is this ' + who + word + ' for?');
           else if (h.named && order[0] === h.named) line('File this ' + who + word + ' on ' + byId[order[0]].name + '?');
           else line('Which job is this ' + who + word + ' for? Best guess first.');
-          order.slice(0, 3).forEach(function (id, i) { var b = btn(byId[id].name + (why[id] && i === 0 ? ' (' + why[id] + ')' : ''), function () { file(id); }); box.appendChild(b); });
+          order.slice(0, 3).forEach(function (id, i) { var b = btn(byId[id].name + (why[id] && i === 0 ? ' (' + why[id] + ')' : ''), function () { pick(id); }); box.appendChild(b); });
           var wrap = document.createElement('div'); wrap.style.marginTop = '8px';
           var sel = document.createElement('select'); sel.style.cssText = 'padding:8px;border-radius:10px;font:inherit;max-width:100%;margin-right:8px';
           var o0 = document.createElement('option'); o0.value = ''; o0.textContent = order.length ? 'Another job' : 'Choose a job'; sel.appendChild(o0);
           jobs.forEach(function (j) { if (order.slice(0, 3).indexOf(j.id) < 0) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; sel.appendChild(o); } });
-          sel.onchange = function () { if (sel.value) file(sel.value); };
+          sel.onchange = function () { if (sel.value) pick(sel.value); };
           wrap.appendChild(sel); box.appendChild(wrap);
         }
-        function file(id) {
+        function pick(id) {
+          if (n !== 1) return file(id, '');
+          box.textContent = 'One moment…';
+          fetch(FIN + '/api/receipt/bills', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: reads[0].pending_id }) }).then(function (x) { return x.json(); }).then(function (j) {
+            var bl = (j && j.ok && j.bills) || []; if (!bl.length) return file(id, '');
+            box.textContent = ''; line('Is this receipt for a bill the office already entered on ' + byId[id].name + '?');
+            bl.slice(0, 3).forEach(function (bb, i) { box.appendChild(btn('Add to ' + (bb.vendor || bb.title || bb.number) + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''), function () { file(id, bb.id); })); });
+            box.appendChild(btn('New bill', function () { file(id, ''); }));
+          }).catch(function () { file(id, ''); });
+        }
+        function file(id, billId) {
           box.textContent = 'Saving…'; var okN = 0, gone = false;
-          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) okN++; else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: billId || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) okN++; else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
             if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
-            if (okN === reads.length) done('Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
+            if (okN === reads.length) done(billId ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
             else if (gone) done('That receipt photo expired before it was saved. Nothing was filed. Take the photo again.');
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
