@@ -5128,5 +5128,48 @@ window.dashJobMounted = function (el, job) {
 
 })();
 </script>
+<script>
+/* PLAIN DATES (Michael 12/14, BT shows plain dates): no person ever reads 2026-12-17. Every text the app puts on screen is passed once through bfPlainDateText
+   (Dec 17, 2026; with a time: Dec 17, 2026, 3:30 PM). It runs on every screen, dialog and Ask BF answer through one observer, so a new screen cannot bring a raw date back.
+   Skips inputs, textareas, code, scripts, file names (scan-2026-12-17.pdf) and anything marked data-raw-date. Guard: test/unit/plain-dates.test.js */
+(function () {
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var RX = /(?<![\w.\/-])(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:[ T]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w\/-])(?!\.\w)/g;
+  function bfPlainDateText(t) {
+    return String(t == null ? '' : t).replace(RX, function (m, y, mo, d, h, mi) {
+      var out = MON[+mo - 1] + ' ' + (+d) + ', ' + y;
+      if (h != null) { var hh = +h; out += ', ' + ((hh % 12) || 12) + ':' + mi + ' ' + (hh < 12 ? 'AM' : 'PM'); }
+      return out;
+    });
+  }
+  window.bfPlainDateText = bfPlainDateText;
+  var SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|CODE|PRE|OPTION|SELECT|NOSCRIPT)$/;
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { fix(root); return; }
+    if (root.nodeType !== 1 || SKIP.test(root.tagName)) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+    while ((n = w.nextNode())) list.push(n);
+    list.forEach(fix);
+  }
+  function fix(n) {
+    var v = n.nodeValue; if (!v || v.indexOf('-') < 0 || !/20\d\d-\d\d-\d\d/.test(v)) return;
+    var p = n.parentElement; if (!p || SKIP.test(p.tagName) || p.closest('[data-raw-date],[contenteditable=true],textarea,code,pre')) return;
+    var nv = bfPlainDateText(v); if (nv !== v) n.nodeValue = nv;
+  }
+  var q = [], pend = 0;
+  function flush() { pend = 0; var l = q; q = []; l.forEach(walk); }
+  function start() {
+    walk(document.body);
+    try {
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) { if (m.type === 'characterData') q.push(m.target); else m.addedNodes.forEach(function (x) { q.push(x); }); });
+        if (!pend) { pend = 1; (window.requestAnimationFrame || setTimeout)(flush); }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    } catch (e) { }
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
 </body>
 </html>
