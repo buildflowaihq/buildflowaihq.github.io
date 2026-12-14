@@ -704,6 +704,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 .dash .dk-week li.now .dk-wd b{background:var(--accent,#c6f04a);color:#101;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;min-width:30px;font-size:15px}
 .dash .dk-wev{font-size:12px}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
 .dash .dk-fd .dk-ad{font-size:15px;font-weight:700;padding:12px 0 4px;border:0}
+.dash .dk-rowtap tbody tr{cursor:pointer}
 .dash .dk-tw{overflow-x:auto}.dash .dk-tbl{width:100%;border-collapse:collapse;font-size:13px}.dash .dk-tbl th{text-align:left;font-weight:600;font-size:12px;padding:8px 10px;white-space:nowrap;opacity:.75;border-bottom:1px solid rgba(255,255,255,.12)}.dash .dk-tbl td{padding:10px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;white-space:nowrap}
 @media(max-width:700px){.dash .dk-trip{grid-template-columns:1fr}.dash .dk-tc{border-left:0;padding:8px 0}.dash .dk-pr{grid-template-columns:1fr}}
 .dash .dk-fd li{display:block;grid-template-columns:none}.dash .dk-fd li span{display:block}
@@ -1183,11 +1184,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!m) return '';
     if (!knownName(m[1].split(' ')[0])) return '';   /* only a real person's name, never "Roofing deposit..." */ var w = m[1].split(' '); return '<i class="dk-av">' + esc((w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>';
   }
+  function isoWords(t) { return String(t == null ? '' : t).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (m) { return fmtDT(m); }); }   /* any bare 2026-12-17 in a sentence reads Dec 17, 2026 (BT shows plain dates) */
   function activityGrouped(list, title) {
     var seen = {}, h = '';
     list.forEach(function (a) { (seen[a.date] = seen[a.date] || []).push(a); });
     Object.keys(seen).forEach(function (d) {
-      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>'; }).join('');
+      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(isoWords(a.text)) + '</span></li>'; }).join('');
     });
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Recent activity from your team') + '</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
   }
@@ -1557,7 +1559,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var r = function (k, v) { return v ? '<div class="dk-tr"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : ''; };
     var tn = (/\((\d+) photos?\)/.exec(l.text || '') || [0, 0])[1] * 1 || 0, pics = Array.isArray(l.photos) ? l.photos.filter(function (x) { return x && /^https:\/\//.test(x.url || x); }) : [], np = Math.max(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0), tn);
     var pt = pics.length ? pics.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener"' + (x.pid ? ' data-pview="1"' : '') + '>Open photo' + (x.name ? ' (' + esc(x.name) + ')' : '') + '</a>'; }).join(' · ') : (np ? np + ' photo' + (np === 1 ? '' : 's') + ' were uploaded with this log, but the picture file is not linked to this record yet.' : '');
-    return '<details class="dk-lgd"><summary>Open full record</summary><div class="dk-ddb">' + r('Date', String(l.date || '')) + r('Title', l.title) + r('Author', l.author) + r('Who can see it', l.visibility || 'Internal') + r('Source', l.source) + r('Temperatures', l.temps) +
+    return '<details class="dk-lgd"><summary>Open full record</summary><div class="dk-ddb">' + r('Date', fmtDT(l.date)) + r('Title', l.title) + r('Author', l.author) + r('Who can see it', l.visibility || 'Internal') + r('Source', l.source) + r('Temperatures', l.temps) +
       '<div class="dk-tr"><span>Note</span><b style="white-space:pre-wrap;font-weight:400">' + esc(l.text || '') + '</b></div>' + (pt ? '<div class="dk-tr"><span>Photos</span><b style="font-weight:400">' + (pics.length ? pt : esc(pt)) + '</b></div>' : '') +
       (l.link ? '<div class="dk-tr"><span>Source file</span><b><a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Open') + '</a></b></div>' : '') + '</div></details>';
   }
@@ -2027,12 +2029,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'ctint') {
       var me = DATA.me && DATA.me.id;
       var rows = Object.keys(PEOPLE).map(function (k) { return '<tr><td>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</td><td><a href="mailto:' + esc(PEOPLE[k]) + '">' + esc(PEOPLE[k]) + '</a></td></tr>'; }).join('') || '<tr><td colspan="2" class="dk-src">No one listed.</td></tr>';
-      return ctHead('Internal Users') + '<div id="dash-team"><section class="card"><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section></div>';
+      return ctHead('Internal Users') + '<div id="dash-team"><section class="card"><div class="dk-tw"><table class="dk-tbl dk-rowtap"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section></div>';
     }
     if (p === 'ctcl') {
       var rs = [];
       DATA.jobs.filter(shown).forEach(function (j) { (j.contacts || []).filter(function (c) { return c[0].indexOf('Client') === 0; }).forEach(function (c) { rs.push('<tr><td>' + esc(c[1]) + '</td><td><button type="button" class="link" data-pickjob="' + j.id + '">' + esc(j.name) + '</button></td><td>' + (c[2] ? '<a href="mailto:' + esc(c[2]) + '">' + esc(c[2]) + '</a>' : '') + '</td><td>' + (c[3] ? '<a href="tel:' + esc(c[3]) + '">' + esc(c[3]) + '</a>' : '') + '</td></tr>'); }); });
-      return ctHead('Client Contacts') + '<section class="card"><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Name</th><th>Job</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + (rs.join('') || '<tr><td colspan="4" class="dk-src">None yet.</td></tr>') + '</tbody></table></div></section>';
+      return ctHead('Client Contacts') + '<section class="card"><div class="dk-tw"><table class="dk-tbl dk-rowtap"><thead><tr><th>Name</th><th>Job</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + (rs.join('') || '<tr><td colspan="4" class="dk-src">None yet.</td></tr>') + '</tbody></table></div></section>';
     }
     return ctHead('Subs/Vendors') + '<div id="dash-ext"></div>';
   }
@@ -2108,6 +2110,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('submit', function (e) { if (S.ro) { e.preventDefault(); e.stopPropagation(); toast('Read-only view.'); } }, true);
   root.addEventListener('change', function (e) { if (e.target.id === 'dash-as') viewAs(e.target.value); });
   root.addEventListener('click', function (e) { if (e.target.closest('[data-asback]')) viewAs(S.real.id); });
+  root.addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('table.dk-rowtap tbody tr'); if (!tr || e.target.closest('a,button')) return; var a = tr.querySelector('a[href^="mailto:"]') || tr.querySelector('a[href^="tel:"]'); if (a) a.click(); });   /* Internal Users / Client Contacts: tapping anywhere on a person's row mails them (BT opens the contact on a row click) */
   root.addEventListener('submit', function (e) { var f = e.target.closest && e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault(); if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } postComment(f); });
   root.addEventListener('click', function (e) {
     var b;
