@@ -94,6 +94,21 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   check(/That receipt was already saved\. The office will check it\./.test(await bubbleText(page)), 'a repeat photo is told it was already saved');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
+// 3c. two photos on a job with open bills: each photo is asked on its own; the bill taken for photo 1 is not offered again for photo 2
+{
+  const bills = [{ id: 'b1', vendor: 'Home Depot', title: 'Studs', bill_date: '2026-12-10', number: 'BILL-0001' }, { id: 'b2', vendor: 'Lowes', title: 'Paint', bill_date: '2026-12-09', number: 'BILL-0002' }];
+  const { ctx, page, seen, errors } = await run('field', { bills, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }] });
+  await page.locator('#files').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: Buffer.concat([png, Buffer.from('x')]) }]); await page.waitForTimeout(300); await page.locator('#f').evaluate((f) => f.requestSubmit());
+  await page.getByRole('button', { name: /3501 Glenrose Ave/ }).first().click();
+  await page.getByRole('button', { name: /Add to Home Depot/ }).waitFor({ timeout: 8000 }); check(/Photo 1 of 2/.test(await bubbleText(page)), 'photo 1 of 2 is asked on its own');
+  await page.getByRole('button', { name: /Add to Home Depot/ }).click();
+  await page.getByRole('button', { name: 'New bill' }).waitFor({ timeout: 8000 }); const t = await bubbleText(page);
+  check(/Photo 2 of 2/.test(t) && (await page.getByRole('button', { name: /Add to Home Depot/ }).count()) === 0 && (await page.getByRole('button', { name: /Add to Lowes/ }).count()) === 1, 'photo 2 is asked on its own and the bill already taken is not offered again');
+  await page.getByRole('button', { name: 'New bill' }).click(); await page.waitForFunction(() => /Saved 2 receipts/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check(seen.upload.length === 2 && seen.upload[0].bill_id === 'b1' && !seen.upload[1].bill_id, 'photo 1 attached to the bill, photo 2 a new bill: ' + JSON.stringify(seen.upload));
+  check(/1 added to existing bills, 1 as new bills/.test(await bubbleText(page)), 'plain summary');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
 // 4. owner: unchanged (site photo flow straight away, no question)
 {
   const { ctx, page, seen, errors } = await run('owner', {});

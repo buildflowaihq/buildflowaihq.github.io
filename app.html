@@ -3324,22 +3324,26 @@ window.dashJobMounted = function (el, job) {
           sel.onchange = function () { if (sel.value) pick(sel.value); };
           wrap.appendChild(sel); box.appendChild(wrap);
         }
-        function pick(id) {
-          if (n !== 1) return file(id, '');
-          box.textContent = 'One moment…';
-          fetch(FIN + '/api/receipt/bills', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: reads[0].pending_id }) }).then(function (x) { return x.json(); }).then(function (j) {
-            var bl = (j && j.ok && j.bills) || []; if (!bl.length) return file(id, '');
-            box.textContent = ''; line('Is this receipt for a bill the office already entered on ' + byId[id].name + '?');
-            distinctChoices(bl, function (bb) { return (bb.vendor || 'Bill') + (bb.title ? ' - ' + bb.title : '') + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''); }, null).slice(0, 3).forEach(function (c) { var bb = c.item; box.appendChild(btn('Add to ' + c.label + (bb.number ? ' ' + bb.number : ''), function () { file(id, bb.id); })); });
-            box.appendChild(btn('New bill', function () { file(id, ''); }));
-          }).catch(function () { file(id, ''); });
+        function pick(id) {   // one question per photo: add it to a bill the office already entered, or a new bill (BT: the crew attaches receipts to existing bills)
+          var chosen = [], used = {};
+          (function next(i) {
+            if (i >= n) return file(id, chosen);
+            box.textContent = 'One moment…';
+            fetch(FIN + '/api/receipt/bills', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: reads[i].pending_id }) }).then(function (x) { return x.json(); }).then(function (j) {
+              var bl = ((j && j.ok && j.bills) || []).filter(function (bb) { return !used[bb.id]; }); if (!bl.length) { chosen[i] = ''; return next(i + 1); }
+              box.textContent = ''; line((n > 1 ? 'Photo ' + (i + 1) + ' of ' + n + ': ' : '') + 'Is this receipt for a bill the office already entered on ' + byId[id].name + '?');
+              distinctChoices(bl, function (bb) { return (bb.vendor || 'Bill') + (bb.title ? ' - ' + bb.title : '') + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''); }, null).slice(0, 3).forEach(function (c) { var bb = c.item; box.appendChild(btn('Add to ' + c.label + (bb.number ? ' ' + bb.number : ''), function () { used[bb.id] = 1; chosen[i] = bb.id; next(i + 1); })); });
+              box.appendChild(btn('New bill', function () { chosen[i] = ''; next(i + 1); }));
+            }).catch(function () { chosen[i] = ''; next(i + 1); });
+          })(0);
         }
-        function file(id, billId) {
-          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false;
-          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: billId || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+        function file(id, chosen) {
+          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false, added = 0;
+          reads.reduce(function (c, rd, i) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: chosen[i] || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; else if (chosen[i]) added++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
             if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
             if (okN === reads.length && dup === reads.length) done(n === 1 ? 'That receipt was already saved. The office will check it.' : 'Those receipts were already saved. The office will check them.');
-            else if (okN === reads.length) done(billId ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
+            else if (okN === reads.length && n === 1) done(added ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved the receipt on ' + byId[id].name + '. The office will check it.');
+            else if (okN === reads.length) done('Saved ' + n + ' receipts on ' + byId[id].name + (added ? ' (' + added + ' added to existing bills, ' + (n - added - dup) + ' as new bills)' : '') + '. The office will check them.');
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
             else if (gone) done('That receipt photo expired before it was saved. Nothing was filed. Take the photo again.');
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
