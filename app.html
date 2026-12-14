@@ -387,6 +387,7 @@
   .item .t { font-weight:600; font-size:18px; line-height:1.3; }
   .item .meta { font-size:14px; color:var(--muted); margin-top:3px; }
   .item .d { font-size:15px; color:#CFCCC3; margin-top:8px; }
+  .item .d a.plink { color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .item .auto { font-size:13px; color:var(--muted); margin-top:8px; display:flex; gap:6px; align-items:flex-start; }
   .item .auto svg { flex:none; color:var(--accent); margin-top:2px; }
   .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
@@ -4443,11 +4444,21 @@ window.dashJobMounted = function (el, job) {
     });
   }
   function isMeeting(t) { return /\b(meeting|walkthrough|walk-through|call with)\b/i.test(t.title); }
+  // New-plan To-do (the plan watch / filing ask): [[plan:<job>|<id>|<name>]] in the detail is a link that opens that plan file for staff to look at (read only), before they show it to the client.
+  function isPlanAsk(t) { return /\[\[plan:[^\]]+\]\]/.test(String((t && t.detail) || '')); }
+  function planLinks(h) { return String(h).replace(/\[\[plan:([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/g, function (m, j, id, n) { return '<a href="#" class="plink" data-pj="' + j + '" data-pid="' + id + '">' + n + '</a>'; }).replace(/\n/g, '<br>'); }
+  function openPlanFile(j, id) {
+    var w = window.open('', '_blank');
+    fetch(CHAT + '/api/file/plan-file?job=' + encodeURIComponent(j) + '&id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { if (!r.ok) throw new Error('x'); return r.blob(); }).then(function (b) { var u = URL.createObjectURL(b); if (w) w.location = u; else window.location = u; })
+      .catch(function () { if (w) { try { w.close(); } catch (e) { } } asgToast('Could not open that plan just now. Try again.'); });
+  }
+  function keepHidden(t) { pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat'); box.value = 'Keep these hidden [plan-ask ' + t.id + ']'; box.dispatchEvent(new Event('input')); $('f').requestSubmit(); }
   // "Do it": BuildFlowAI takes the item as a task (drafts the email, builds the doc...). Anything to a client or vendor
   // still comes back for the person's OK before it goes out. The item comes off the list when the work is done.
   var pendingTodo = '', pendingOn = '', pendingTitle = '';   // pendingOn: the chat message is work ON an existing To-do (Do it / Help me): it never files a new request or To-do
   function doIt(t) { // the assistant does the work now: the draft (email, invite...) opens in chat ready to edit and Send; the item checks off when it is sent
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
+    if (isPlanAsk(t)) { if (window._paLast && window._paLast.id === t.id && Date.now() - window._paLast.at < 8000) return; window._paLast = { id: t.id, at: Date.now() }; box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title; box.dispatchEvent(new Event('input')); $('f').requestSubmit(); return; }   // a plan ask: the server shows a confirm that names the files
     box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
       ' Prepare it ready to send. Anything to a client or vendor comes back to me as a draft to review first. This is an existing To-do: do the work now and answer here in the chat. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
@@ -4631,6 +4642,7 @@ window.dashJobMounted = function (el, job) {
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + todoDetailHtml(t.detail) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
+      [].forEach.call(c.querySelectorAll('a.plink'), function (l) { l.onclick = function (ev) { ev.preventDefault(); openPlanFile(l.getAttribute('data-pj'), l.getAttribute('data-pid')); }; });
       var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
       var a = document.createElement('div'); a.className = 'acts';
       function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
@@ -4666,12 +4678,15 @@ window.dashJobMounted = function (el, job) {
       }
       else {
         var pp = prepGet(t.id); if (pp) btn('Prep sheet', function () { printPrep(pp.title, pp.text, pp.at); });
+        if (isPlanAsk(t)) { btn('Show to client', function (ev) { ev.target.disabled = true; doIt(t); }, true); btn('Keep hidden', function (ev) { ev.target.disabled = true; keepHidden(t); }); btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); }); }
+        else {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
         handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
+        }
       }
       c.appendChild(a);
       if (asg.open === t.id) {
