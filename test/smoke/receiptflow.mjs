@@ -26,7 +26,7 @@ async function run(role, scenario) {
     if (u.pathname === '/api/receipt/read') { seen.read++; return json(route, { ok: true, pending_id: 'p' + seen.read, vendor: 'Home Depot', read: true, looks_like_receipt: scenario.notReceipt ? false : true, suggestions: scenario.suggestions || [], jobs: scenario.jobs || JOBS }); }
     if (u.pathname === '/api/receipt/discard') { (seen.discard = seen.discard || []).push(JSON.parse(req.postData() || '{}').pending_id); return json(route, { ok: true }); }
     if (u.pathname === '/api/receipt/bills') { seen.bills = (seen.bills || 0) + 1; return json(route, { ok: true, bills: scenario.bills || [] }); }
-    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, already: !!(scenario.dupSecond && seen.upload.length === 2), note: 'Receipt saved. The office will check it.' }); }
+    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, paid: !!scenario.paid, already: !!(scenario.dupSecond && seen.upload.length === 2), note: 'Receipt saved. The office will check it.' }); }
     if (u.hostname === 'script.google.com' && req.method() === 'GET') return json(route, { ok: true, me: 'Tony', admin: false, items: [], s: {} });
     return json(route, { ok: false });
   });
@@ -94,19 +94,15 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   check(/That receipt was already saved\. The office will check it\./.test(await bubbleText(page)), 'a repeat photo is told it was already saved');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
-// 3c. two photos on a job with open bills: each photo is asked on its own; the bill taken for photo 1 is not offered again for photo 2
+// 3c. two photos: one question (the job), no bill questions, both filed in one go
 {
-  const bills = [{ id: 'b1', vendor: 'Home Depot', title: 'Studs', bill_date: '2026-12-10', number: 'BILL-0001' }, { id: 'b2', vendor: 'Lowes', title: 'Paint', bill_date: '2026-12-09', number: 'BILL-0002' }];
-  const { ctx, page, seen, errors } = await run('field', { bills, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }] });
+  const bills = [{ id: 'b1', vendor: 'Home Depot', title: 'Studs', bill_date: '2026-12-10', number: 'BILL-0001' }];
+  const { ctx, page, seen, errors } = await run('field', { bills, paid: true, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }] });
   await page.locator('#files').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: Buffer.concat([png, Buffer.from('x')]) }]); await page.waitForTimeout(300); await page.locator('#f').evaluate((f) => f.requestSubmit());
   await page.getByRole('button', { name: /3501 Glenrose Ave/ }).first().click();
-  await page.getByRole('button', { name: /Add to Home Depot/ }).waitFor({ timeout: 8000 }); check(/Photo 1 of 2/.test(await bubbleText(page)), 'photo 1 of 2 is asked on its own');
-  await page.getByRole('button', { name: /Add to Home Depot/ }).click();
-  await page.getByRole('button', { name: 'New bill' }).waitFor({ timeout: 8000 }); const t = await bubbleText(page);
-  check(/Photo 2 of 2/.test(t) && (await page.getByRole('button', { name: /Add to Home Depot/ }).count()) === 0 && (await page.getByRole('button', { name: /Add to Lowes/ }).count()) === 1, 'photo 2 is asked on its own and the bill already taken is not offered again');
-  await page.getByRole('button', { name: 'New bill' }).click(); await page.waitForFunction(() => /Saved 2 receipts/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
-  check(seen.upload.length === 2 && seen.upload[0].bill_id === 'b1' && !seen.upload[1].bill_id, 'photo 1 attached to the bill, photo 2 a new bill: ' + JSON.stringify(seen.upload));
-  check(/1 added to existing bills, 1 as new bills/.test(await bubbleText(page)), 'plain summary');
+  await page.waitForFunction(() => /Saved 2 receipts/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check(seen.upload.length === 2 && seen.upload.every((x) => !x.bill_id) && (seen.bills || 0) === 0, 'two photos: both filed on the chosen job, no bill question: ' + JSON.stringify(seen.upload));
+  check(/They are recorded as paid\./.test(await bubbleText(page)), 'plain result: recorded as paid');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
 // 4. owner: unchanged (site photo flow straight away, no question)
@@ -124,16 +120,14 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   check(/Take the photo again/.test(await bubbleText(page)) && await page.getByRole('button', { name: /3501 Glenrose Ave/ }).count() === 0, 'expired photo: plain message, no dead buttons');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
-// 6. an open bill from the same vendor exists: offer it (BT: crew attaches to the office's bill); one tap attaches, no new bill; "New bill" still possible
+// 6. open bills exist on the job: still no question (the photo becomes the bill); when the office must look, the result says so
 {
-  const { ctx, page, seen, errors } = await run('field', { suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }], bills: [{ id: 'b1', number: 'BILL-0001', vendor: 'Home Depot', title: 'Insulation', bill_date: '2026-12-09', match: true }, { id: 'b2', number: 'BILL-0002', vendor: 'Home Depot', title: 'Insulation', bill_date: '2026-12-09', match: true }, { id: 'b3', number: 'BILL-0003', vendor: 'Home Depot', title: 'Studs', bill_date: '2026-12-10', match: true }] });
-  await send(page, 'receipt'); const b = page.getByRole('button', { name: /3501 Glenrose Ave/ }); await b.waitFor({ timeout: 8000 }); await b.click();
-  const a = page.getByRole('button', { name: /Add to Home Depot.*Insulation/ }); await a.waitFor({ timeout: 8000 });
-  check(await page.getByRole('button', { name: 'New bill' }).count() === 1 && !/\$|amount/i.test(await bubbleText(page)), 'existing bill offered with a New bill choice, no amounts');
-  const labels = await page.locator('#msgs button').allInnerTexts(), uniq = new Set(labels);
-  check(labels.length === uniq.size && labels.filter((l) => /^Add to/.test(l)).length === 2 && labels.some((l) => /BILL-0001/.test(l)), 'no two choices read the same (identical bills collapse to one): ' + labels.join(' | '));
-  await a.click(); await page.waitForFunction(() => /Added the receipt to the bill/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
-  check(seen.upload.length === 1 && seen.upload[0].bill_id === 'b1', 'attached to the chosen bill');
+  const bills = [{ id: 'b1', vendor: 'Home Depot', title: 'Insulation', bill_date: '2026-12-09', number: 'BILL-0001' }];
+  const { ctx, page, seen, errors } = await run('field', { bills, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'x' }] });
+  await send(page); await page.getByRole('button', { name: /3501 Glenrose Ave/ }).first().click();
+  await page.waitForFunction(() => /The office will check it/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check((seen.bills || 0) === 0 && seen.upload.length === 1 && !seen.upload[0].bill_id, 'no existing-bill question, one tap on the job files it');
+  check(/The office will check it\./.test(await bubbleText(page)) && !/\$|amount/i.test(await bubbleText(page)), 'unread receipt: the office will check it, no amounts');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
 // 7. two jobs with the same name: the choices still read differently
