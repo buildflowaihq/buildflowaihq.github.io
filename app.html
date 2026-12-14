@@ -3686,7 +3686,7 @@ window.dashJobMounted = function (el, job) {
   };
   ACT.posend = {   // send a purchase order to the vendor (Ask BF or the Financial screen): a draft is approved and sent in one tap, ONLY after Send. A missing vendor email is typed on the card and saved to the Vendors list.
     send: function (v, c) {
-      return finPost('po/act', { job: c.job, id: c.id, action: 'approve_send', vendor_email: String((v && v.vendor_email) || '').trim() }).then(function (r) {
+      return finPost('po/act', { job: c.job, id: c.id, action: 'approve_send', vendor_email: String((v && v.vendor_email) || '').trim(), expect_to: (c.to && c.to[0]) || '' }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'The purchase order was NOT sent.');
         var ml = r.mail || {}, who = ((r.po && r.po.vendor && r.po.vendor.email) || (c.to || []).join(', ')) || 'the vendor';
         if (r.already) return 'Purchase order ' + c.number + ' was already sent a moment ago. Nothing was sent again.';
