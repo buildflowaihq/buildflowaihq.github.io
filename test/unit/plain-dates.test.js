@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const FILES = ['app.html', 'finance.js', 'phoneshell.js', 'phonebills.js', 'phonemoney.js', 'reports.js', 'bell.js', 'workweek.js', 'msgstatus.js', 'budgetcard.js', 'auth.js', 'bugs.js', 'askmd.js', 'entry-confirm.js'];
-const RX = /(\/\*raw-date-ok\*\/\s*)?\besc\(\s*((?:[A-Za-z_$][\w$]*(?:\[[^\]]*\])?\.)+(?:date|when|created_at|updated_at|sent_at|paid_at|due_date|issued_at|signed_at))\s*\)/g;
+const RX = /(\/\*raw-date-ok\*\/\s*)?\besc\(\s*((?:[A-Za-z_$][\w$]*(?:\[[^\]]*\])?\.)+(?:date|when|\w+_date|\w+_at))\s*\)/g;
 test('no bare date field is printed without the date formatter', () => {
   const bad = [];
   for (const f of FILES) {
@@ -22,8 +22,14 @@ test('the formatter turns ISO into plain words and leaves other text alone', () 
   assert.strictEqual(fmtDT('2026-12-17'), 'Dec 17, 2026');
   assert.strictEqual(fmtDT('2026-12-17 15:30'), 'Dec 17, 2026, 3:30 PM');
   assert.strictEqual(fmtDT('3 days late'), '3 days late');
+  assert.strictEqual(fmtDT('2026-12-17 (3 days late)'), 'Dec 17, 2026 (3 days late)');
+  assert.strictEqual(fmtDT('2026-12-17T15:30:00Z'), 'Dec 17, 2026, 3:30 PM');
 });
 test('there is no page-wide date rewriter (format at each render site instead)', () => {
   const t = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
   assert.ok(!/bfPlainDateText|PLAIN DATES/.test(t));
+});
+test('date headings are formatted', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.ok(/dk-ad">' \+ esc\(fmtDT\(d\)\)/.test(t) && /dk-bt-d">' \+ esc\(fmtDT\(dt\)\)/.test(t));
 });

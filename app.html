@@ -1154,7 +1154,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var t = new Date(DATA.today + 'T12:00'), dow = (t.getDay() + 6) % 7, mon = new Date(t.getTime() - dow * 864e5), h = '';
     for (var i = 0; i < 7; i++) {
       var d = new Date(mon.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), evs = items.filter(function (e) { return e.date === iso; });
-      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '" role="button" tabindex="0" data-wev="' + esc(e.id || e.itemId || '') + '" data-wjob="' + esc(e.job || '') + '" data-wtitle="' + esc(e.title) + '" data-wdate="' + esc(iso) + '"><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
+      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '"' + (e.hol || !e.job ? '' : ' role="button" tabindex="0"') + (e.hol || !e.job ? '' : ' data-wev="' + esc(e.id || e.itemId || '') + '" data-wjob="' + esc(e.job || '') + '" data-wtitle="' + esc(e.title) + '" data-wdate="' + esc(iso) + '"') + '><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
       h += '<li class="' + (iso === DATA.today ? 'now ' : '') + (wk ? 'wk' : '') + '"><div class="dk-wd"><b>' + d.getDate() + '</b><span>' + dayName(iso, { weekday: 'long' }) + '<small>' + dayName(iso, { month: 'short', year: 'numeric' }) + '</small></span></div><div class="dk-wb">' + body + '</div></li>';
     }
     return '<section class="card"><div class="ch"><h2>This week’s agenda</h2><button class="link" data-pg="sched">View schedule</button></div><ul class="dk-week">' + h + '</ul></section>';
@@ -1189,7 +1189,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var seen = {}, h = '';
     list.forEach(function (a) { (seen[a.date] = seen[a.date] || []).push(a); });
     Object.keys(seen).forEach(function (d) {
-      h += '<li class="dk-ad">' + esc(d) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(isoWords(a.text)) + '</span></li>'; }).join('');
+      h += '<li class="dk-ad">' + esc(fmtDT(d)) + '</li>' + seen[d].map(function (a) { return '<li>' + feedAv(a.text) + '<span>' + (S.view === 'all' ? tag(a.job) : '') + esc(isoWords(a.text)) + '</span></li>'; }).join('');
     });
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Recent activity from your team') + '</h2></div><ul class="feed dk-fd">' + h + '</ul></section>';
   }
@@ -1541,9 +1541,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function fmtDT(v) {
     v = String(v || ''); var m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
     if (!m) return v;
+    var rest = v.slice(m[0].length).replace(/^(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/, '');   /* keep any words after the date ("(3 days late)") */
     var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1], out = mon + ' ' + (+m[3]) + ', ' + m[1];
     if (m[4]) { var h = +m[4]; out += ', ' + ((h % 12) || 12) + ':' + m[5] + ' ' + (h < 12 ? 'AM' : 'PM'); }
-    return out;
+    return out + rest;
   }
   // Old-system daily log layout: Notes with Progress / Issues / Materials Delivered, always shown.
   function logNotes(t) {
@@ -1864,7 +1865,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var seen = {}, order = [], h = '';
     list.forEach(function (a) { if (!seen[a.date]) { seen[a.date] = []; order.push(a.date); } seen[a.date].push(a); });
     order.forEach(function (dt) {
-      h += '<div class="dk-bt-d">' + esc(dt) + '</div>' + seen[dt].map(function (a) {
+      h += '<div class="dk-bt-d">' + esc(fmtDT(dt)) + '</div>' + seen[dt].map(function (a) {
         var jb = job(a.job), av = feedAv(a.text) || '<i class="dk-av dk-av0"></i>';
         return '<div class="dk-bt-a">' + av + '<div><small>' + esc(jb ? jb.name : 'KDB') + '</small><b>' + esc(a.text) + '</b></div></div>';
       }).join('');
@@ -2111,6 +2112,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('submit', function (e) { if (S.ro) { e.preventDefault(); e.stopPropagation(); toast('Read-only view.'); } }, true);
   root.addEventListener('change', function (e) { if (e.target.id === 'dash-as') viewAs(e.target.value); });
   root.addEventListener('click', function (e) { if (e.target.closest('[data-asback]')) viewAs(S.real.id); });
+  root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.dk-wev[role=button],.ev[role=button],.dk-bt-r[role=button]')) { e.preventDefault(); e.target.click(); } });   /* keyboard: Enter/Space opens the same thing a tap does */
   root.addEventListener('click', function (e) { var w = e.target.closest && e.target.closest('.dk-wev[data-wev],.ev[data-wev]'); if (!w) return; var iid = w.getAttribute('data-wev'), jb = w.getAttribute('data-wjob'), ti = w.getAttribute('data-wtitle'), dt = w.getAttribute('data-wdate');   /* a week item opens the Schedule with that item in its own editor (BT opens the item dialog) */
     var go = function (id) { if (jb && window.dashSetJob && S.view !== jb) window.dashSetJob(jb); window.dashSeeItem('sched', id || ''); };
     if (iid || !SCHED_AL[jb]) return go(iid);
@@ -2123,7 +2125,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-layout]'))) { try { localStorage.setItem('dk-layout', b.getAttribute('data-layout')); } catch (e2) { } if (window.top === window && window.innerWidth > 720) { location.reload(); return; } S.menu = false; render(); window.scrollTo({ top: 0 }); return; }
-    if ((b = e.target.closest('div.dk-bt-r')) && !e.target.closest('a,button') && b.closest('.dk-bt')) { var vb = b.closest('.dk-bt').querySelector('[data-pg]'); if (vb) { vb.click(); return; } }   /* QA 12/13: phone Home rows looked tappable and did nothing; a row now opens its card's "View ..." page */
+    if ((b = e.target.closest('div.dk-bt-r')) && !b.hasAttribute('data-pg') && !e.target.closest('a,button') && b.closest('.dk-bt')) { var vb = b.closest('.dk-bt').querySelector('[data-pg]'); if (vb) { vb.click(); return; } }   /* QA 12/13: phone Home rows looked tappable and did nothing; a row now opens its card's "View ..." page */
     if ((b = e.target.closest('[data-htab]'))) { S.htab = b.getAttribute('data-htab'); render(); return; }
     if ((b = e.target.closest('[data-fab]'))) { S.fab = !S.fab; render(); return; }
     if ((b = e.target.closest('[data-billrcpt]'))) { S.fab = false; render(); if (window.showTab) window.showTab('chat'); setTimeout(function () { var pl = document.getElementById('plus'); if (pl && document.getElementById('plusMenu').hidden) pl.click(); }, 250); return; }
