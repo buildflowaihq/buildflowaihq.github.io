@@ -702,7 +702,7 @@ body.ps-on .dk-curjob .dk-pl{margin-left:0;display:flex}
 .dash .dk-wd{display:flex;gap:8px;align-items:flex-start}.dash .dk-wd b{font-size:20px;min-width:28px}.dash .dk-wd span{font-size:12px;font-weight:600}.dash .dk-wd small{display:block;font-weight:400;opacity:.7}
 body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .dk-wd span{overflow-wrap:normal;word-break:normal;font-size:13px}
 .dash .dk-week li.now .dk-wd b{background:var(--accent,#c6f04a);color:#101;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;min-width:30px;font-size:15px}
-.dash .dk-wev{font-size:12px}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
+.dash .dk-wev{font-size:12px;cursor:pointer}.dash .dk-bt-r[data-pg]{cursor:pointer}.dash .dk-wev span{display:block;opacity:.7}.dash .dk-wn{font-size:12px;opacity:.7}
 .dash .dk-fd .dk-ad{font-size:15px;font-weight:700;padding:12px 0 4px;border:0}
 .dash .dk-rowtap tbody tr{cursor:pointer}
 .dash .dk-tw{overflow-x:auto}.dash .dk-tbl{width:100%;border-collapse:collapse;font-size:13px}.dash .dk-tbl th{text-align:left;font-weight:600;font-size:12px;padding:8px 10px;white-space:nowrap;opacity:.75;border-bottom:1px solid rgba(255,255,255,.12)}.dash .dk-tbl td{padding:10px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;white-space:nowrap}
@@ -1055,7 +1055,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<button role="tab" class="' + (t[0] === 'over' ? 'over' : '') + '" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + ' <span class="n">' + groups[t[0]].length + '</span></button>';
     }).join('');
     var rows = groups[S.tab].map(function (a) {
-      return '<li class="dk-act" role="button" tabindex="0" data-actopen="' + DATA.actions.indexOf(a) + '" aria-label="Open task: ' + esc(a.text) + '"><div><b>' + esc(a.text) + '</b><div class="dk-m">' + (S.view === 'all' ? tag(a.job) + ' · ' : '') + '<span class="' + (a.due === 'over' ? 'late' : '') + '">' + esc(a.when) + '</span></div></div><span class="dk-who">' + esc(a.who) + ' <em class="dk-actgo" aria-hidden="true">›</em></span></li>';
+      return '<li class="dk-act" role="button" tabindex="0" data-actopen="' + DATA.actions.indexOf(a) + '" aria-label="Open task: ' + esc(a.text) + '"><div><b>' + esc(a.text) + '</b><div class="dk-m">' + (S.view === 'all' ? tag(a.job) + ' · ' : '') + '<span class="' + (a.due === 'over' ? 'late' : '') + '">' + esc(fmtDT(a.when)) + '</span></div></div><span class="dk-who">' + esc(a.who) + ' <em class="dk-actgo" aria-hidden="true">›</em></span></li>';
     }).join('') || '<li><p class="dk-empty">Nothing here.</p></li>';
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Tasks') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul></section>';
   }
@@ -1110,7 +1110,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function activityHtml(list) {
     return '<section class="card"><div class="ch"><h2>Recent activity</h2></div><ul class="feed">' + list.map(function (a) {
-      return '<li><time>' + esc(a.date) + '</time><span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>';
+      return '<li><time>' + esc(fmtDT(a.date)) + '</time><span>' + (S.view === 'all' ? tag(a.job) : '') + esc(a.text) + '</span></li>';
     }).join('') + '</ul></section>';
   }
 
@@ -1154,7 +1154,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var t = new Date(DATA.today + 'T12:00'), dow = (t.getDay() + 6) % 7, mon = new Date(t.getTime() - dow * 864e5), h = '';
     for (var i = 0; i < 7; i++) {
       var d = new Date(mon.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), evs = items.filter(function (e) { return e.date === iso; });
-      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '"><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
+      var wk = i > 4, body = evs.map(function (e) { return '<div class="dk-wev' + (e.hol ? ' hol' : '') + '" role="button" tabindex="0" data-pg="sched"><b>' + esc(e.title) + '</b><span>' + esc(e.time || (e.hol ? '' : 'all day')) + '</span></div>'; }).join('') || (wk ? '<div class="dk-wn">Non-workday</div>' : '');
       h += '<li class="' + (iso === DATA.today ? 'now ' : '') + (wk ? 'wk' : '') + '"><div class="dk-wd"><b>' + d.getDate() + '</b><span>' + dayName(iso, { weekday: 'long' }) + '<small>' + dayName(iso, { month: 'short', year: 'numeric' }) + '</small></span></div><div class="dk-wb">' + body + '</div></li>';
     }
     return '<section class="card"><div class="ch"><h2>This week’s agenda</h2><button class="link" data-pg="sched">View schedule</button></div><ul class="dk-week">' + h + '</ul></section>';
@@ -1204,7 +1204,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var N = H.notes || {};
     var sec = function (key, title, hint) {
       var items = N[key] || [];
-      return '<div class="dk-nb"><h3>' + title + '</h3>' + (items.length ? '<ul>' + items.map(function (n) { return '<li>' + esc(n.text || n) + (n.date ? '<small> · ' + esc(n.date) + '</small>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="dk-src">' + hint + '</p>') + '<button class="link" data-say="Add to ' + esc(jn.name) + ' ' + title.toLowerCase() + ': ">+ Add</button></div>';
+      return '<div class="dk-nb"><h3>' + title + '</h3>' + (items.length ? '<ul>' + items.map(function (n) { return '<li>' + esc(n.text || n) + (n.date ? '<small> · ' + esc(fmtDT(n.date)) + '</small>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="dk-src">' + hint + '</p>') + '<button class="link" data-say="Add to ' + esc(jn.name) + ' ' + title.toLowerCase() + ': ">+ Add</button></div>';
     };
     return '<section class="card"><div class="ch"><h2>Job notes</h2></div><div class="dk-nbs">' + sec('internal', 'Internal notes', 'Only your team sees these.') + sec('vendor', 'Sub and vendor notes', 'Shown to subs and vendors on their jobs.') + sec('owner', 'Owner notes', 'Shown to the client.') + '</div></section>';
   }
@@ -1226,14 +1226,14 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       '<button type="button" class="dk-sx" data-nx="' + esc(k) + '" aria-expanded="' + !!open + '" aria-label="Details and comments">' + (cm.length ? '💬 ' + cm.length : '›') + '</button>' +
       '<button type="button" class="dk-sdn" data-notedone="' + esc(k) + '" aria-label="' + (n.done ? 'Reopen: ' : 'Mark done: ') + esc(n.text || '') + '">' + (n.done ? 'Reopen' : 'Mark done') + '</button></div>' +
       (open ? '<div class="dk-snd">' + (n.detail ? (/^https:\/\//.test(n.detail) ? '<a href="' + esc(n.detail) + '" target="_blank" rel="noopener">Open transcript</a>' : esc(n.detail)) : '<span class="dk-src">No more detail.</span>') +
-        (n.date ? '<div class="dk-src">' + esc(n.date) + (n.audience && n.audience !== 'internal' ? ' · ' + esc(AUD[n.audience] || n.audience) : '') + '</div>' : '') +
+        (n.date ? '<div class="dk-src">' + esc(fmtDT(n.date)) + (n.audience && n.audience !== 'internal' ? ' · ' + esc(AUD[n.audience] || n.audience) : '') + '</div>' : '') +
         (n.done && n.doneBy ? '<div class="dk-src">Done by ' + esc(n.doneBy) + (n.doneAt ? ' · ' + esc(n.doneAt) : '') + '</div>' : '') + commentsHtml(k, cm) + '</div>' : '') + '</li>';
   }
   // Overdue to-do items for this job show up as plain rows too (tap opens the To-do list).
   function overdueRows(ids) {
     if (ids.length !== 1) return '';
     return DATA.actions.filter(function (a) { return a.job === ids[0] && a.due === 'over'; }).map(function (a) {
-      return '<li class="dk-sn od"><div class="dk-snr"><button type="button" class="dk-snt" data-todo="1">' + esc(a.text) + '<small class="late"> · ' + esc(a.when) + '</small></button>' + (a.who ? '<span class="dk-av" title="' + esc(a.who) + '">' + esc(initials(a.who)) + '</span>' : '') + '<span class="dk-sx" aria-hidden="true"></span></div></li>';
+      return '<li class="dk-sn od"><div class="dk-snr"><button type="button" class="dk-snt" data-todo="1">' + esc(a.text) + '<small class="late"> · ' + esc(fmtDT(a.when)) + '</small></button>' + (a.who ? '<span class="dk-av" title="' + esc(a.who) + '">' + esc(initials(a.who)) + '</span>' : '') + '<span class="dk-sx" aria-hidden="true"></span></div></li>';
     }).join('');
   }
   function siteNotesHtml(ids) {
@@ -1843,7 +1843,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   }
   function btSummary(j, acts) {
     var d = window.dashPhoneData(), td = d.today, n = function (x) { return String(x == null ? '' : x); };
-    var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).slice(0, 3).map(function (a) { return '<div class="dk-bt-r"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(a.when) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
+    var ar = acts.filter(function (a) { return a.due === 'over' || a.due === 'today'; }).concat(acts.filter(function (a) { return a.due === 'up'; }).slice(0, 3)).slice(0, 3).map(function (a) { return '<div class="dk-bt-r" role="button" tabindex="0" data-pg="todos"><b>' + esc(a.text) + '</b><span' + (a.due === 'over' ? ' class="late"' : '') + '>' + esc(fmtDT(a.when)) + (a.who ? ' · ' + esc(a.who) : '') + '</span></div>'; });
     var fs = window.bfFullSched ? window.bfFullSched() : null, SC = fs && fs.full ? fs.sched.filter(function (e) { return e.jobName === d.jobName; }) : d.sched;   /* the full items (real start and end), like the Schedule's Agenda; the per-day list until they load */
     var wdays = function (a, z) { var n = 0, c = new Date(a + 'T12:00'), e = new Date(z + 'T12:00'); for (; c <= e; c = new Date(c.getTime() + 864e5)) { var g = c.getDay(); if (g !== 0 && g !== 6) n++; } return n; };
     var up = SC.filter(function (e) { return !e.done && (e.end || e.date) >= td; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).slice(0, 3).map(function (e) {
@@ -1851,7 +1851,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return '<div class="dk-bt-r"' + (e.color ? ' style="--jc:' + esc(e.color) + '"' : '') + '><small>' + esc(e.jobName) + '</small><b>' + esc(e.title) + '</b><span>' + esc(when) + '</span><span>Assigned to ' + esc(e.who || 'N/A') + '</span></div>';
     });
     var docs = d.files.slice(0, 2).map(function (f) { return '<div class="dk-bt-r dk-bt-f"><small>' + esc(d.jobName) + '</small><b>' + esc(f.name) + '</b><span>' + 'Uploaded by ' + esc(knownName(String(f.by || '').split(' ')[0]) ? f.by : 'BuildFlow') + ' ' + (f.date ? 'on ' + esc(btRange(f.date) + ', ' + f.date.slice(0, 4)) : '') + '</span></div>'; });
-    var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mrowopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(m.date) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
+    var msg = d.msgs.slice(0, 3).map(function (m) { return '<button type="button" class="dk-bt-r dk-bt-m' + (m.isNew ? ' unr' : '') + '" data-mrowopen="' + esc(m.job) + '" data-mkey="' + esc(m.key) + '"><span class="dk-bt-m1">' + (m.isNew ? '<i class="dk-ud" title="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span>' + esc(fmtDT(m.date)) + '</span></span>' + (m.title ? '<span class="dk-bt-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="dk-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="dk-st dk-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="dk-bt-c">' + esc(m.text) + '</span></button>'; });
     var H = (DATA.history || {})[j.id] || {}, cm = (H.comments || []).slice(0, 2).map(function (c) { return '<div class="dk-bt-r"><b>' + esc(c.from || c.who || c.author || '') + '</b> <span>' + esc(fmtDT(String(c.date || '').slice(0, 10))) + '</span><span>' + esc(String(c.text || c.body || c.title || '').slice(0, 140)) + '</span></div>'; });
     var lg = d.logs.slice(0, 2).map(function (l) { return '<div class="dk-bt-r"><b>' + esc(l.title || 'Daily log') + '</b><span>' + esc(fmtDT(l.date)) + (l.author ? ' · ' + esc(l.author) : '') + '</span></div>'; });
     var ph = d.counts.photos;
@@ -2029,12 +2029,12 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'ctint') {
       var me = DATA.me && DATA.me.id;
       var rows = Object.keys(PEOPLE).map(function (k) { return '<tr><td>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</td><td><a href="mailto:' + esc(PEOPLE[k]) + '">' + esc(PEOPLE[k]) + '</a></td></tr>'; }).join('') || '<tr><td colspan="2" class="dk-src">No one listed.</td></tr>';
-      return ctHead('Internal Users') + '<div id="dash-team"><section class="card"><div class="dk-tw"><table class="dk-tbl dk-rowtap"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section></div>';
+      return ctHead('Internal Users') + '<div id="dash-team"><section class="card"><div class="dk-tw"><table class="dk-tbl"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>' + rows + '</tbody></table></div></section></div>';
     }
     if (p === 'ctcl') {
       var rs = [];
       DATA.jobs.filter(shown).forEach(function (j) { (j.contacts || []).filter(function (c) { return c[0].indexOf('Client') === 0; }).forEach(function (c) { rs.push('<tr><td>' + esc(c[1]) + '</td><td><button type="button" class="link" data-pickjob="' + j.id + '">' + esc(j.name) + '</button></td><td>' + (c[2] ? '<a href="mailto:' + esc(c[2]) + '">' + esc(c[2]) + '</a>' : '') + '</td><td>' + (c[3] ? '<a href="tel:' + esc(c[3]) + '">' + esc(c[3]) + '</a>' : '') + '</td></tr>'); }); });
-      return ctHead('Client Contacts') + '<section class="card"><div class="dk-tw"><table class="dk-tbl dk-rowtap"><thead><tr><th>Name</th><th>Job</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + (rs.join('') || '<tr><td colspan="4" class="dk-src">None yet.</td></tr>') + '</tbody></table></div></section>';
+      return ctHead('Client Contacts') + '<section class="card"><div class="dk-tw"><table class="dk-tbl dk-rowtap" data-cc="1"><thead><tr><th>Name</th><th>Job</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + (rs.join('') || '<tr><td colspan="4" class="dk-src">None yet.</td></tr>') + '</tbody></table></div></section>';
     }
     return ctHead('Subs/Vendors') + '<div id="dash-ext"></div>';
   }
@@ -2110,7 +2110,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   root.addEventListener('submit', function (e) { if (S.ro) { e.preventDefault(); e.stopPropagation(); toast('Read-only view.'); } }, true);
   root.addEventListener('change', function (e) { if (e.target.id === 'dash-as') viewAs(e.target.value); });
   root.addEventListener('click', function (e) { if (e.target.closest('[data-asback]')) viewAs(S.real.id); });
-  root.addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('table.dk-rowtap tbody tr'); if (!tr || e.target.closest('a,button')) return; var a = tr.querySelector('a[href^="mailto:"]') || tr.querySelector('a[href^="tel:"]'); if (a) a.click(); });   /* Internal Users / Client Contacts: tapping anywhere on a person's row mails them (BT opens the contact on a row click) */
+  root.addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('table.dk-rowtap tbody tr'); if (!tr || e.target.closest('a,button')) return; var td = tr.children, em = tr.querySelector('a[href^="mailto:"]'), ph = tr.querySelector('a[href^="tel:"]'); if (td.length < 2) return;
+    dlgShell(esc(td[0].textContent), '<div class="dk-task">' + '<div class="dk-tr"><span>Job</span><b>' + esc(td[1].textContent) + '</b></div>' + (em ? '<div class="dk-tr"><span>Email</span><b><a href="' + esc(em.getAttribute('href')) + '">' + esc(em.textContent) + '</a></b></div>' : '') + (ph ? '<div class="dk-tr"><span>Phone</span><b><a href="' + esc(ph.getAttribute('href')) + '">' + esc(ph.textContent) + '</a></b></div>' : '') + '</div>'); });   /* Client Contacts: tapping a row opens the contact card, as BT does */
   root.addEventListener('submit', function (e) { var f = e.target.closest && e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault(); if (S.ro) { toast('You’re viewing ' + DATA.me.name + '’s dashboard. Switch back to yourself to make changes.'); return; } postComment(f); });
   root.addEventListener('click', function (e) {
     var b;
@@ -2365,7 +2366,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var match = null;
     try { var mine = window.bfMyTodoItems ? window.bfMyTodoItems('all') : []; var want = String(a.text || '').trim().toLowerCase(); mine.forEach(function (t) { if (!match && String(t.title || '').trim().toLowerCase() === want) match = t; }); } catch (x) { }
     var row = function (k, v) { return v ? '<div class="dk-tr"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : ''; };
-    dlgShell(esc(a.text || 'Task'), '<div class="dk-task">' + row('Job', j ? j.name : '') + row('Assigned to', a.who) + row('Due', a.when) + row('Status', st) +
+    dlgShell(esc(a.text || 'Task'), '<div class="dk-task">' + row('Job', j ? j.name : '') + row('Assigned to', a.who) + row('Due', fmtDT(a.when)) + row('Status', st) +
       '<p class="dlg-sub">' + (match ? 'This is on the To-do list' + (match.id ? ' (' + esc(match.id) + ')' : '') + '. You can finish it here or open the list.' : 'This task comes from the job summary and has no separate To-do record to complete. Open the To-do list to add or change one.') + '</p></div>' +
       '<div class="dlg-b"><button type="button" data-dlgx>Close</button><button type="button" data-todo="1">Open To-do list</button>' + (match && window.bfTodoAct && !S.ro ? '<button type="button" class="pri" data-taskdone="' + esc(match.id) + '">Mark done</button>' : '') + '</div>');
   }
