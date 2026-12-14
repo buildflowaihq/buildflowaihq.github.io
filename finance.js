@@ -519,7 +519,7 @@
     var b = function (a, label, cls) { return '<button class="bf-btn ' + (cls || '') + '" type="button" data-bf-act="' + a + '">' + label + '</button>'; };
     var h = '';
     if (k === 'po') {
-      if (r.status === 'draft') h += b('save', 'Save') + (can && S.cfg.can_approve_act !== false && !S.ed.isNew ? b('approve', 'Approve', 'alt') + b('send', 'Approve and send to vendor') : (!S.ed.isNew && S.cfg.can_approve_act === false ? '<span class="dk-m">An owner approves this PO, then it can be sent.</span>' : '')) + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
+      if (r.status === 'draft') h += b('save', 'Save') + (can && S.cfg.can_approve_po !== false && !S.ed.isNew ? b('approve', 'Approve', 'alt') + b('send', 'Approve and send to vendor') : (!S.ed.isNew && S.cfg.can_approve_po === false ? '<span class="dk-m">An owner approves this PO, then it can be sent.</span>' : '')) + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       if (r.status === 'approved') h += b('save', 'Save (needs re-approval)', 'alt') + b('send', 'Send to vendor') + b('work', r.work_status === 'complete' ? 'Reopen work' : 'Mark work complete', 'alt') + b('void', 'Void', 'alt');
       if (r.status === 'void') h += '<span class="dk-m">Void: counts nowhere.</span>';
     }
