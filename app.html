@@ -3607,6 +3607,14 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.posend = {   // send a purchase order to the vendor (Ask BF or the Financial screen): a draft is approved and sent in one tap, ONLY after Send. A missing vendor email is typed on the card and saved to the Vendors list.
+    send: function (v, c) {
+      return finPost('po/act', { job: c.job, id: c.id, action: 'approve_send', vendor_email: String((v && v.vendor_email) || '').trim() }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'The purchase order was NOT sent.');
+        return 'Purchase order ' + c.number + ' sent to ' + (((r.po && r.po.vendor && r.po.vendor.email) || (c.to || []).join(', ')) || 'the vendor') + '.';
+      });
+    }
+  };
   ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
     send: function (v, c) {
       return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '', person: c.person || '' }) })
@@ -4085,7 +4093,7 @@ window.dashJobMounted = function (el, job) {
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
   // Never because a reply says "completed", and never from a card that only saved or drafted something else (daily log, to-do, schedule change...): those leave the To-do open with its own Done button.
-  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, invoicesend: 1, cosend: 1 };
+  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, posend: 1, invoicesend: 1, cosend: 1 };
   function closeTodoOnSend(msg) { if (!msg || !msg.todo || !msg.card || !CLOSE_ON_SEND[msg.card.type]) return false; try { act(msg.todo, 'done'); } catch (e) { } return true; }
   window.__bfCloseTodoOnSend = closeTodoOnSend;
   function drawCard(host, msg) {
