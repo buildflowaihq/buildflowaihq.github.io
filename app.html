@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612142330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -173,6 +173,7 @@
      conversation (or the To-do / Dashboard list) scrolls in between. Height follows the visible area, so the
      iPhone keyboard pushes the box up instead of covering it (see fitToScreen). */
   body.kb-open .app { transform:translateY(var(--app-top,0px)); }
+  body.crios.kb-open .app { padding-bottom:132px; }   /* iOS Chrome puts its address chip and a form bar over the bottom of the page while the keyboard is up: keep the message box above them */
   body.ps-on.kb-open .app { height:var(--app-h)!important; padding-bottom:0!important; padding-top:calc(52px + env(safe-area-inset-top,0px)); }
   body.ps-on.kb-open #psBar { display:none!important; }
   .app { max-width:640px; margin:0 auto; height:var(--app-h, 100dvh); display:flex; flex-direction:column; overflow:hidden;
@@ -973,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612142330";
+(function(){var BUILD="202612150100";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1372,7 +1373,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return '<div class="dk-acts"><button type="button" class="dk-chip" data-mpick="1">Job files</button><button type="button" class="dk-chip" data-mattach="1">Upload</button><button type="button" class="dk-chip" data-mcam="1">Take photo</button></div><div class="dk-acts">' + msgStaffChips() + '</div><input type="file" multiple hidden data-mfiles="1"><input type="file" accept="image/*" capture="environment" hidden data-mfiles="1">' + (list ? '<div class="dk-acts">' + list + '</div>' : '') +
       (c.pick ? '<div class="dk-mp"><input type="text" data-mps="1" placeholder="Search this job’s files" aria-label="Search job files" value="' + esc(c.pq || '') + '"><div data-mpl="1" style="max-height:220px;overflow:auto">' + msgPickList(id, c) + '</div></div>' : '');
   }
-  function msgFileB64(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); }
+  function msgFileB64(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: window.bfNiceName ? window.bfNiceName(f) : (f.name || 'file'), type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); }
   function msgUpBytes(c) { return (c.ups || []).reduce(function (n, u) { return n + Math.ceil(String(u.data || '').length * 0.75); }, 0); }
   function msgAddUps(c, arr) {   // arr: [{name,type,data}] ; keeps within 6 files / 15 MB
     arr.forEach(function (u) { if ((c.ups || []).length + (c.drv || []).length >= 6) { toast('Up to 6 files per email.'); return; } if (msgUpBytes(c) + Math.ceil(u.data.length * 0.75) > MAXUP) { toast(u.name + ' is too big to add (15 MB total). Use "From job files" or share a link.'); return; } (c.ups = c.ups || []).push(u); });
@@ -2842,18 +2843,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612142330">
+<link rel="stylesheet" href="finance.css?v=202612150100">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612142330"></script>
+<script src="auth.js?v=202612150100"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612142330"></script>
+<script src="phoneshell.js?v=202612150100"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612142330"></script>
-<script src="finance.js?v=202612142330"></script>
+<script src="entry-confirm.js?v=202612150100"></script>
+<script src="finance.js?v=202612150100"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3175,7 +3176,15 @@ window.dashJobMounted = function (el, job) {
 
   // ---------- files ----------
   var picked = [];
-  function addFiles(list) { Array.prototype.forEach.call(list || [], function (f) { if (picked.length < 10) picked.push(f); }); drawFiles(); }
+  // Phone cameras name every photo "image.jpg": the same name for every photo and every day. Give a generic camera/paste name a unique, readable one (date, time, a running number); real file names are kept.
+  var photoSeq = 0;
+  window.bfNiceName = function (f) {
+    var n = String((f && f.name) || ''), ext = (n.match(/\.(\w{2,5})$/) || [, ''])[1].toLowerCase() || ((f && f.type) === 'image/png' ? 'png' : (f && f.type) === 'image/webp' ? 'webp' : (f && f.type) === 'image/heic' ? 'heic' : 'jpg');
+    if (n && !/^(image|photo|capture|blob|img)\d*(\.\w+)?$/i.test(n)) return n;
+    var d = new Date((f && f.lastModified) || Date.now()), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    photoSeq++; return 'Photo ' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + photoSeq + '.' + ext;
+  };
+  function addFiles(list) { Array.prototype.forEach.call(list || [], function (f) { if (picked.length < 10) { var nn = window.bfNiceName(f); try { if (nn !== f.name) f = new File([f], nn, { type: f.type, lastModified: f.lastModified }); } catch (e) { } picked.push(f); } }); drawFiles(); }
   function drawFiles() {
     var ul = $('flist'); ul.innerHTML = '';
     picked.forEach(function (f, i) {
@@ -3273,10 +3282,6 @@ window.dashJobMounted = function (el, job) {
       function done(t) { ai.text = t; resolve(); }
       function line(t) { var l = document.createElement('div'); l.textContent = t; box.appendChild(l); return l; }
       function btn(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.style.marginRight = '8px'; b.style.marginTop = '8px'; b.onclick = fn; return b; }
-      function kind() {
-        box.textContent = ''; line('Is this a receipt?');
-        box.appendChild(btn('Receipt', start)); box.appendChild(btn('Site photo', function () { box.textContent = ''; siteFlow().then(resolve, resolve); }));
-      }
       function start() {
         box.textContent = 'Reading the receipt…';
         Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
@@ -3291,6 +3296,12 @@ window.dashJobMounted = function (el, job) {
       }
       function choose(reads, g) {
         var first = reads[0], jobs = first.jobs || [], byId = {}, h = g.hints || {}, last = ''; jobs.forEach(function (j) { byId[j.id] = j; });
+        if (reads.length && reads.every(function (r) { return r.looks_like_receipt === false; }) && !/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) {
+          box.textContent = ''; line('This does not look like a receipt. Save ' + (reads.length === 1 ? 'it' : 'them') + ' as ' + (reads.length === 1 ? 'a site photo' : 'site photos') + '?');
+          box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
+          box.appendChild(btn('It is a receipt', function () { reads.forEach(function (r) { r.looks_like_receipt = true; }); choose(reads, g); }));
+          return;
+        }
         try { last = localStorage.getItem('bf_rcpt_job') || ''; } catch (e) { }
         var order = [], why = {};
         function add(id, w) { if (id && byId[id] && order.indexOf(id) < 0) { order.push(id); why[id] = w; } }
@@ -3324,10 +3335,11 @@ window.dashJobMounted = function (el, job) {
           }).catch(function () { file(id, ''); });
         }
         function file(id, billId) {
-          box.textContent = 'Saving…'; var okN = 0, gone = false;
-          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: billId || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) okN++; else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false;
+          reads.reduce(function (c, rd) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: billId || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
             if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
-            if (okN === reads.length) done(billId ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
+            if (okN === reads.length && dup === reads.length) done(n === 1 ? 'That receipt was already saved. The office will check it.' : 'Those receipts were already saved. The office will check them.');
+            else if (okN === reads.length) done(billId ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. The office will check ' + (n === 1 ? 'it' : 'them') + '.');
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
             else if (gone) done('That receipt photo expired before it was saved. Nothing was filed. Take the photo again.');
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
@@ -3335,7 +3347,7 @@ window.dashJobMounted = function (el, job) {
         }
         paint();
       }
-      if (/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) start(); else kind();
+      start();
     });
   }
   window.__pjh = '';   // set by the Photos page "Add photos" button: file to this job without guessing
@@ -4246,7 +4258,7 @@ window.dashJobMounted = function (el, job) {
       var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Upload'; ub.onclick = function () { uf.click(); };
       var cb2 = document.createElement('button'); cb2.type = 'button'; cb2.textContent = 'Take photo'; cb2.style.marginLeft = '6px'; var cf2 = document.createElement('input'); cf2.type = 'file'; cf2.accept = 'image/*'; cf2.setAttribute('capture', 'environment'); cf2.hidden = true; cb2.onclick = function () { cf2.click(); };
       var drawUps = function () { ul.textContent = ups.length ? ups.length + ' file' + (ups.length > 1 ? 's' : '') + ' attached: ' + ups.map(function (u) { return u.name; }).join(', ') : ''; };
-      uf.onchange = function () { Promise.all(Array.prototype.slice.call((this && this.files) || uf.files, 0, 6).map(function (f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: f.name || 'file', type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); })).then(function (arr) { var tot = ups.reduce(function (n, u) { return n + u.data.length * 0.75; }, 0); arr.forEach(function (u) { if (ups.length >= 6 || tot + u.data.length * 0.75 > 15 * 1024 * 1024) { ul.textContent = 'Up to 6 files and 15 MB in all.'; return; } ups.push(u); tot += u.data.length * 0.75; }); drawUps(); }, function () { ul.textContent = 'A file could not be read.'; }); };
+      uf.onchange = function () { Promise.all(Array.prototype.slice.call((this && this.files) || uf.files, 0, 6).map(function (f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res({ name: window.bfNiceName ? window.bfNiceName(f) : (f.name || 'file'), type: f.type || 'application/octet-stream', data: String(fr.result).split(',')[1] }); }; fr.onerror = rej; fr.readAsDataURL(f); }); })).then(function (arr) { var tot = ups.reduce(function (n, u) { return n + u.data.length * 0.75; }, 0); arr.forEach(function (u) { if (ups.length >= 6 || tot + u.data.length * 0.75 > 15 * 1024 * 1024) { ul.textContent = 'Up to 6 files and 15 MB in all.'; return; } ups.push(u); tot += u.data.length * 0.75; }); drawUps(); }, function () { ul.textContent = 'A file could not be read.'; }); };
       uw.appendChild(ub); uw.appendChild(cb2); uw.appendChild(uf); uw.appendChild(cf2); uw.appendChild(ul); cbox.appendChild(uw);
       cf2.onchange = function () { uf.onchange.call({ files: cf2.files }); };
     }
@@ -4969,6 +4981,10 @@ window.dashJobMounted = function (el, job) {
   loadTodos();
   loadReqStatus(); document.addEventListener('visibilitychange', function () { if (!document.hidden) loadReqStatus(); }); setInterval(function () { if (!document.hidden) loadReqStatus(); }, 60000);
   if (location.hash === '#requests') show('reqs'); else if (location.hash === '#todo') show('todo'); else if (location.hash === '#dash') show('dash');
+
+
+  // iOS Chrome: its address chip covers the bottom of the page while typing (CSS above uses this class).
+  if (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) document.body.classList.add('crios');
 
   // Keep the app exactly as tall as what's visible, so the iPhone keyboard never hides the box or scrolls the header away.
   (function fitToScreen() {

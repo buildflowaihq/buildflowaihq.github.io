@@ -23,9 +23,10 @@ async function run(role, scenario) {
     if (u.pathname === '/api/auth/me') return json(route, { ok: true, user: { name: 'Tony', email: 'tony@example.com', role, login_role: role }, role, login_role: role, name: 'Tony' });
     if (u.pathname === '/api/photo/guess') { seen.guess++; return json(route, { ok: true, job: '', via: '', candidates: [], jobs: scenario.jobs || JOBS, client_toggle: true, hints: scenario.hints || { named: '', schedule: [], gps: [] } }); }
     if (u.pathname === '/api/photo/file') { seen.file++; return json(route, { ok: true, filed: 1, shared: 0 }); }
-    if (u.pathname === '/api/receipt/read') { seen.read++; return json(route, { ok: true, pending_id: 'p' + seen.read, vendor: 'Home Depot', read: true, suggestions: scenario.suggestions || [], jobs: scenario.jobs || JOBS }); }
+    if (u.pathname === '/api/receipt/read') { seen.read++; return json(route, { ok: true, pending_id: 'p' + seen.read, vendor: 'Home Depot', read: true, looks_like_receipt: scenario.notReceipt ? false : true, suggestions: scenario.suggestions || [], jobs: scenario.jobs || JOBS }); }
+    if (u.pathname === '/api/receipt/discard') { (seen.discard = seen.discard || []).push(JSON.parse(req.postData() || '{}').pending_id); return json(route, { ok: true }); }
     if (u.pathname === '/api/receipt/bills') { seen.bills = (seen.bills || 0) + 1; return json(route, { ok: true, bills: scenario.bills || [] }); }
-    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, note: 'Receipt saved. The office will check it.' }); }
+    if (u.pathname === '/api/receipt/upload') { seen.upload.push(JSON.parse(req.postData() || '{}')); if (scenario.expired) return json(route, { ok: false, error: 'That receipt photo expired. Take it again.' }); return json(route, { ok: true, saved: true, already: !!(scenario.dupSecond && seen.upload.length === 2), note: 'Receipt saved. The office will check it.' }); }
     if (u.hostname === 'script.google.com' && req.method() === 'GET') return json(route, { ok: true, me: 'Tony', admin: false, items: [], s: {} });
     return json(route, { ok: false });
   });
@@ -36,13 +37,12 @@ async function run(role, scenario) {
 const bubbleText = (page) => page.locator('#msgs').innerText();
 async function send(page, text) { await page.locator('#files').setInputFiles([{ name: 'r.png', mimeType: 'image/png', buffer: png }]); await page.waitForTimeout(300); if (text) await page.locator('#q, textarea').first().fill(text).catch(() => {}); await page.locator('#send').click(); }
 
-// 1. field, no words: asks receipt or site photo; Receipt -> best guess (receipt address) first; one tap files; no amounts
+// 1. field, no words: photo is read right away; best guess (receipt address) first; one tap files; no amounts
 {
   const { ctx, page, seen, errors } = await run('field', { suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'the receipt shows this job' }, { id: 'alam', name: '700 Alameda St', why: 'this store was billed here recently' }] });
   await send(page);
-  await page.getByRole('button', { name: 'Receipt', exact: true }).waitFor({ timeout: 8000 }); check(await page.getByRole('button', { name: 'Site photo' }).count() === 1, 'field login is asked: receipt or site photo');
-  check(seen.read === 0 && seen.file === 0, 'nothing is read or filed before the choice');
-  await page.getByRole('button', { name: 'Receipt', exact: true }).click();
+  await page.getByRole('button', { name: /3501 Glenrose Ave/ }).first().waitFor({ timeout: 8000 }); check(await page.getByRole('button', { name: 'Site photo' }).count() === 0, 'no receipt-or-site question first: the photo is read straight away so nothing is lost');
+  check(seen.read === 1 && seen.file === 0 && seen.upload.length === 0, 'read once, kept on the server, nothing filed yet');
   const first = page.getByRole('button', { name: /3501 Glenrose Ave \(the receipt shows this job\)/ }); await first.waitFor({ timeout: 8000 });
   const txt = await bubbleText(page); check(/Which job is this Home Depot receipt for\? Best guess first/.test(txt), 'asks which job, best guess first: ' + txt.slice(-120));
   check(seen.upload.length === 0, 'nothing is filed until a job is tapped');
@@ -64,12 +64,34 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   await named.click(); await page.waitForTimeout(800); check(seen.upload.length === 1 && seen.upload[0].job === 'loma', 'filed on the job named in the words');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
-// 3. field picks Site photo: the normal site photo flow, no receipt call
+// 3. the read says it is not a receipt: asked once; "Save as site photo" drops the kept photo and runs the site photo flow (no receipt draft); "It is a receipt" goes on to the job
 {
-  const { ctx, page, seen, errors } = await run('field', {});
-  await send(page); await page.getByRole('button', { name: 'Site photo' }).click();
+  const { ctx, page, seen, errors } = await run('field', { notReceipt: true });
+  await send(page); await page.getByRole('button', { name: 'Save as site photo' }).waitFor({ timeout: 8000 });
+  check(/This does not look like a receipt\. Save it as a site photo\?/.test(await bubbleText(page)), 'plain question for a photo that is not a receipt');
+  check(seen.upload.length === 0, 'nothing is filed while the question is open');
+  await page.getByRole('button', { name: 'Save as site photo' }).click();
   await page.getByRole('button', { name: 'Client can see' }).first().waitFor({ timeout: 8000 }).catch(() => {});
-  check(seen.read === 0 && seen.upload.length === 0, 'site photo: no receipt read, no bill');
+  check(seen.upload.length === 0 && (seen.discard || []).join() === 'p1', 'site photo: the kept receipt photo is dropped, no receipt draft');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+{
+  const { ctx, page, seen, errors } = await run('field', { notReceipt: true });
+  await send(page); await page.getByRole('button', { name: 'It is a receipt' }).click();
+  await page.waitForFunction(() => /Which job is this Home Depot receipt for/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 });
+  check(seen.discard === undefined, 'saying it is a receipt keeps the photo and goes on to the job');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+// 3b. two photos in a row, then the same photo again: each is its own receipt; a repeat is told it was already saved
+{
+  const { ctx, page, seen, errors } = await run('field', { dupSecond: true, suggestions: [{ id: 'glen', name: '3501 Glenrose Ave', why: 'the receipt shows this job' }] });
+  await send(page); await page.getByRole('button', { name: /3501 Glenrose Ave/ }).first().click();
+  await page.waitForFunction(() => /Saved the receipt on/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 });
+  await send(page); await page.waitForFunction(() => document.querySelectorAll('#msgs button').length > 0 && /Which job|File this/.test(document.getElementById('msgs').innerText.split('Saved the receipt')[1] || ''), null, { timeout: 8000 }).catch(() => {});
+  await page.getByRole('button', { name: /3501 Glenrose Ave/ }).last().click();
+  await page.waitForFunction(() => /already saved/.test(document.getElementById('msgs').innerText), null, { timeout: 8000 }).catch(() => {});
+  check(seen.read === 2 && seen.upload.length === 2 && seen.upload[0].pending_id === 'p1' && seen.upload[1].pending_id === 'p2', 'two photos in a row are two separate receipts');
+  check(/That receipt was already saved\. The office will check it\./.test(await bubbleText(page)), 'a repeat photo is told it was already saved');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
 // 4. owner: unchanged (site photo flow straight away, no question)
@@ -116,5 +138,23 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   await page.waitForFunction(() => /camera did not open/.test(document.getElementById('hint').textContent), null, { timeout: 6000 }).catch(() => {});
   check(/Photos or files/.test(await page.locator('#hint').innerText()), 'no photo back: the person is told to use Photos or files');
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+// 9. camera files are all called image.jpg: each gets its own readable name; real names are kept
+{
+  const { ctx, page, errors } = await run('field', {});
+  const names = await page.evaluate(() => [new File(['a'], 'image.jpg', { type: 'image/jpeg' }), new File(['b'], 'image.jpg', { type: 'image/jpeg' }), new File(['c'], 'Kitchen wall.jpg', { type: 'image/jpeg' })].map((f) => window.bfNiceName(f)));
+  check(new Set(names).size === 3 && /^Photo \d{4}-\d{2}-\d{2} \d{6}-\d+\.jpg$/.test(names[0]) && names[2] === 'Kitchen wall.jpg', 'camera photos get unique readable names, real names kept: ' + names.join(' | '));
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
+// 10. iPhone browser, field login: Add to Home Screen card (already in the app) shows, dismissible, not shown again; iOS Chrome gets the keyboard padding class
+{
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0 Mobile/15E148 Safari/604.1' });
+  await ctx2.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
+  await ctx2.route('**/*', async (route) => { const u = new URL(route.request().url()); if (u.origin === base) return route.continue(); const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors }); if (u.pathname === '/api/auth/me') return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: true, user: { name: 'Tony', role: 'field', login_role: 'field' }, role: 'field', login_role: 'field', name: 'Tony' }) }); return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false }) }); });
+  const pg = await ctx2.newPage(); await pg.goto(`${base}/app.html?k=${KEY}`, { waitUntil: 'load' }); await pg.waitForTimeout(3500);
+  check(await pg.locator('#a2hs').isVisible() && /Add to Home Screen/.test(await pg.locator('#a2hs').innerText()), 'iPhone browser (Chrome) sees the existing Add to Home Screen card with steps');
+  check(await pg.evaluate(() => document.body.classList.contains('crios')), 'iOS Chrome is detected for the keyboard padding');
+  await pg.locator('#a2hsSkip').click(); await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(3000);
+  check(!(await pg.locator('#a2hs').isVisible()), 'card dismissed stays dismissed'); await ctx2.close();
 }
 await browser.close(); srv.close(); console.log(log.join('\n') + (fails.length ? '\n' + fails.join('\n') : '')); process.exit(fails.length ? 1 : 0);
