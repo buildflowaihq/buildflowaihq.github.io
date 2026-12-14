@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150240', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -973,7 +973,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612150200";
+(function(){var BUILD="202612150240";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2842,18 +2842,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612150200">
+<link rel="stylesheet" href="finance.css?v=202612150240">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612150200"></script>
+<script src="auth.js?v=202612150240"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612150200"></script>
+<script src="phoneshell.js?v=202612150240"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612150200"></script>
-<script src="finance.js?v=202612150200"></script>
+<script src="entry-confirm.js?v=202612150240"></script>
+<script src="finance.js?v=202612150240"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3282,22 +3282,22 @@ window.dashJobMounted = function (el, job) {
       function line(t) { var l = document.createElement('div'); l.textContent = t; box.appendChild(l); return l; }
       function btn(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.style.marginRight = '8px'; b.style.marginTop = '8px'; b.onclick = fn; return b; }
       function start() {
-        box.textContent = 'Reading the receipt…';
+        var kept = 0; box.textContent = 'Reading the receipt…';
         Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
           if (r[1].length > 6) { done('That is more than 6 photos. Send up to 6 receipts at a time.'); return; }
           var ex = r[0], data = r[1], g0 = ex.filter(function (e) { return e.lat != null; })[0] || {}, reads = [];
           var guess = fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).catch(function () { return {}; });
           var chain = data.slice(0, 6).reduce(function (c, d) {
-            return c.then(function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); }); });
+            return c.then(function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); kept = reads.length; }); });
           }, Promise.resolve());
           return Promise.all([chain, guess]).then(function (z) { choose(reads, z[1] || {}); });
-        }).catch(function (e) { done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
+        }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
       }
       function choose(reads, g) {
         var first = reads[0], jobs = first.jobs || [], byId = {}, h = g.hints || {}, last = ''; jobs.forEach(function (j) { byId[j.id] = j; });
         if (reads.length && reads.every(function (r) { return r.looks_like_receipt === false; }) && !/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) {
           box.textContent = ''; line('This does not look like a receipt. Save ' + (reads.length === 1 ? 'it' : 'them') + ' as ' + (reads.length === 1 ? 'a site photo' : 'site photos') + '?');
-          box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
+          box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { var dsc = function () { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).then(function (x) { return x.json(); }); }; return dsc().catch(dsc).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
           box.appendChild(btn('It is a receipt', function () { reads.forEach(function (r) { r.looks_like_receipt = true; }); choose(reads, g); }));
           return;
         }
