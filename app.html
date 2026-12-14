@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150130', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612150130";
+(function(){var BUILD="202612150200";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2843,18 +2843,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612150130">
+<link rel="stylesheet" href="finance.css?v=202612150200">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612150130"></script>
+<script src="auth.js?v=202612150200"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612150130"></script>
+<script src="phoneshell.js?v=202612150200"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612150130"></script>
-<script src="finance.js?v=202612150130"></script>
+<script src="entry-confirm.js?v=202612150200"></script>
+<script src="finance.js?v=202612150200"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3325,26 +3325,13 @@ window.dashJobMounted = function (el, job) {
           sel.onchange = function () { if (sel.value) pick(sel.value); };
           wrap.appendChild(sel); box.appendChild(wrap);
         }
-        function pick(id) {   // one question per photo: add it to a bill the office already entered, or a new bill (BT: the crew attaches receipts to existing bills)
-          var chosen = [], used = {};
-          (function next(i) {
-            if (i >= n) return file(id, chosen);
-            box.textContent = 'One moment…';
-            fetch(FIN + '/api/receipt/bills', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: reads[i].pending_id }) }).then(function (x) { return x.json(); }).then(function (j) {
-              var bl = ((j && j.ok && j.bills) || []).filter(function (bb) { return !used[bb.id]; }); if (!bl.length) { chosen[i] = ''; return next(i + 1); }
-              box.textContent = ''; line((n > 1 ? 'Photo ' + (i + 1) + ' of ' + n + ': ' : '') + 'Is this receipt for a bill the office already entered on ' + byId[id].name + '?');
-              distinctChoices(bl, function (bb) { return (bb.vendor || 'Bill') + (bb.title ? ' - ' + bb.title : '') + (bb.bill_date ? ' (' + bb.bill_date + ')' : ''); }, null).slice(0, 3).forEach(function (c) { var bb = c.item; box.appendChild(btn('Add to ' + c.label + (bb.number ? ' ' + bb.number : ''), function () { used[bb.id] = 1; chosen[i] = bb.id; next(i + 1); })); });
-              box.appendChild(btn('New bill', function () { chosen[i] = ''; next(i + 1); }));
-            }).catch(function () { chosen[i] = ''; next(i + 1); });
-          })(0);
-        }
+        function pick(id) { file(id, []); }   // no question about existing bills (Michael 12/14): the photo becomes the bill; the office only sees it when BF could not read it
         function file(id, chosen) {
-          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false, added = 0;
-          reads.reduce(function (c, rd, i) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: chosen[i] || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; else if (chosen[i]) added++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false, added = 0, paidN = 0;
+          reads.reduce(function (c, rd, i) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: chosen[i] || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; else if (j.paid) paidN++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
             if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
             if (okN === reads.length && dup === reads.length) done(n === 1 ? 'That receipt was already saved. The office will check it.' : 'Those receipts were already saved. The office will check them.');
-            else if (okN === reads.length && n === 1) done(added ? 'Added the receipt to the bill on ' + byId[id].name + '. The office will check it.' : 'Saved the receipt on ' + byId[id].name + '. The office will check it.');
-            else if (okN === reads.length) done('Saved ' + n + ' receipts on ' + byId[id].name + (added ? ' (' + added + ' added to existing bills, ' + (n - added - dup) + ' as new bills)' : '') + '. The office will check them.');
+            else if (okN === reads.length) done('Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. ' + (paidN === n ? (n === 1 ? 'It is recorded as paid.' : 'They are recorded as paid.') : paidN ? paidN + ' recorded as paid, the rest need the office to check them.' : 'The office will check ' + (n === 1 ? 'it' : 'them') + '.'));
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
             else if (gone) done('That receipt photo expired before it was saved. Nothing was filed. Take the photo again.');
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
