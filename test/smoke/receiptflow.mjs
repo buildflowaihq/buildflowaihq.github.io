@@ -107,4 +107,14 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   check(labels.length >= 2 && labels.length === new Set(labels).size, 'same-named jobs are told apart: ' + labels.join(' | '));
   check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
 }
+// 8. camera tap: the file input is clicked inside the tap (no delay before it); if no photo comes back the person is told the other way
+{
+  const { ctx, page, errors } = await run('field', {});
+  await page.evaluate(() => { window.__camClicks = 0; const c = document.getElementById('cam'); c.addEventListener('click', (e) => { window.__camClicks++; e.preventDefault(); }); });
+  await page.locator('#plus').click(); await page.locator('#camBtn').click();
+  check(await page.evaluate(() => window.__camClicks) === 1, 'Take photo opens the camera input in the same tap');
+  await page.waitForFunction(() => /camera did not open/.test(document.getElementById('hint').textContent), null, { timeout: 6000 }).catch(() => {});
+  check(/Photos or files/.test(await page.locator('#hint').innerText()), 'no photo back: the person is told to use Photos or files');
+  check(errors.length === 0, 'no page errors ' + errors.join('|')); await ctx.close();
+}
 await browser.close(); srv.close(); console.log(log.join('\n') + (fails.length ? '\n' + fails.join('\n') : '')); process.exit(fails.length ? 1 : 0);
