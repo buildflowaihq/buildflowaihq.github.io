@@ -15,4 +15,10 @@ assert.match(BT.cosend.clientRaw({ to: ['a@b.co'], subject: 'Change order X for 
 assert.match(BT.email.clientRaw({}, { to: 'a@b.co', subject: 'Hi', body: 'Line <b>one</b>' }), /Line &lt;b&gt;one/);
 assert.match(BT.staffinvite.clientRaw({ email: 'a@b.co', subject: 'Invite', body: 'Open it' }), /Open it/);
 ['changeorder', 'estimate', 'invoice', 'creditmemo'].forEach(function (k) { assert.ok(!BT[k].clientTab && !BT[k].client, k + ' has no hand-drawn client tab'); });
+// a DRAFT invoice sent from Ask BF: the card says it has not gone out yet, and its Send is the same one tap as the screen's Approve and send (approve_send) when it waits for an approver, a plain send otherwise
+assert.match(T.effects(Object.assign({}, c, { status: 'draft', awaiting: true })).join(' '), /has not been sent yet\. Sending it approves it and clears it for everyone/);
+assert.match(T.effects(Object.assign({}, c, { status: 'draft' })).join(' '), /has not been sent yet\. Sending it makes it final/);
+assert.doesNotMatch(T.effects(Object.assign({}, c, { status: 'sent' })).join(' '), /not been sent yet/);
+const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
+assert.match(app, /action: c\.awaiting \? 'approve_send' : 'send'/, 'the card sends a waiting draft by approve_send');
 console.log('ok invoice send card');

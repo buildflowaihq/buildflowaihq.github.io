@@ -378,6 +378,7 @@
   .filters button.on { border-color:var(--ink); color:var(--ink); }
   .sec { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:18px 2px 8px; }
   .todo, .todo .item, .todo .item * { min-width:0; overflow-wrap:anywhere; }
+  .todo .item .d a { color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:2px; }
   .todo .item img, .todo .item iframe, .todo .item table { max-width:100%; }
   .item { background:var(--card); max-width:100%; box-sizing:border-box; border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
   .item.urgent { border-left:4px solid var(--coral); }
@@ -1957,7 +1958,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'notes') b = siteNotesHtml([v]);
     else if (p === 'todos') b = '<div class="cols"><div>' + actionsHtml(acts) + newHtml(v) + '</div><div>' + todoHtml() + '</div></div>';
     else if (p === 'sched') b = schedLink(v);
-    else if (p === 'co') b = '<section class="card" id="dk-c-co"><div class="ch"><h2>Change Orders</h2></div><p><button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Start a change order</button></p><p class="dk-src">Pending and approved change orders are listed below.</p></section><div id="dash-ext"></div>';
+    else if (p === 'co') b = '<section class="card" id="dk-c-co"><div class="ch"><h2>Change Orders</h2></div><p class="dk-src">Pending and approved change orders are listed below.</p></section><div id="dash-ext"></div>';
     else if (p === 'war') b = '<section class="card"><div class="ch"><h2>Warranties</h2></div><p class="dk-src">None logged for this job. Say or send “warranty item on ' + esc(j.name) + ': …” and it is filed here.</p></section>';
     else if (NS[p]) b = '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Not set up yet.</p></section>';
     else if (p === 'upd') b = '<section class="card"><div class="ch"><h2>Client Updates</h2></div><p class="dk-src">Weekly client updates are being automated: a voice memo or photo becomes a daily log, and the week’s logs become a draft update for you to approve. Nothing goes to a client until you say so.</p></section>' + updatesHtml();
@@ -3003,7 +3004,7 @@ window.dashJobMounted = function (el, job) {
     var d = document.createElement('div'); d.className = 'm ' + (msg.role === 'user' ? 'me' : 'ai');
     var b = document.createElement('div'); b.className = 'b';
     if (msg.role !== 'user') b.innerHTML = '<div class="who">BuildFlowAI</div>';
-    var t = document.createElement('div'); if (msg.role === 'user') linkify(t, msg.text); else mdText(t, split(msg.text || '').text); if (msg.onTodo && msg.role !== 'user' && split(msg.text || '').text.length > 150) { // a Help me prep shows as the branded sheet itself, not plain text
+    var t = document.createElement('div'); if (msg.role === 'user') linkify(t, msg.text); else if (msg.card && msg.cardDone && msg.card.type !== 'choose') { t.style.display = 'none'; /* the card is settled: the model's words above it ("nothing sent yet, tap Send") would now be wrong, the card shows the result */ } else mdText(t, split(msg.text || '').text); if (msg.onTodo && msg.role !== 'user' && split(msg.text || '').text.length > 150) { // a Help me prep shows as the branded sheet itself, not plain text
       var fr = document.createElement('iframe'); fr.className = 'prepframe'; fr.setAttribute('title', 'Prep sheet');
       fr.style.cssText = 'width:100%;border:0;border-radius:12px;background:#F2EBDD;min-height:320px;display:block';
       fr.srcdoc = prepDoc(msg.onTodoTitle || 'Prep sheet', split(msg.text).text, msg.at).replace(/<div class="bar">.*?<\/div>/, '');
@@ -3664,9 +3665,9 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
-  ACT.invoicesend = {   // resend an invoice (Ask BF or the Financial screen): sends the invoice email to the client ONLY after Send. An invoice that was kept internal is released and sent in the same step (dates unchanged).
+  ACT.invoicesend = {   // send or resend an invoice (Ask BF or the Financial screen): sends the invoice email to the client ONLY after Send. A drafted invoice that waits for an approver goes by approve_send (the same one tap as its Approve and send button, which clears it for everyone); any other invoice goes by send. An invoice that was kept internal is released and sent in the same step (dates unchanged).
     send: function (v, c) {
-      return finPost('inv/act', { job: c.job, id: c.id, action: 'send', release: c.internal === true, subject: (v.subject && v.subject !== c.subject) ? v.subject : '', message: (v.message && v.message !== (c.message || c.body)) ? v.message : '' }).then(function (r) {
+      return finPost('inv/act', { job: c.job, id: c.id, action: c.awaiting ? 'approve_send' : 'send', release: c.internal === true, subject: (v.subject && v.subject !== c.subject) ? v.subject : '', message: (v.message && v.message !== (c.message || c.body)) ? v.message : '' }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'The invoice was NOT sent.');
         return 'Invoice ' + c.number + ' sent to ' + ((c.to || []).join(', ') || 'the client') + '.';
       });
@@ -4145,8 +4146,8 @@ window.dashJobMounted = function (el, job) {
       initPhotos: function (card) { return (card && card.proofKey && PROOFS[card.proofKey]) || []; },
       recalc: function (card, start) { return fetch(CHAT + '/api/sched', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ op: 'preview', job: card.job, id: card.id, start: start }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) throw new Error(r.error); return r; }); },
       execute: function (t, v, card, x) { var a = ACT[t]; if (!a) return Promise.reject(new Error('Not available yet.')); if (card.minor) return Promise.resolve('Applied.'); return Promise.resolve(a.send(v, card, x.photos, x)).catch(function (e) { draftDone(msg.card, 'failed', e && e.message); throw e; }); },   // a Send that fails is remembered on the draft (why, and how many tries)
-      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); loadTodos && loadTodos(); setTimeout(function () { try { window.dashRefresh && window.dashRefresh(); } catch (e) { } }, 1200); setTimeout(addSee, 60); confirmSent(msg); },
-      onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); } });
+      onDone: function (m) { draftDone(msg.card, 'sent'); msg.cardDone = m; closeTodoOnSend(msg); save(); redraw(); loadTodos && loadTodos(); setTimeout(function () { try { window.dashRefresh && window.dashRefresh(); } catch (e) { } }, 1200); setTimeout(addSee, 60); confirmSent(msg); },
+      onDiscard: function () { draftDone(msg.card, 'discarded'); msg.cardDone = 'Discarded. Nothing was saved or sent.'; save(); redraw(); } });
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
   // Never because a reply says "completed", and never from a card that only saved or drafted something else (daily log, to-do, schedule change...): those leave the To-do open with its own Done button.
@@ -4573,6 +4574,7 @@ window.dashJobMounted = function (el, job) {
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
+  function todoDetailHtml(x) { return esc(scrubKeys(x)).replace(/https?:\/\/[^\s<]+/g, function (u) { var tail = (u.match(/[.,;:!?)]+$/) || [''])[0]; var url = tail ? u.slice(0, -tail.length) : u; return '<a href="' + url + '" target="_blank" rel="noopener">Open</a>' + tail; }); }   // a web address in a To-do's words (change order, portal reply, invite, plan, unknown sender To-dos all add one) shows as a short Open link, never the raw address
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
   // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
   function doneLine(t) {
@@ -4618,7 +4620,7 @@ window.dashJobMounted = function (el, job) {
       var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
-        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + esc(scrubKeys(t.detail)) + '</div>' : '') +
+        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + todoDetailHtml(t.detail) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
