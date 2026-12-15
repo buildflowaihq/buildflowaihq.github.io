@@ -54,6 +54,7 @@ try {
     check(await page.locator('#todoList .item', { hasText: 'Handed to Kyle by Mary' }).first().locator('button', { hasText: /^Cancel$/ }).count() === 1, name + ': Assigned out lets the person who handed it over cancel it');
     await page.locator('#todoList .item', { hasText: 'Did this get done card' }).first().locator('.acts button', { hasText: /^Cancel$/ }).click(); await page.waitForTimeout(600);
     check(rec.post.some((b) => b.action === 'todo' && b.op === 'cancel' && b.id === 'T2-bbbb'), name + ': Cancel sends op cancel for that to-do only');
+    check(/Created today/.test(await page.locator('#todoList .item', { hasText: 'Plain open to-do' }).first().innerText()) && !/open today/.test(await page.locator('#todoList').innerText()), name + ': cards show "Created today" (creation date) instead of an age');
     const txt = await page.locator('#todoList').innerText();
     check(/Cancelled/.test(txt) && /Undo/.test(txt), name + ': cancelled to-do moves to Done recently with Undo (kept, not deleted)');
     check(await page.locator('#todoList .item', { hasText: 'Plain open to-do' }).count() === 1, name + ': the other to-dos are untouched');

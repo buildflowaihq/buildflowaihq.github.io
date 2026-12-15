@@ -16,3 +16,11 @@ test('cancel is kept on record: status cancelled, listed under Done recently wit
   assert.match(src, /cancel: 'cancelled'/); assert.match(src, /\/done\|cancelled\/\.test\(t\.status\)/); assert.match(src, /'Cancelled'/);
 });
 test('the phone Home reuses this same card, so it gets the same Cancel', () => { assert.match(src, /window\.bfTodoCardFor = function \(t\) \{ var keep = out; out = document\.createElement\('div'\); try \{ card\(t\)/); });
+test('every card shows when the to-do was created ("Created Dec 13", "Created today"), not just an age', () => {
+  const i = src.indexOf('function createdLine(t)'), j = src.indexOf('\n', i);
+  const createdLine = new Function(src.slice(i, j) + '; return createdLine;')();
+  const d = new Date(); assert.equal(createdLine({ created: d.toISOString() }), 'Created today');
+  const old = new Date(d.getFullYear(), 0, 5, 12); if (old.toDateString() !== d.toDateString()) assert.equal(createdLine({ created: old.toISOString() }), 'Created Jan 5');
+  assert.equal(createdLine({ created: '2020-03-04T12:00:00Z' }), 'Created Mar 4, 2020'); assert.equal(createdLine({}), ''); assert.equal(createdLine({ created: 'junk' }), '');
+  assert.match(src, /\[t\.job, \(admin \|\| team\) \? t\.person : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\) : '', sentBackBy\(t\) \? 'sent back by ' \+ sentBackBy\(t\) : '', createdLine\(t\)\]/);
+});
