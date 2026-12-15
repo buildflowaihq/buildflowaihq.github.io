@@ -1,7 +1,7 @@
-// Cancel-on-every-to-do test for the BuildFlowAI app (Mary 12/14 asked for a delete). DRY RUN: every network call is mocked (no real list, no real people, nothing sent).
-// Checks: owner sees Assign on open to-dos and picks a name from the company's own team list; Assigned out shows what was handed over;
-// the teammate sees "from Kyle" and Send back (with a note) but no Assign; a person who may not assign sees neither; Do it names the to-do id for Ask BF.
-// Run: node assign.mjs   (needs playwright + chromium; CHROME_PATH optional)
+// Cancel-on-every-to-do test for the BuildFlowAI app (an owner asked for a delete 12/14). DRY RUN: every network call is mocked.
+// Checks, on phone and desktop as a non-admin owner: each kind of own open to-do (plain, did-this-get-done, working, decision, new-plan ask) has exactly one Cancel; the Everyone view has no Cancel on a teammate's to-do;
+// Assigned out lets the person who handed a to-do over cancel it; tapping Cancel sends op cancel for that id only and the row moves to Done recently with Undo. Not covered: the admin path (server checks it).
+// Run: node todocancel.mjs   (needs playwright + chromium; CHROME_PATH optional; SHOT=prefix saves screenshots)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
