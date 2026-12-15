@@ -19,7 +19,7 @@ def access(sub):
     if 'signedJwt' not in s: return None, s
     t = call('https://oauth2.googleapis.com/token', {'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion': s['signedJwt']}, {}, True)
     return t.get('access_token'), t
-PEOPLE = [('kyle@kdbla.com', 'Kyle Kovacs', 'Founder, Lead Builder', '818.231.9551'), ('mary@kdbla.com', 'Mary Kovacs', 'Founder, Lead Designer', '818.445.3268'), ('sam@kdbla.com', 'Sam Swisher', 'Business Development Manager', '310.721.4437'), ('julio@kdbla.com', 'Julio Hernandez', 'Project Manager', '310.340.9164')]
+PEOPLE = [('kyle@kdbla.com', 'Kyle Kovacs', 'Founder, Lead Builder', '818.231.9551'), ('mary@kdbla.com', 'Mary Kovacs', 'Founder | Lead Designer', '818.445.3268'), ('sam@kdbla.com', 'Sam Swisher', 'Business Development Manager', '310.721.4437'), ('julio@kdbla.com', 'Julio Hernandez', 'Project Manager', '310.340.9164')]
 def html(n, t, p):
     return ('<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;border-collapse:collapse"><tr><td style="vertical-align:middle;padding:0 14px 0 0"><img src="https://buildflowaihq.github.io/brand/kdb/email-mark.png" height="84" alt="KDB"></td>'
             '<td style="vertical-align:middle;padding:0 0 0 14px;border-left:2px solid #00280F;line-height:1.45"><div style="font-size:15px;font-weight:bold;color:#00280F">' + n + '</div><div style="font-size:13px;color:#333">' + t + '</div>'
