@@ -17,6 +17,7 @@
  */
 (function (root) {
   'use strict';
+  function poN(n) { var m = /(\d+)\s*$/.exec(String(n || '')); return m ? 'PO ' + m[1] : String(n || ''); }   // PO numbers read "PO 0115", same as the vendor sees
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   // The email picture comes from the server (the same builder the send uses). Plain-text emails are shown as the exact text that goes out. Nothing here draws an email by hand.
@@ -71,8 +72,8 @@
     },
     posend: {
       review: 'full', area: 'Purchase orders', noun: 'Purchase order email', verb: 'Send', confirm: 'Approve and send to vendor', twoStep: true, clientTab: true, effectsHead: 'When you press Send',
-      fields: function (c) { var f = [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'po', l: 'Purchase order', v: (c.number || '') + (c.title ? ' · ' + c.title : '') + (c.total ? ' · $' + Number(c.total).toLocaleString('en-US', { minimumFractionDigits: 2 }) : ''), ro: 1 }]; f.push(c.needs_email ? { k: 'vendor_email', l: 'What is the email for ' + (c.vendor || 'the vendor') + '? (saved to the Vendors list)', v: '' } : { k: 'to', l: 'Sent to', v: (c.to || []).join(', '), ro: 1 }); return f.concat([{ k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: 'Email', v: c.body, area: 1, ro: 1 }]); },
-      effects: function (c) { return [(c.approved ? '' : 'Approves ' + esc(c.number) + ' (counts as a committed cost) and ') + 'emails it to ' + esc(c.vendor || 'the vendor') + (c.to && c.to.length ? ' at ' + esc(c.to.join(', ')) : '') + ' (see “What they see”).', c.paid ? 'The ' + Number(c.paid).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) + ' already paid on it stays as it is.' : 'No payment is recorded by sending.', c.already_sent ? 'This PO was already sent once; this sends it again.' : 'Nothing is sent until you press Send.']; },
+      fields: function (c) { var f = [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1 }, { k: 'po', l: 'Purchase order', v: poN(c.number) + (c.title ? ' · ' + c.title : '') + (c.total ? ' · $' + Number(c.total).toLocaleString('en-US', { minimumFractionDigits: 2 }) : ''), ro: 1 }]; f.push(c.needs_email ? { k: 'vendor_email', l: 'What is the email for ' + (c.vendor || 'the vendor') + '? (saved to the Vendors list)', v: '' } : { k: 'to', l: 'Sent to', v: (c.to || []).join(', '), ro: 1 }); return f.concat([{ k: 'subject', l: 'Subject', v: c.subject, ro: 1 }, { k: 'body', l: 'Email', v: c.body, area: 1, ro: 1 }]); },
+      effects: function (c) { return [(c.approved ? '' : 'Approves ' + esc(poN(c.number)) + ' (counts as a committed cost) and ') + 'emails it to ' + esc(c.vendor || 'the vendor') + (c.to && c.to.length ? ' at ' + esc(c.to.join(', ')) : '') + ' (see “What they see”).', c.paid ? 'The ' + Number(c.paid).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) + ' already paid on it stays as it is.' : 'No payment is recorded by sending.', c.already_sent ? 'This PO was already sent once; this sends it again.' : 'Nothing is sent until you press Send.']; },
       valid: function (v, c) { return c && c.needs_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String((v && v.vendor_email) || '').trim()) ? 'Type the vendor email first.' : ''; },
       clientRaw: function (c, v) { var to = (c.to || []).join(', ') || (v && v.vendor_email) || ''; return c.html ? rawFrame(to, c.subject, c.html, 'Purchase order email') : rawText(to, c.subject, c.body); }   // the same email the send makes (finance draws it), shown in a white frame
     },
