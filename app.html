@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612151815', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612151905', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -975,7 +975,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612151815";
+(function(){var BUILD="202612151905";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2844,18 +2844,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612151815">
+<link rel="stylesheet" href="finance.css?v=202612151905">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612151815"></script>
+<script src="auth.js?v=202612151905"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612151815"></script>
+<script src="phoneshell.js?v=202612151905"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612151815"></script>
-<script src="finance.js?v=202612151815"></script>
+<script src="entry-confirm.js?v=202612151905"></script>
+<script src="finance.js?v=202612151905"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -4195,6 +4195,24 @@ window.dashJobMounted = function (el, job) {
     if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
     if (typeof ACT === 'undefined' || !ACT) return;
     var c = msg.card, a = ACT[c.type], cbox = document.createElement('div'); cbox.className = 'acard'; host.appendChild(cbox);
+    if (c.type === 'poprint') {   // Print a purchase order from Ask BF: the same PDF the Financial screen's Print button and the vendor's link make
+      var ph = document.createElement('div'); ph.className = 'h'; ph.textContent = 'Purchase order ' + (c.number || '') + (c.title ? ' \u00b7 ' + c.title : ''); cbox.appendChild(ph);
+      var pbx = document.createElement('div'); pbx.className = 'acts'; cbox.appendChild(pbx);
+      var pbtn = document.createElement('button'); pbtn.type = 'button'; pbtn.className = 'pri'; pbtn.textContent = 'Print purchase order (PDF)'; pbx.appendChild(pbtn);
+      var pnote = document.createElement('div'); pnote.className = 'fine'; pnote.style.marginTop = '4px'; cbox.appendChild(pnote);
+      pbtn.onclick = function () {
+        var pw0 = null; try { pw0 = window.open('', '_blank'); } catch (e) { pw0 = null; }
+        pnote.textContent = 'Making the PDF\u2026';
+        fetch(FINW + '/api/po/pdf?job=' + encodeURIComponent(c.job) + '&id=' + encodeURIComponent(c.id), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (res) {
+          if (!res || !res.ok) { if (pw0) pw0.close(); pnote.textContent = (res && res.error) || 'Could not make the PDF.'; return; }
+          var bin = atob(res.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+          if (pw0) { pw0.location.href = url; pnote.textContent = 'Opened in a new tab.'; return; }
+          var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Purchase order.pdf'; document.body.appendChild(dl); dl.click(); dl.remove(); pnote.textContent = 'Saved to your downloads.';
+        }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
+      };
+      return;
+    }
     if (c.type === 'choose') {
       var q = document.createElement('div'); q.className = 'h'; q.textContent = c.question || 'Pick one'; cbox.appendChild(q);
       var bs = document.createElement('div'); bs.className = 'acts'; cbox.appendChild(bs);
