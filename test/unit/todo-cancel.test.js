@@ -1,0 +1,18 @@
+// node --test test/unit/todo-cancel.test.js : every kind of open To-do card (plain, decision, "did this get done?", working, new-plan ask) ends with ONE Cancel button; Cancel keeps the row (status cancelled), never deletes.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs');
+const src = fs.readFileSync(require('path').join(__dirname, '../../app.html'), 'utf8');
+const a = src.indexOf('function card(t) {'), b = src.indexOf('window.bfTodoCardFor');
+const card = src.slice(a, b);
+test('one universal Cancel after every card kind, added only when the kind has none', () => {
+  assert.match(card, /var hasCancel = false;/);
+  assert.match(card, /if \(label === 'Cancel'\) hasCancel = true;/);
+  assert.match(card, /if \(!hasCancel\) btn\('Cancel', function \(\) \{ act\(t\.id, 'cancel'\); \}\);\s*\/\/[^\n]*\n\s*c\.appendChild\(a\);/);
+});
+test('Cancel is never offered twice and never labelled Delete', () => {
+  assert.ok(!/btn\('Delete'/.test(card));
+  const explicit = (card.match(/btn\('Cancel'/g) || []).length; assert.ok(explicit <= 3, 'explicit Cancel buttons: ' + explicit);
+});
+test('cancel is kept on record: status cancelled, listed under Done recently with Undo', () => {
+  assert.match(src, /cancel: 'cancelled'/); assert.match(src, /\/done\|cancelled\/\.test\(t\.status\)/); assert.match(src, /'Cancelled'/);
+});
+test('the phone Home reuses this same card, so it gets the same Cancel', () => { assert.match(src, /window\.bfTodoCardFor = function \(t\) \{ var keep = out; out = document\.createElement\('div'\); try \{ card\(t\)/); });
