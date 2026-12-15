@@ -343,11 +343,16 @@
     S.review = null; drawEditor();
   }
   function closeEditor() { S.ed = null; S.review = null; var m = S.el.querySelector('.bf-modal'); if (m) m.remove(); document.documentElement.classList.remove('bf-lock'); }
+  function codeLabel(b) { return (b.category ? b.category + ' / ' : '') + b.code; }   // trade heading with the code, so the same number under two trades is never ambiguous
+  function codeSel(cur, i, ro) {   // only this job's budget lines (no free text); a code already on the line that is not in the budget stays visible so nothing is silently changed
+    var bl = (S.data.rollup.budget || []).filter(function (b) { return b.code && b.code !== 'Uncoded'; }), found = false, o = bl.map(function (b) { var on = b.code === cur; if (on) found = true; return '<option value="' + esc(b.code) + '"' + (on ? ' selected' : '') + '>' + esc(codeLabel(b)) + '</option>'; }).join('');
+    return '<select data-l="' + i + ':cost_code" ' + (ro ? 'disabled' : '') + '><option value="">Choose a budget line</option>' + (cur && !found ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (not in this job\'s budget)</option>' : '') + o + '</select>';
+  }
   function lineRow(l, i, kind, ro) {
     var cs = S.cfg.settings.cost_types, codes = (S.data.rollup.budget || []).map(function (b) { return b.code; });
     var inp = function (f, v, extra) { return '<input data-l="' + i + ':' + f + '" value="' + esc(v == null ? '' : v) + '" ' + (ro ? 'disabled' : '') + ' ' + (extra || '') + '>'; };
     var mk = kind !== 'po' ? '<td class="mk">' + inp('markup_pct', l.markup_pct == null ? '' : l.markup_pct, 'inputmode="decimal" placeholder="' + S.cfg.settings.default_markup_pct + '"') + '</td>' : '';
-    return '<tr data-line="' + i + '"><td class="ds">' + inp('desc', l.desc, 'placeholder="Item"') + '</td><td><select data-l="' + i + ':cost_type" ' + (ro ? 'disabled' : '') + '><option value=""></option>' + cs.map(function (c) { return '<option' + (c === l.cost_type ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></td><td>' + inp('cost_code', l.cost_code, 'list="bf-codes"') + '</td><td class="q">' + inp('unit_cost', l.unit_cost, 'inputmode="decimal" placeholder="0.00"') + '</td><td class="q">' + inp('qty', l.qty, 'inputmode="decimal"') + '</td><td class="u">' + inp('unit', l.unit) + '</td>' + mk + '<td class="r bf-lt" data-lt="' + i + '"></td><td>' + (ro ? '' : '<button class="bf-x" type="button" data-bf-delline="' + i + '" title="Remove line">×</button>') + '</td></tr>' +
+    return '<tr data-line="' + i + '"><td class="ds">' + inp('desc', l.desc, 'placeholder="Item"') + '</td><td><select data-l="' + i + ':cost_type" ' + (ro ? 'disabled' : '') + '><option value=""></option>' + cs.map(function (c) { return '<option' + (c === l.cost_type ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></td><td>' + (kind === 'po' ? codeSel(l.cost_code, i, ro) : inp('cost_code', l.cost_code, 'list="bf-codes"')) + '</td><td class="q">' + inp('unit_cost', l.unit_cost, 'inputmode="decimal" placeholder="0.00"') + '</td><td class="q">' + inp('qty', l.qty, 'inputmode="decimal"') + '</td><td class="u">' + inp('unit', l.unit) + '</td>' + mk + '<td class="r bf-lt" data-lt="' + i + '"></td><td>' + (ro ? '' : '<button class="bf-x" type="button" data-bf-delline="' + i + '" title="Remove line">×</button>') + '</td></tr>' +
       (i === 0 && codes.length ? '' : '');
   }
   function calc(kind, rec) {
