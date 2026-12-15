@@ -3660,7 +3660,7 @@ window.dashJobMounted = function (el, job) {
   };
   var wkendNote = function (d) { var m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); if (!m) return ''; var g = new Date(+m[1], m[2] - 1, +m[3]).getDay(); return g === 6 || g === 0 ? 'That date is a ' + (g === 6 ? 'Saturday' : 'Sunday') + '. Change it if the crew is not working weekends.' : ''; };
   var FINW = 'https://kdb-finance.mekovacs22.workers.dev', finPost = function (path, body) { return fetch(FINW + '/api/' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer from finance.' }; }); }); };
-  var moneyTxt = function (n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  var moneyTxt = function (n) { n = Number(n) || 0; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
   ACT.staffinvite = {   // staff login invite: emails the person's one-use sign-in link (7 days). Only after Approve.
     send: function (v, c) {
       return fetch(CHAT + '/api/auth/invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ email: c.email, return_to: location.origin + location.pathname }) })

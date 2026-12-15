@@ -46,7 +46,7 @@
     return true;
   }
   var FLAGS = { unknown_sender: 'sender is not on your vendor list', sender_mismatch: 'sender address differs from the vendor on file', low_confidence: 'the PDF was hard to read', large_amount: 'large amount' };
-  function money(n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function money(n) { n = Number(n) || 0; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
   function finCall(path, method, body) { return fetch(FIN + '/api/' + path, { method: method || 'GET', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'text/plain;charset=utf-8' }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); }).catch(function () { return { _status: 0, error: 'Could not reach finance.' }; }); }
   function loadPending() { return finCall('intake/pending').then(function (d) { if (d._status === 200 && d.can_approve) { S.pend = d.items || []; return finCall('codes/pending').then(function (c) { if (c._status === 200) (c.items || []).forEach(function (r) { S.pend.push({ kind: 'code', id: r.id + ':' + r.line, rid: r.id, rkind: r.kind, line: r.line, job: r.job, job_name: r.job_name, vendor: r.vendor, amount: r.amount, number: r.number, title: r.title, given: r.given, options: r.options || [] }); }); }); } S.pend = []; }).then(function () { badge(); if (S.open) draw(); }); }
   var REPLY = { 'message.client': 'Reply to the client', 'comment.client': 'Reply with a comment' };
