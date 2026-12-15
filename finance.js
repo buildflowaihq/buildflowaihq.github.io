@@ -343,7 +343,7 @@
     S.review = null; drawEditor();
   }
   function closeEditor() { S.ed = null; S.review = null; var m = S.el.querySelector('.bf-modal'); if (m) m.remove(); document.documentElement.classList.remove('bf-lock'); }
-  function codeLabel(b) { return (b.category ? b.category + ' / ' : '') + b.code; }   // trade heading with the code, so the same number under two trades is never ambiguous
+  function codeLabel(b) { return (b.category ? b.category + ' / ' : '') + b.code + (b.name && String(b.code).indexOf(b.name) < 0 ? ' ' + b.name : ''); }   // trade heading with the code, so the same number under two trades is never ambiguous
   function codeSel(cur, i, ro) {   // only this job's budget lines (no free text); a code already on the line that is not in the budget stays visible so nothing is silently changed
     var bl = (S.data.rollup.budget || []).filter(function (b) { return b.code && b.code !== 'Uncoded'; }), found = false, o = bl.map(function (b) { var on = b.code === cur; if (on) found = true; return '<option value="' + esc(b.code) + '"' + (on ? ' selected' : '') + '>' + esc(codeLabel(b)) + '</option>'; }).join('');
     return '<select data-l="' + i + ':cost_code" ' + (ro ? 'disabled' : '') + '><option value="">Choose a budget line</option>' + (cur && !found ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (not in this job\'s budget)</option>' : '') + o + '</select>';
