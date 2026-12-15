@@ -1005,6 +1005,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   var $ = function (id) { return document.getElementById(id); };
   var shown = function (j) { return !j.presale || (S.presale && !isSub()); };   // pre-sale jobs show only where the host turns them on
   var openJobs = function () { return DATA.jobs.filter(function (j) { return !j.presale && !j.closed; }); };
+  window.dashShownJobs = function () { return DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return { id: j.id, name: j.name }; }); };   // the jobs this person can use, for the bill card's Job line
   var allShownJobs = function () { return DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }); };   // "All jobs" views: open jobs plus pre-sale (not for subs)
   var job = function (id) { return DATA.jobs.filter(function (j) { return j.id === id; })[0]; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -2865,7 +2866,7 @@ if (/[?&]go=dash/.test(location.search)) { var __t = setInterval(function () { v
 window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
-  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, jobs: DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return { id: j.id, name: j.name }; }), tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
+  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, jobs: (window.dashShownJobs ? window.dashShownJobs() : []), tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
