@@ -537,6 +537,7 @@
       if (r.status === 'draft') h += b('save', 'Save') + (can && S.cfg.can_approve_po !== false && !S.ed.isNew ? b('approve', 'Approve', 'alt') + b('send', 'Approve and send to vendor') : (!S.ed.isNew && S.cfg.can_approve_po === false ? '<span class="dk-m">An owner approves this PO, then it can be sent.</span>' : '')) + (!S.ed.isNew ? b('del', 'Delete', 'alt') : '');
       if (r.status === 'approved') h += b('save', 'Save (needs re-approval)', 'alt') + b('send', 'Send to vendor') + b('work', r.work_status === 'complete' ? 'Reopen work' : 'Mark work complete', 'alt') + b('void', 'Void', 'alt');
       if (r.status === 'void') h += '<span class="dk-m">Void: counts nowhere.</span>';
+      if (!S.ed.isNew && r.status !== 'void') h += b('print', 'Print', 'alt');   // staff copy of the same PDF the vendor's link prints
     }
     if (k === 'co') {
       if (r.status === 'draft') h += b('save', 'Save') + b('send', 'Send to client for approval') + (!S.ed.isNew ? (can ? b('manual', 'Approve for client…', 'alt') : '') + b('del', 'Delete', 'alt') : '');
@@ -815,12 +816,12 @@
     if (a === 'save') return save();
     if (a === 'print') {   // the same PDF the client's invoice link prints; opened in a tab opened right now so a phone's pop-up blocker allows it
       var pw = null; try { pw = window.open('', '_blank'); } catch (e) { pw = null; }
-      return call('GET', 'inv/pdf?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(r.id)).then(function (res) {
+      return call('GET', (k === 'po' ? 'po/pdf' : 'inv/pdf') + '?job=' + encodeURIComponent(S.job.id) + '&id=' + encodeURIComponent(r.id)).then(function (res) {
         if (!res || !res.ok) { if (pw) pw.close(); return flash((res && res.error) || 'Could not make the PDF.', true); }
         var bin = atob(res.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
         if (pw) { pw.location.href = url; return; }
-        var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Invoice.pdf'; document.body.appendChild(dl); dl.click(); dl.remove();   // no new tab allowed: save the file instead
+        var dl = document.createElement('a'); dl.href = url; dl.download = res.name || (k === 'po' ? 'Purchase order.pdf' : 'Invoice.pdf'); document.body.appendChild(dl); dl.click(); dl.remove();   // no new tab allowed: save the file instead
       });
     }
     if (a === 'signlink') return call('GET', 'co/test-signing-link?id=' + encodeURIComponent(r.id)).then(function (res) {   // test documents only; the server refuses live ones and non owner/office roles
