@@ -1,0 +1,25 @@
+# After every Pages publish: every shipped file must be live at git's size (no empty or short files). One automatic re-run of the publish if not; then it fails loudly (red run + email from GitHub).
+name: live-files-check
+on:
+  workflow_run: { workflows: ['pages build and deployment'], types: [completed] }
+  workflow_dispatch: {}
+  schedule: [{ cron: '17 * * * *' }]   # hourly safety net
+permissions: { contents: read, actions: write }
+jobs:
+  live-files-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || 'main' }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: check
+        run: node tools/live-files-check.mjs --wait=420
+        continue-on-error: true
+      - name: one automatic re-run of the publish, then fail loudly
+        if: steps.check.outcome == 'failure'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          RID="${{ github.event.workflow_run.id }}"; ATT="${{ github.event.workflow_run.run_attempt }}"
+          if [ -n "$RID" ] && [ "$ATT" = "1" ]; then gh api -X POST repos/${{ github.repository }}/actions/runs/$RID/rerun && echo "publish re-run started; this check runs again when it finishes"; fi
+          exit 1
