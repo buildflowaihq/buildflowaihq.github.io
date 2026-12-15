@@ -50,7 +50,7 @@ try {
     await page.locator('#filters button', { hasText: /^Everyone$/ }).click(); await page.waitForTimeout(300);
     check(await page.locator('#todoList .item', { hasText: 'Kyle did this get done card' }).first().locator('.acts button', { hasText: /^Cancel$/ }).count() === 0, name + ': Everyone view: no Cancel on a teammate\'s to-do (it is their list)');
     await page.locator('#filters button', { hasText: /^Mary$/ }).click(); await page.waitForTimeout(300);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true });
+    if (process.env.SHOT) for (const [k, t] of [['plan', 'Show new plans to the client?'], ['decision', 'Decision card']]) await page.locator('#todoList .item', { hasText: t }).first().screenshot({ path: `${process.env.SHOT}-${name}-card-${k}.png` });
     check(await page.locator('#todoList .item', { hasText: 'Handed to Kyle by Mary' }).first().locator('button', { hasText: /^Cancel$/ }).count() === 1, name + ': Assigned out lets the person who handed it over cancel it');
     await page.locator('#todoList .item', { hasText: 'Did this get done card' }).first().locator('.acts button', { hasText: /^Cancel$/ }).click(); await page.waitForTimeout(600);
     check(rec.post.some((b) => b.action === 'todo' && b.op === 'cancel' && b.id === 'T2-bbbb'), name + ': Cancel sends op cancel for that to-do only');
