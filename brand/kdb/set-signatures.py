@@ -19,8 +19,8 @@ def access(sub):
     if 'signedJwt' not in s: return None, s
     t = call('https://oauth2.googleapis.com/token', {'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion': s['signedJwt']}, {}, True)
     return t.get('access_token'), t
-# One source of truth: staff.json (copy of clients/kdb/brand/staff.json in the engine repo). Edit titles/phones THERE, never here.
-STAFF = json.load(urllib.request.urlopen('https://buildflowaihq.github.io/brand/kdb/staff.json'))
+# One source of truth: team.json (generated copy of the brand registry team section in the engine repo). Edit them in the brand registry, never here.
+STAFF = json.load(urllib.request.urlopen('https://buildflowaihq.github.io/brand/kdb/team.json'))
 PEOPLE = [(p['emails'][0], p['name'], p['title'], p['phone']) for p in STAFF['people'] if p.get('gmail')]
 GMAIL = {p['emails'][0]: p['gmail'] for p in STAFF['people'] if p.get('gmail')}
 def html(n, t, p):

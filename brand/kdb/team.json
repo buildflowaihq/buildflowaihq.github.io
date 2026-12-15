@@ -1,0 +1,56 @@
+{
+ "people": [
+  {
+   "name": "Kyle Kovacs",
+   "title": "Founder | Lead Builder",
+   "phone": "818.231.9551",
+   "emails": [
+    "kyle@kdbla.com"
+   ],
+   "gmail": "kyle@kdbla.com"
+  },
+  {
+   "name": "Mary Kovacs",
+   "title": "Founder | Lead Designer",
+   "phone": "818.445.3268",
+   "emails": [
+    "mary@kdbla.com",
+    "mary@aramyankovacsdesign.com"
+   ],
+   "gmail": "mary@aramyankovacsdesign.com"
+  },
+  {
+   "name": "Sam Swisher",
+   "title": "Business Development Manager",
+   "phone": "310.721.4437",
+   "emails": [
+    "sam@kdbla.com"
+   ],
+   "gmail": "sam@kdbla.com"
+  },
+  {
+   "name": "Julio Hernandez",
+   "title": "Project Manager",
+   "phone": "310.340.9164",
+   "emails": [
+    "julio@kdbla.com"
+   ],
+   "gmail": "julio@kdbla.com"
+  },
+  {
+   "name": "Tony Leon",
+   "title": "Project Foreman",
+   "phone": "323.830.2299",
+   "emails": [
+    "tony@kdbla.com"
+   ]
+  }
+ ],
+ "company": [
+  "Kovacs Design Build",
+  "CSLB B 1088610 · Los Angeles",
+  "kdbla.com"
+ ],
+ "mark": "https://portal.kdbla.com/brand/email-mark.png",
+ "_about": "Generated copy of the team section of the brand registry (clients/kdb/brand/brand-assets.json). Do not edit here."
+}
