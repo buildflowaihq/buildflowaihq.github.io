@@ -24,3 +24,9 @@ test('every card shows when the to-do was created ("Created Dec 13", "Created to
   assert.equal(createdLine({ created: '2020-03-04T12:00:00Z' }), 'Created Mar 4, 2020'); assert.equal(createdLine({}), ''); assert.equal(createdLine({ created: 'junk' }), '');
   assert.match(src, /\[t\.job, \(admin \|\| team\) \? t\.person : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\) : '', sentBackBy\(t\) \? 'sent back by ' \+ sentBackBy\(t\) : '', createdLine\(t\)\]/);
 });
+test('a money to-do keeps the gold look in every state: the "did this get done?" green must not override it', () => {
+  assert.match(src, /\.item\.money \{ border-left:4px solid #FFC21A;/);
+  assert.match(src, /\.item\.ask\.money \{ border-color:rgba\(255,194,26,\.5\); border-left-color:#FFC21A; \} \.item\.ask\.money \.q \{ color:#FFD35C; \}/);
+  assert.ok(src.indexOf('.item.ask.money') > src.indexOf('.item.ask { border-color'), 'money-ask rule comes after the green ask rule');
+  assert.match(src, /' money' : ''\)/);   // card() adds .money for every kind, so every kind gets the same style
+});
