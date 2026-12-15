@@ -68,7 +68,7 @@
         var kind = p.kind === 'co' ? 'Change order' : 'Bill';
         h += '<div class="pc"><b class="mt">' + esc(kind + ' from ' + (p.vendor || 'an email') + ': ' + money(p.amount)) + '</b><br><small>' + esc(p.job_name || '') + (p.number ? ' · ' + esc(p.number) : '') + (p.from ? ' · from ' + esc(p.from) : '') + (p.has_pdf ? ' · PDF attached' : '') + '</small>';
         if (p.flags && p.flags.length) h += '<div class="fl">Check first: ' + esc(p.flags.map(function (f) { return FLAGS[f] || f; }).join('; ')) + '</div>';
-        if (p.po_guess) h += '<div class="tx"><small>Looks like PO ' + esc(p.po_guess) + '. Confirm when you edit.</small></div>';
+        if (p.po_guess) h += '<div class="tx"><small>Looks like PO ' + esc(String(p.po_guess).replace(/^.*?(\d+)\s*$/, '$1')) + '. Confirm when you edit.</small></div>';
         h += (p.hold ? '<div class="tx"><small>An owner approves this one: ' + esc(p.hold) + '.</small></div>' : '<button type="button" class="gn" data-x="pok" data-i="' + i + '">' + ((m.confirm || (p.flags && p.flags.length)) ? 'Approve anyway' : (p.kind === 'co' ? 'Accept draft' : 'Approve')) + '</button>') + '<button type="button" data-x="pedit" data-i="' + i + '">Edit</button><button type="button" data-x="pno" data-i="' + i + '">Not ours</button>';
         if (m.text) h += '<div class="' + (m.bad ? 'bad' : 'ok') + '">' + esc(m.text) + '</div>';
         h += '</div>';
