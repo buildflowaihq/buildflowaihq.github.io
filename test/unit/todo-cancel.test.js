@@ -6,7 +6,7 @@ const card = src.slice(a, b);
 test('one universal Cancel after every card kind, added only when the kind has none', () => {
   assert.match(card, /var hasCancel = false;/);
   assert.match(card, /if \(label === 'Cancel'\) hasCancel = true;/);
-  assert.match(card, /if \(!hasCancel\) btn\('Cancel', function \(\) \{ act\(t\.id, 'cancel'\); \}\);\s*\/\/[^\n]*\n\s*c\.appendChild\(a\);/);
+  assert.match(card, /if \(!hasCancel && \(t\.person === me \|\| admin\)\) btn\('Cancel', function \(\) \{ act\(t\.id, 'cancel'\); \}\);\s*\/\/[^\n]*\n\s*c\.appendChild\(a\);/);
 });
 test('Cancel is never offered twice and never labelled Delete', () => {
   assert.ok(!/btn\('Delete'/.test(card));

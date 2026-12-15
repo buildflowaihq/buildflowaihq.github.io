@@ -4702,7 +4702,7 @@ window.dashJobMounted = function (el, job) {
         btn('Cancel', function () { act(t.id, 'cancel'); });
         }
       }
-      if (!hasCancel) btn('Cancel', function () { act(t.id, 'cancel'); });   // every open to-do can be cancelled by the person it is on (kept on record, never deleted); one rule for every kind of card
+      if (!hasCancel && (t.person === me || admin)) btn('Cancel', function () { act(t.id, 'cancel'); });   // every open to-do can be cancelled by the person it is on (kept on record, never deleted); one rule for every kind of card
       c.appendChild(a);
       if (asg.open === t.id) {
         var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
@@ -4754,6 +4754,7 @@ window.dashJobMounted = function (el, job) {
         var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
         var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : doneLine(t)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
         c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
+        if (/^(open|ask|snoozed)$/.test(t.status)) { var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'undo'; cb.textContent = 'Cancel'; cb.onclick = function () { act(t.id, 'cancel'); }; c.appendChild(cb); }   // the person who handed it over may cancel it if it no longer applies (kept on record)
         out.appendChild(c);
       });
     }

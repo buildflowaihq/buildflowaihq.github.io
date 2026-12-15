@@ -16,6 +16,8 @@ const items = [
   { id: 'T2-bbbb', person: 'Mary', title: 'Did this get done card', detail: '', job: '', source: 'Ask', status: 'ask', note: 'Did this get done?', created: now },
   { id: 'T3-cccc', person: 'Mary', title: 'Working card', detail: '', job: '', source: 'Ask', status: 'working', note: 'BuildFlowAI is on it.', created: now },
   { id: 'T4-dddd', person: 'Mary', title: 'Decision card', detail: 'DECISION {"opts":[{"l":"Vendor A","r":"cheaper","rec":true,"why":"in stock"},{"l":"Vendor B"}]}', job: '', source: 'Ask', status: 'open', created: now },
+  { id: 'T6-ffff', person: 'Kyle', title: 'Kyle did this get done card', detail: '', job: '', source: 'Ask', status: 'ask', note: 'Did this get done?', created: now },
+  { id: 'T7-gggg', person: 'Kyle', title: 'Handed to Kyle by Mary', detail: '', job: '', source: 'Assigned by Mary', status: 'open', created: now },
   { id: 'T5-eeee', person: 'Mary', title: 'Show new plans to the client?', detail: 'New plan [[plan:zz-job|p1|A1.pdf]]', job: '', source: 'BuildFlowAI', status: 'open', created: now }];
 const run = async (vp) => {
   const rec = { post: [] }, browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || undefined });
@@ -42,10 +44,14 @@ const run = async (vp) => {
 };
 try {
   for (const [name, vp] of [['phone', { width: 375, height: 800 }], ['desktop', { width: 1280, height: 900 }]]) {
-    items.forEach((t, i) => { t.status = ['open', 'ask', 'working', 'open', 'open'][i]; });
+    items.forEach((t, i) => { t.status = ['open', 'ask', 'working', 'open', 'ask', 'open', 'open'][i]; });
     const { page, rec, errors, browser } = await run(vp);
-    for (const t of items) { const c = page.locator('#todoList .item', { hasText: t.title }).first(); check(await c.locator('.acts button', { hasText: /^Cancel$/ }).count() === 1, name + ': exactly one Cancel on "' + t.title + '"'); }
+    for (const t of items.filter((x) => x.person === 'Mary')) { const c = page.locator('#todoList .item', { hasText: t.title }).first(); check(await c.locator('.acts button', { hasText: /^Cancel$/ }).count() === 1, name + ': exactly one Cancel on "' + t.title + '"'); }
+    await page.locator('#filters button', { hasText: /^Everyone$/ }).click(); await page.waitForTimeout(300);
+    check(await page.locator('#todoList .item', { hasText: 'Kyle did this get done card' }).first().locator('.acts button', { hasText: /^Cancel$/ }).count() === 0, name + ': Everyone view: no Cancel on a teammate\'s to-do (it is their list)');
+    await page.locator('#filters button', { hasText: /^Mary$/ }).click(); await page.waitForTimeout(300);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true });
+    check(await page.locator('#todoList .item', { hasText: 'Handed to Kyle by Mary' }).first().locator('button', { hasText: /^Cancel$/ }).count() === 1, name + ': Assigned out lets the person who handed it over cancel it');
     await page.locator('#todoList .item', { hasText: 'Did this get done card' }).first().locator('.acts button', { hasText: /^Cancel$/ }).click(); await page.waitForTimeout(600);
     check(rec.post.some((b) => b.action === 'todo' && b.op === 'cancel' && b.id === 'T2-bbbb'), name + ': Cancel sends op cancel for that to-do only');
     const txt = await page.locator('#todoList').innerText();
