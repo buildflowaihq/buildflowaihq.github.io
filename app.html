@@ -4194,6 +4194,24 @@ window.dashJobMounted = function (el, job) {
     if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
     if (typeof ACT === 'undefined' || !ACT) return;
     var c = msg.card, a = ACT[c.type], cbox = document.createElement('div'); cbox.className = 'acard'; host.appendChild(cbox);
+    if (c.type === 'poprint') {   // Print a purchase order from Ask BF: the same PDF the Financial screen's Print button and the vendor's link make
+      var ph = document.createElement('div'); ph.className = 'h'; ph.textContent = 'Purchase order ' + (c.number || '') + (c.title ? ' \u00b7 ' + c.title : ''); cbox.appendChild(ph);
+      var pbx = document.createElement('div'); pbx.className = 'acts'; cbox.appendChild(pbx);
+      var pbtn = document.createElement('button'); pbtn.type = 'button'; pbtn.className = 'pri'; pbtn.textContent = 'Print purchase order (PDF)'; pbx.appendChild(pbtn);
+      var pnote = document.createElement('div'); pnote.className = 'fine'; pnote.style.marginTop = '4px'; cbox.appendChild(pnote);
+      pbtn.onclick = function () {
+        var pw0 = null; try { pw0 = window.open('', '_blank'); } catch (e) { pw0 = null; }
+        pnote.textContent = 'Making the PDF\u2026';
+        fetch(FINW + '/api/po/pdf?job=' + encodeURIComponent(c.job) + '&id=' + encodeURIComponent(c.id), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (res) {
+          if (!res || !res.ok) { if (pw0) pw0.close(); pnote.textContent = (res && res.error) || 'Could not make the PDF.'; return; }
+          var bin = atob(res.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+          if (pw0) { pw0.location.href = url; pnote.textContent = 'Opened in a new tab.'; return; }
+          var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Purchase order.pdf'; document.body.appendChild(dl); dl.click(); dl.remove(); pnote.textContent = 'Saved to your downloads.';
+        }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
+      };
+      return;
+    }
     if (c.type === 'choose') {
       var q = document.createElement('div'); q.className = 'h'; q.textContent = c.question || 'Pick one'; cbox.appendChild(q);
       var bs = document.createElement('div'); bs.className = 'acts'; cbox.appendChild(bs);
