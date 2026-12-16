@@ -478,6 +478,8 @@
     return cmCall('GET', '/api/app/jobs').then(function (d) { CM_JOBS = (d && d.jobs) || []; return CM_JOBS; });
   }
   function cmJobId() {
+    var saved = (S.snap && S.snap.job && S.snap.job.portal_job) || (S.job && S.job.portal_job) || '';   // the portal id finance already saved for this job wins; matching by name is only the fallback (12/14 Glen-0007, 12/16 "Unknown job")
+    if (saved) return Promise.resolve(saved);
     return cmPortalJob().then(function (js) {
       var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }, id = S.job.id, name = nm(S.job.name);
       var hit = js.filter(function (j) { return j.id === id; })[0] || js.filter(function (j) { return !/^zz-/.test(j.id) && name && nm(j.name) === name; })[0];
