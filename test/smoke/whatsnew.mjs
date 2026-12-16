@@ -10,17 +10,17 @@ async function run(role, vp, label) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 600 }); const pg = await ctx.newPage();
   await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => r.fulfill({ status: 200, json: /auth\/me/.test(r.request().url()) ? { role, perms: {} } : {}, headers: { 'access-control-allow-origin': '*' } }));
   await pg.addInitScript(() => { try { localStorage.setItem('abf_k', 'bf_testtoken'); } catch (e) {} });
-  await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForSelector('#wnBtn', { timeout: 15000 });
+  console.log('run', role, label); await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForSelector('#wnBtn', { timeout: 15000 });
   await pg.evaluate(r => { window.__bfRole = r; }, role); await pg.reload(); await pg.waitForSelector('#wnBtn'); await pg.evaluate(r => { window.__bfRole = r; }, role);
   await pg.waitForTimeout(1500);
   const dot = await pg.$('#wnBtn .bd'); const next = await pg.evaluate(() => { const w = document.getElementById('wnBtn'), bl = document.getElementById('bellBtn'); return !bl || w.previousElementSibling === bl; });
-  await pg.click('#wnBtn'); await pg.waitForSelector('#wnPanel .wi');
+  const none = /^(pm|field)$/.test(role); await pg.click('#wnBtn'); await pg.waitForSelector(none ? '#wnPanel' : '#wnPanel .wi');
   const n = (await pg.$$('#wnPanel .wi')).length; if (SHOTS) await pg.screenshot({ path: `${SHOTS}/whatsnew-${label}-${role}.png` });
   await pg.click('#wnPanel [data-x=close]'); const dot2 = await pg.$('#wnBtn .bd');
   console.log({ role, label, dotBefore: !!dot, entries: n, dotAfterClose: !!dot2, nextToBell: next });
   const want = /^(pm|field)$/.test(role) ? 0 : 2;
-  if (!dot || dot2 || !next || (want === 0 ? n !== 0 && n > 0 && false : n !== want)) { console.error('FAIL', role, label); bad++; }
+  if ((!dot && !none) || dot2 || !next || n !== want) { console.error('FAIL', role, label); bad++; }
   await ctx.close();
 }
-await run('owner', { width: 1280, height: 800 }, 'desktop'); await run('owner', { width: 390, height: 844 }, 'phone'); await run('office', { width: 1280, height: 800 }, 'desktop');
+await run('owner', { width: 1280, height: 800 }, 'desktop'); await run('owner', { width: 390, height: 844 }, 'phone'); await run('office', { width: 1280, height: 800 }, 'desktop'); await run('pm', { width: 1280, height: 800 }, 'desktop');
 await b.close(); srv.close(); if (bad) process.exit(1); console.log('OK');

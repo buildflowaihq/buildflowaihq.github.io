@@ -11,7 +11,9 @@ for (const e of j.entries) {
 const dates = j.entries.map(e => e.date); assert.deepStrictEqual(dates, [...dates].sort().reverse(), 'newest first');
 const src = fs.readFileSync(path.join(__dirname, '../../whatsnew.js'), 'utf8');
 assert.ok(/getElementById\('bellBtn'\)/.test(src) && /bf-chk|button/.test(src), 'sits next to the bell');
+assert.ok(/role unknown = hide/.test(src), 'role unknown fails closed');
 assert.ok(!/portal/i.test(src), 'staff app only');
+new Function(src);   // must parse
 const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
 assert.ok(/whatsnew\.js/.test(app), 'app loads it');
 console.log('whatsnew tests passed');
