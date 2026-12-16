@@ -1,7 +1,7 @@
 /* "What's new" panel for the team app: a megaphone next to the bell with a dot while there is something unread.
    Reads whatsnew.kdb.json (per-client list, major features only), filters by login role, remembers what this device has seen. Staff only; clients never load this file. */
 (function () {
-  var CHAT = 'https://buildflowai-chat.mekovacs22.workers.dev', S = { items: [], open: false, ids: null }, KEY = 'bf_wn_seen';   // seen list: per person on the server (follows them to every device); this device's copy is the fallback
+  var CHAT = 'https://buildflowai-chat.mekovacs22.workers.dev', S = { items: [], open: false, ids: null, ready: false }, KEY = 'bf_wn_seen';   // seen list: per person on the server (follows them to every device); this device's copy is the fallback
   function tok() { var k = new URLSearchParams(location.search).get('k'); try { return k || localStorage.getItem('abf_k') || ''; } catch (e) { return k || ''; } }
   function seenCall(method, body) { return fetch(CHAT + '/api/auth/whatsnew-seen', { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -26,7 +26,7 @@
       '#wnPanel .wg{white-space:nowrap;width:auto;height:auto;flex:none;background:var(--accent,#c9a96b);color:var(--bg,#0e1511);border-color:transparent;font-weight:600}';
     document.head.appendChild(s);
   }
-  function badge() { var b = document.getElementById('wnBtn'); if (!b) return; var d = b.querySelector('.bd'), n = unread().length; if (n && !d) { d = document.createElement('span'); d.className = 'bd'; b.appendChild(d); } if (!n && d) d.remove(); b.setAttribute('aria-label', "What's new" + (n ? ' (' + n + ' new)' : '')); }
+  function badge() { var b = document.getElementById('wnBtn'); if (!b) return; var d = b.querySelector('.bd'), n = S.ready ? unread().length : 0; if (n && !d) { d = document.createElement('span'); d.className = 'bd'; b.appendChild(d); } if (!n && d) d.remove(); b.setAttribute('aria-label', "What's new" + (n ? ' (' + n + ' new)' : '')); }
   function draw() {
     var el = document.getElementById('wnPanel');
     if (!S.open) { if (el) el.remove(); return; }
@@ -67,7 +67,7 @@
       var r = role();
       S.items = ((j && j.entries) || []).filter(function (i) { return !i.roles || (r && i.roles.indexOf(r) >= 0); });   // role unknown = hide role-limited entries (never show money items by mistake)
       badge(); if (S.open) draw();
-    }).catch(function () {}).then(function () { return seenCall('GET'); }).then(function (d) { if (d && d.ids) { S.ids = d.ids; badge(); if (S.open) draw(); } });
+    }).catch(function () {}).then(function () { return seenCall('GET'); }).then(function (d) { if (d && d.ids) S.ids = d.ids; S.ready = true; badge(); if (S.open) draw(); });   // no dot until the person's own list has answered, so it never flashes on a second device
   }
   window.__bfWhatsNew = { open: open };
   var tries = 0, iv = setInterval(function () { if (mount() || ++tries > 40) { clearInterval(iv); var w = 0, rv = setInterval(function () { if (role() || ++w > 30) { clearInterval(rv); load(); } }, 400); badge(); } }, 500);   // wait for the sign-in check to say which role this is
