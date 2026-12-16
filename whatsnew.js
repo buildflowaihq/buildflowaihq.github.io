@@ -1,11 +1,14 @@
 /* "What's new" panel for the team app: a megaphone next to the bell with a dot while there is something unread.
    Reads whatsnew.kdb.json (per-client list, major features only), filters by login role, remembers what this device has seen. Staff only; clients never load this file. */
 (function () {
-  var S = { items: [], open: false }, KEY = 'bf_wn_seen';
+  var CHAT = 'https://buildflowai-chat.mekovacs22.workers.dev', S = { items: [], open: false, ids: null }, KEY = 'bf_wn_seen';   // seen list: per person on the server (follows them to every device); this device's copy is the fallback
+  function tok() { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } }
+  function seenCall(method, body) { return fetch(CHAT + '/api/auth/whatsnew-seen', { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function role() { return String(window.__bfRole || '').toLowerCase(); }
-  function seen() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
-  function mark() { try { localStorage.setItem(KEY, JSON.stringify(S.items.map(function (i) { return i.id; }))); } catch (e) {} }
+  function local() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function seen() { return S.ids || local(); }   // the person's server list once it answered; this device's copy only until then
+  function mark() { var ids = S.items.map(function (i) { return i.id; }); S.ids = ids.slice(); try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {} seenCall('POST', { ids: ids }); }
   function unread() { var s = seen(); return S.items.filter(function (i) { return s.indexOf(i.id) < 0; }); }
   function when(d) { try { var t = new Date(d + 'T12:00:00'), n = new Date(); if (t.toDateString() === n.toDateString()) return 'Today'; return t.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return d || ''; } }
   function css() {
@@ -64,7 +67,7 @@
       var r = role();
       S.items = ((j && j.entries) || []).filter(function (i) { return !i.roles || !r || i.roles.indexOf(r) >= 0; });
       badge(); if (S.open) draw();
-    }).catch(function () {});
+    }).catch(function () {}).then(function () { return seenCall('GET'); }).then(function (d) { if (d && d.ids) { S.ids = d.ids; badge(); if (S.open) draw(); } });
   }
   window.__bfWhatsNew = { open: open };
   var tries = 0, iv = setInterval(function () { if (mount() || ++tries > 40) { clearInterval(iv); load(); badge(); } }, 500);
