@@ -4651,6 +4651,7 @@ window.dashJobMounted = function (el, job) {
   function drawTodos() {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
     if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); }); // Kyle, Mary and Sam never see Michael's name
+    if (receiptRole()) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/-?\$\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?/g, '(amount hidden)'); }); }); // a login that cannot see money never sees a dollar amount in a To-do title either
     var people = []; TEAM.forEach(function (m) { var n = String(m.name).split(' ')[0]; if (/^BuildFlowAI/.test(m.role || '') && n !== me) return; if (people.indexOf(n) < 0) people.push(n); }); todos.forEach(function (t) { if (people.indexOf(t.person) < 0) people.push(t.person); }); // everyone on the team is in the toggle, including people with nothing assigned yet
     var fl = $('filters'); fl.hidden = !(admin || team); fl.innerHTML = '';
     if (admin || team) ['all'].concat(people).forEach(function (p) {
