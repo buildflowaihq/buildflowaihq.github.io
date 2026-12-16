@@ -56,7 +56,7 @@
     var top = document.querySelector('.top'); if (!top) return false;
     css();
     var b = document.createElement('button'); b.type = 'button'; b.id = 'wnBtn'; b.setAttribute('aria-label', "What's new");
-    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>';
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
     var bell = document.getElementById('bellBtn'), call = document.getElementById('call');
     top.insertBefore(b, bell ? bell.nextSibling : (call || null));
     b.addEventListener('click', open);

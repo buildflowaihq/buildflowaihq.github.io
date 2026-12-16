@@ -8,6 +8,9 @@ for (const e of j.entries) {
   const t = [e.title, e.text, (e.go || {}).label, ...(e.tags || [])].join(' ');
   assert.ok(!/\b(test|testing|qa|error|bug|fix|fixed|buildflowai|pr \d+|sandbox|staging|zz-)\b/i.test(t), 'plain team wording, no internal words: ' + e.id);
 }
+// built for every client: no people's names in entry text (names come from per-client settings). Any capitalised word that is not the start of a sentence must be a product word.
+const OK = new Set(['Ask', 'BF', 'To-do', 'Open', 'Try', 'Money', 'Dash']);
+for (const e of j.entries) for (const sent of String(e.text + '. ' + e.title).split(/(?<=[.!?])\s+/)) for (const w of sent.split(/\s+/).slice(1)) { const c = w.replace(/[^A-Za-z-]/g, ''); assert.ok(!/^[A-Z][a-z]/.test(c) || OK.has(c), 'no person or company names in entry text: ' + e.id + ' ' + c); }
 const dates = j.entries.map(e => e.date); assert.deepStrictEqual(dates, [...dates].sort().reverse(), 'newest first');
 const src = fs.readFileSync(path.join(__dirname, '../../whatsnew.js'), 'utf8');
 assert.ok(/getElementById\('bellBtn'\)/.test(src) && /bf-chk|button/.test(src), 'sits next to the bell');
