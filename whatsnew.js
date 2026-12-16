@@ -23,6 +23,7 @@
       '#wnPanel .wm{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;opacity:.75}#wnPanel .tg{display:inline-block;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:999px;padding:0 8px;margin-right:4px}' +
       '#wnPanel .wt{font-weight:600;margin:4px 0 2px}#wnPanel p{margin:0 0 6px}' +
       '#wnPanel button{font:inherit;font-size:14px;min-height:40px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.3));background:none;color:inherit;padding:6px 12px;cursor:pointer}' +
+      '@media (max-width:420px){.top{gap:5px!important}.top .tabs button{padding:8px 8px!important}.top .call{padding-left:8px!important;padding-right:8px!important}#bellBtn,#wnBtn{min-width:42px!important;width:42px;padding-left:0!important;padding-right:0!important;justify-content:center}}' +
       '#wnPanel .wg{white-space:nowrap;width:auto;height:auto;flex:none;background:var(--accent,#c9a96b);color:var(--bg,#0e1511);border-color:transparent;font-weight:600}';
     document.head.appendChild(s);
   }
