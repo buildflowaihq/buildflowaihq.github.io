@@ -379,7 +379,6 @@
   .filters button.on { border-color:var(--ink); color:var(--ink); }
   .sec { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:18px 2px 8px; }
   .todo, .todo .item, .todo .item * { min-width:0; overflow-wrap:anywhere; }
-  .todo .item .d a { color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:2px; }
   .todo .item img, .todo .item iframe, .todo .item table { max-width:100%; }
   .item { background:var(--card); max-width:100%; box-sizing:border-box; border:1.5px solid var(--line); border-radius:16px; padding:14px 14px 12px; margin:0 0 10px; }
   .item.urgent { border-left:4px solid var(--coral); }
@@ -4642,7 +4641,6 @@ window.dashJobMounted = function (el, job) {
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
-  function todoDetailHtml(x) { return esc(scrubKeys(x)).replace(/https?:\/\/[^\s<]+/g, function (u) { var tail = (u.match(/[.,;:!?)]+$/) || [''])[0]; var url = tail ? u.slice(0, -tail.length) : u; return '<a href="' + url + '" target="_blank" rel="noopener">Open</a>' + tail; }); }   // a web address in a To-do's words (change order, portal reply, invite, plan, unknown sender To-dos all add one) shows as a short Open link, never the raw address
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
   // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
   function doneLine(t) {
@@ -4688,7 +4686,7 @@ window.dashJobMounted = function (el, job) {
       var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
-        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + todoDetailHtml(t.detail) + '</div>' : '') +
+        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(t.detail))) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       [].forEach.call(c.querySelectorAll('a.plink'), function (l) { l.onclick = function (ev) { ev.preventDefault(); openPlanFile(l.getAttribute('data-pj'), l.getAttribute('data-pid')); }; });
