@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612150240', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612152310', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -400,6 +400,7 @@
   .snz button { flex:1 1 72px; min-height:44px; padding:8px; border-radius:10px; border:1.5px solid var(--line); background:var(--bg); font-size:14px; cursor:pointer; }
   .item.ask { border-color:rgba(180,238,58,.5); }
   .item.ask .q { color:var(--accent); font-weight:600; margin-top:8px; }
+  .item.ask.money { border-color:rgba(255,194,26,.5); border-left-color:#FFC21A; } .item.ask.money .q { color:#FFD35C; }   /* a money to-do that asks "Did this get done?" stays gold, not green (Michael 12/15) */
   .item.finished { opacity:.75; padding:10px 14px; display:flex; align-items:center; gap:10px; }
   .item.finished .t { font-size:16px; font-weight:500; text-decoration:line-through; text-decoration-color:var(--faint); }
   .item.finished .meta { margin:0; }
@@ -973,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612150240";
+(function(){var BUILD="202612152310";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1003,6 +1004,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   var $ = function (id) { return document.getElementById(id); };
   var shown = function (j) { return !j.presale || (S.presale && !isSub()); };   // pre-sale jobs show only where the host turns them on
   var openJobs = function () { return DATA.jobs.filter(function (j) { return !j.presale && !j.closed; }); };
+  window.dashShownJobs = function () { return DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return { id: j.id, name: j.name }; }); };   // the jobs this person can use, for the bill card's Job line
   var allShownJobs = function () { return DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }); };   // "All jobs" views: open jobs plus pre-sale (not for subs)
   var job = function (id) { return DATA.jobs.filter(function (j) { return j.id === id; })[0]; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -2842,18 +2844,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612150240">
+<link rel="stylesheet" href="finance.css?v=202612152310">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612150240"></script>
+<script src="auth.js?v=202612152310"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612150240"></script>
+<script src="phoneshell.js?v=202612152310"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612150240"></script>
-<script src="finance.js?v=202612150240"></script>
+<script src="entry-confirm.js?v=202612152310"></script>
+<script src="finance.js?v=202612152310"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2863,7 +2865,7 @@ if (/[?&]go=dash/.test(location.search)) { var __t = setInterval(function () { v
 window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
-  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
+  window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, jobs: (window.dashShownJobs ? window.dashShownJobs() : []), tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
@@ -3696,6 +3698,18 @@ window.dashJobMounted = function (el, job) {
       });
     }
   };
+  ACT.posend = {   // send a purchase order to the vendor (Ask BF or the Financial screen): a draft is approved and sent in one tap, ONLY after Send. A missing vendor email is typed on the card and saved to the Vendors list.
+    send: function (v, c) {
+      return finPost('po/act', { job: c.job, id: c.id, action: 'approve_send', vendor_email: String((v && v.vendor_email) || '').trim(), expect_to: (c.to && c.to[0]) || '' }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'The purchase order was NOT sent.');
+        var ml = r.mail || {}, who = ((r.po && r.po.vendor && r.po.vendor.email) || (c.to || []).join(', ')) || 'the vendor';
+        if (r.already) return 'Purchase order ' + c.number + ' was already sent a moment ago. Nothing was sent again.';
+        if (ml.mode === 'test') return 'Test mode: the email for ' + c.number + ' went only to the operator, not to ' + who + '.';
+        if (!ml.delivered) return ml.test_data ? 'Test data: ' + c.number + ' is approved and the email was held back on purpose, so nothing reached ' + who + '.' : 'Purchase order ' + c.number + ' is approved, but the email could not be sent, so nothing was emailed. Use the link on the Financial screen.';
+        return 'Purchase order ' + c.number + ' sent to ' + who + '.';
+      });
+    }
+  };
   ACT.portalinvite = {   // client portal invite: the portal's own invite email goes to each client owner and the job is marked live. Only after Approve.
     send: function (v, c) {
       return fetch(CHAT + '/api/dash/portal-invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, note: v.note || '', person: c.person || '' }) })
@@ -4174,13 +4188,31 @@ window.dashJobMounted = function (el, job) {
   }
   // A "Do it" run closes its To-do ONLY when the person pressed Send on a card that really sent something out (email, message, meeting or portal invite, PO) and the send came back ok.
   // Never because a reply says "completed", and never from a card that only saved or drafted something else (daily log, to-do, schedule change...): those leave the To-do open with its own Done button.
-  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, invoicesend: 1, cosend: 1 };
+  var CLOSE_ON_SEND = { email: 1, message: 1, meeting: 1, invite: 1, portalinvite: 1, po: 1, posend: 1, invoicesend: 1, cosend: 1 };
   function closeTodoOnSend(msg) { if (!msg || !msg.todo || !msg.card || !CLOSE_ON_SEND[msg.card.type]) return false; try { act(msg.todo, 'done'); } catch (e) { } return true; }
   window.__bfCloseTodoOnSend = closeTodoOnSend;
   function drawCard(host, msg) {
     if (window.BFConfirm && msg.card && BFConfirm.types[msg.card.type] && typeof ACT !== 'undefined') return drawConfirm(host, msg);
     if (typeof ACT === 'undefined' || !ACT) return;
     var c = msg.card, a = ACT[c.type], cbox = document.createElement('div'); cbox.className = 'acard'; host.appendChild(cbox);
+    if (c.type === 'poprint') {   // Print a purchase order from Ask BF: the same PDF the Financial screen's Print button and the vendor's link make
+      var ph = document.createElement('div'); ph.className = 'h'; ph.textContent = 'Purchase order ' + String(c.number || '').replace(/^.*?(\d+)\s*$/, 'PO $1') + (c.title ? ' \u00b7 ' + c.title : ''); cbox.appendChild(ph);
+      var pbx = document.createElement('div'); pbx.className = 'acts'; cbox.appendChild(pbx);
+      var pbtn = document.createElement('button'); pbtn.type = 'button'; pbtn.className = 'pri'; pbtn.textContent = 'Print purchase order (PDF)'; pbx.appendChild(pbtn);
+      var pnote = document.createElement('div'); pnote.className = 'fine'; pnote.style.marginTop = '4px'; cbox.appendChild(pnote);
+      pbtn.onclick = function () {
+        var pw0 = null; try { pw0 = window.open('', '_blank'); } catch (e) { pw0 = null; }
+        pnote.textContent = 'Making the PDF\u2026';
+        fetch(FINW + '/api/po/pdf?job=' + encodeURIComponent(c.job) + '&id=' + encodeURIComponent(c.id), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (res) {
+          if (!res || !res.ok) { if (pw0) pw0.close(); pnote.textContent = (res && res.error) || 'Could not make the PDF.'; return; }
+          var bin = atob(res.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+          if (pw0) { pw0.location.href = url; pnote.textContent = 'Opened in a new tab.'; return; }
+          var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Purchase order.pdf'; document.body.appendChild(dl); dl.click(); dl.remove(); pnote.textContent = 'Saved to your downloads.';
+        }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
+      };
+      return;
+    }
     if (c.type === 'choose') {
       var q = document.createElement('div'); q.className = 'h'; q.textContent = c.question || 'Pick one'; cbox.appendChild(q);
       var bs = document.createElement('div'); bs.className = 'acts'; cbox.appendChild(bs);
@@ -4524,6 +4556,8 @@ window.dashJobMounted = function (el, job) {
     box.value = 'Help me get ready for this ' + k.label + ': ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. Build the prep sheet from the latest on this job.';
     setTimeout(function () { if (!busy && box.value) $('send').click(); }, 200);   // Help me runs right away; nothing to press
   }
+  // "Created Dec 13" (today = "Created today", an earlier year adds the year): the date the to-do was made, same words on every card (Michael 12/15). Who made it is the existing "from <name>" when someone gave it to you.
+  function createdLine(t) { if (!t.created) return ''; var d = new Date(t.created); if (isNaN(d)) return ''; var now = new Date(); if (d.toDateString() === now.toDateString()) return 'Created today'; return 'Created ' + d.toLocaleDateString('en-US', d.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }); }
   function ago(iso) { if (!iso) return ''; var d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
   // Where each of my requests stands (working / team / done), shown on the request in plain words.
   var srvReqs = null;
@@ -4649,7 +4683,7 @@ window.dashJobMounted = function (el, job) {
     function isMoneyTodo(t) { return /\b(bills?|invoices?|change orders?|co-\d+|purchase orders?|po-\d+|payments?|draws?|lien waivers?|zelle|receipts?|estimate)\b|\$\s?\d/i.test(String(t.title || '') + ' ' + String(t.detail || '')); }   // money to-dos wear the same gold as money alerts
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
-      var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', 'open ' + ago(t.created)].filter(Boolean).join(' · ');
+      var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(t.detail))) + '</div>' : '') +
@@ -4658,7 +4692,8 @@ window.dashJobMounted = function (el, job) {
       [].forEach.call(c.querySelectorAll('a.plink'), function (l) { l.onclick = function (ev) { ev.preventDefault(); openPlanFile(l.getAttribute('data-pj'), l.getAttribute('data-pid')); }; });
       var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
       var a = document.createElement('div'); a.className = 'acts';
-      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; b.onclick = fn; a.appendChild(b); }
+      var hasCancel = false;
+      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; if (label === 'Cancel') hasCancel = true; b.onclick = fn; a.appendChild(b); }
       // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
       function handOff() {
         // If the team list could not load, Assign still shows: tapping it says so plainly and tries again, instead of the button silently missing.
@@ -4701,6 +4736,7 @@ window.dashJobMounted = function (el, job) {
         btn('Cancel', function () { act(t.id, 'cancel'); });
         }
       }
+      if (!hasCancel && (t.person === me || admin)) btn('Cancel', function () { act(t.id, 'cancel'); });   // every open to-do can be cancelled by the person it is on (kept on record, never deleted); one rule for every kind of card
       c.appendChild(a);
       if (asg.open === t.id) {
         var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
@@ -4752,6 +4788,7 @@ window.dashJobMounted = function (el, job) {
         var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
         var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : doneLine(t)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
         c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
+        if (/^(open|ask|snoozed)$/.test(t.status)) { var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'undo'; cb.textContent = 'Cancel'; cb.onclick = function () { act(t.id, 'cancel'); }; c.appendChild(cb); }   // the person who handed it over may cancel it if it no longer applies (kept on record)
         out.appendChild(c);
       });
     }
@@ -4851,7 +4888,7 @@ window.dashJobMounted = function (el, job) {
         if (total < TINY_FINAL && (earlierParts > 0 || (clip.gaps && clip.gaps.length))) return { tiny: true };
         return pump(id, mime, c.startAt).then(function () {
           return post({ k: key, action: 'recdone', rec: id, last: last, bytes: total,
-            what: recJobSay() + 'Meeting recording from the app. Please transcribe it and file it to the right job. Handle it as ONE walk-through: transcribe the whole recording once, then (1) write the Daily log notes for the job, marked INTERNAL (not client-visible) unless the speaker says to share them, and (2) turn the action items into sorted DRAFTS for Michael to review (crew task, owner question, or change order). Do not create To-dos or send anything to anyone. Keep the transcript and the audio on the job.\n\n' + clip.log });
+            what: recJobSay() + 'Meeting recording from the app. Please transcribe it and file it to the right job. Handle it as ONE walk-through: transcribe the whole recording once, then (1) write the Daily log notes for the job, marked INTERNAL (not client-visible) unless the speaker says to share them, and (2) turn the action items into sorted DRAFTS for the BuildFlow team to review (crew task, owner question, or change order). Do not create To-dos or send anything to anyone. Keep the transcript and the audio on the job.\n\n' + clip.log });
         }).then(function (d) {
           if (d && !d.ok && d.error === 'missing') { setSent(id, (d.missing[0][0] || 0) - 1); throw new Error('missing'); }
           if (!d || !d.ok) throw new Error((d && d.error) || 'done');
@@ -4904,7 +4941,7 @@ window.dashJobMounted = function (el, job) {
       (function next(tries) {
         if (i >= n) {
           return post({ k: key, action: 'recdone', rec: id, last: n - 1, bytes: file.size,
-            what: recJobSay() + 'Recording uploaded from the phone (' + file.name + ', ' + Math.round(file.size / 1048576 * 10) / 10 + ' MB). Please transcribe it and file it to the right job. Handle it as ONE walk-through: transcribe the whole recording once, then (1) write the Daily log notes for the job, marked INTERNAL (not client-visible) unless the speaker says to share them, and (2) turn the action items into sorted DRAFTS for Michael to review (crew task, owner question, or change order). Do not create To-dos or send anything to anyone. Keep the transcript and the audio on the job.' })
+            what: recJobSay() + 'Recording uploaded from the phone (' + file.name + ', ' + Math.round(file.size / 1048576 * 10) / 10 + ' MB). Please transcribe it and file it to the right job. Handle it as ONE walk-through: transcribe the whole recording once, then (1) write the Daily log notes for the job, marked INTERNAL (not client-visible) unless the speaker says to share them, and (2) turn the action items into sorted DRAFTS for the BuildFlow team to review (crew task, owner question, or change order). Do not create To-dos or send anything to anyone. Keep the transcript and the audio on the job.' })
           .then(function (d) {
             if (!d || !d.ok || d.bytes !== file.size) throw new Error((d && d.error) || 'size');
             up = null; status('');
@@ -4994,7 +5031,7 @@ window.dashJobMounted = function (el, job) {
       function seg() { return both ? '<div class="ideaseg"><button type="button" data-t="suggest" class="' + (tab === 'suggest' ? 'on' : '') + '">Suggest</button><button type="button" data-t="review" class="' + (tab === 'review' ? 'on' : '') + '">Review' + (newCount() ? ' (' + newCount() + ')' : '') + '</button></div>' : ''; }
       function wireSeg() { Array.prototype.forEach.call(m.querySelectorAll('.ideaseg button'), function (b) { b.onclick = function () { try { stopTalk(); } catch (e) { } tab = b.getAttribute('data-t'); draw(); }; }); }
       function drawSuggest() {
-        $('ideaBody').innerHTML = '<h2>Suggest an idea</h2>' + seg() + '<p>Type it, or tap the mic and say it. You can edit the words before you send. Nothing changes by itself: your idea goes to Michael to review.</p><textarea id="ideaTxt" placeholder="Type or talk your idea…" aria-label="Your idea"></textarea><p class="hint" id="ideaHint" hidden></p><p class="err" id="ideaErr" hidden></p><div class="acts"><button class="tool" id="ideaMic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span style="flex:1"></span><button type="button" id="ideaNo">Cancel</button><button type="button" class="pri" id="ideaGo">Send idea</button></div>';
+        $('ideaBody').innerHTML = '<h2>Suggest an idea</h2>' + seg() + '<p>Type it, or tap the mic and say it. You can edit the words before you send. Nothing changes by itself: your idea goes to the BuildFlow team to review.</p><textarea id="ideaTxt" placeholder="Type or talk your idea…" aria-label="Your idea"></textarea><p class="hint" id="ideaHint" hidden></p><p class="err" id="ideaErr" hidden></p><div class="acts"><button class="tool" id="ideaMic" type="button" aria-label="Talk instead of typing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span style="flex:1"></span><button type="button" id="ideaNo">Cancel</button><button type="button" class="pri" id="ideaGo">Send idea</button></div>';
         wireSeg();
         stopTalk = window.bfDictate ? window.bfDictate($('ideaMic'), $('ideaTxt'), $('ideaHint'), 'Send idea') : function () { };
         if (!window.bfDictate) $('ideaMic').hidden = true;
