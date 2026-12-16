@@ -1,0 +1,71 @@
+/* "What's new" panel for the team app: a megaphone next to the bell with a dot while there is something unread.
+   Reads whatsnew.kdb.json (per-client list, major features only), filters by login role, remembers what this device has seen. Staff only; clients never load this file. */
+(function () {
+  var S = { items: [], open: false }, KEY = 'bf_wn_seen';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function role() { return String(window.__bfRole || '').toLowerCase(); }
+  function seen() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function mark() { try { localStorage.setItem(KEY, JSON.stringify(S.items.map(function (i) { return i.id; }))); } catch (e) {} }
+  function unread() { var s = seen(); return S.items.filter(function (i) { return s.indexOf(i.id) < 0; }); }
+  function when(d) { try { var t = new Date(d + 'T12:00:00'), n = new Date(); if (t.toDateString() === n.toDateString()) return 'Today'; return t.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return d || ''; } }
+  function css() {
+    if (document.getElementById('wn-css')) return;
+    var s = document.createElement('style'); s.id = 'wn-css';
+    s.textContent = '#wnBtn{position:relative;flex:none;display:inline-flex;align-items:center;font:inherit;min-height:44px;min-width:44px;justify-content:center;border-radius:999px;border:1px solid var(--line2,rgba(255,255,255,.3));background:none;color:inherit;cursor:pointer}' +
+      '#wnBtn .bd{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#d04a3a}' +
+      '#wnPanel{position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:calc(56px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px))}' +
+      '#wnPanel .bc{width:100%;max-width:420px;max-height:100%;overflow:auto;background:var(--bg,#0e1511);color:var(--ink,#f2ebdd);border:1px solid var(--line,rgba(255,255,255,.2));border-radius:14px;padding:14px;font:15px/1.4 system-ui,sans-serif}' +
+      '#wnPanel .bh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}#wnPanel h2{font-size:17px;margin:0}#wnPanel .bh small{opacity:.7;margin-left:6px}' +
+      '#wnPanel .wi{border-top:1px solid var(--line,rgba(255,255,255,.15));padding:10px 0}#wnPanel .wi.un{border-left:3px solid var(--accent,#c9a96b);padding-left:8px}' +
+      '#wnPanel .wm{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;opacity:.75}#wnPanel .tg{display:inline-block;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:999px;padding:0 8px;margin-right:4px}' +
+      '#wnPanel .wt{font-weight:600;margin:4px 0 2px}#wnPanel p{margin:0 0 6px}' +
+      '#wnPanel button{font:inherit;font-size:14px;min-height:40px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.3));background:none;color:inherit;padding:6px 12px;cursor:pointer}' +
+      '#wnPanel .wg{white-space:nowrap;width:auto;height:auto;flex:none;background:var(--accent,#c9a96b);color:var(--bg,#0e1511);border-color:transparent;font-weight:600}';
+    document.head.appendChild(s);
+  }
+  function badge() { var b = document.getElementById('wnBtn'); if (!b) return; var d = b.querySelector('.bd'), n = unread().length; if (n && !d) { d = document.createElement('span'); d.className = 'bd'; b.appendChild(d); } if (!n && d) d.remove(); b.setAttribute('aria-label', "What's new" + (n ? ' (' + n + ' new)' : '')); }
+  function draw() {
+    var el = document.getElementById('wnPanel');
+    if (!S.open) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'wnPanel'; document.body.appendChild(el); el.addEventListener('click', onClick); }
+    var s = seen(), n = unread().length;
+    var h = '<div class="bc" role="dialog" aria-label="What\'s new"><div class="bh"><h2>What\'s new' + (n ? '<small>' + n + ' new</small>' : '') + '</h2><button type="button" data-x="close">Close</button></div>';
+    if (!S.items.length) h += '<p style="opacity:.7">Nothing new yet. Big new features show up here.</p>';
+    S.items.forEach(function (i, ix) {
+      h += '<div class="wi' + (s.indexOf(i.id) < 0 ? ' un' : '') + '"><div class="wm"><span>' + (i.tags || []).map(function (t) { return '<span class="tg">' + esc(t) + '</span>'; }).join('') + '</span><span>' + esc(when(i.date)) + '</span></div><div class="wt">' + esc(i.title) + '</div><p>' + esc(i.text) + '</p>' +
+        (i.go && i.go.label ? '<button type="button" class="wg" data-x="go" data-i="' + ix + '">' + esc(i.go.label) + '</button>' : '') + '</div>';
+    });
+    el.innerHTML = h + '</div>';
+  }
+  function close() { mark(); S.open = false; draw(); badge(); }
+  function onClick(e) {
+    var b = e.target.closest && e.target.closest('[data-x]'), x = b && b.getAttribute('data-x');
+    if (!x) { if (e.target.id === 'wnPanel') close(); return; }
+    if (x === 'close') return close();
+    if (x === 'go') {
+      var g = (S.items[+b.getAttribute('data-i')] || {}).go || {}; close();
+      try { if (g.tab && document.getElementById(g.tab)) document.getElementById(g.tab).click(); else if (g.say && window.chatDraft) window.chatDraft(g.say); } catch (_) {}
+    }
+  }
+  function open() { S.open = true; draw(); }
+  function mount() {
+    if (document.getElementById('wnBtn')) return true;
+    var top = document.querySelector('.top'); if (!top) return false;
+    css();
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'wnBtn'; b.setAttribute('aria-label', "What's new");
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>';
+    var bell = document.getElementById('bellBtn'), call = document.getElementById('call');
+    top.insertBefore(b, bell ? bell.nextSibling : (call || null));
+    b.addEventListener('click', open);
+    return true;
+  }
+  function load() {
+    fetch('whatsnew.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var r = role();
+      S.items = ((j && j.entries) || []).filter(function (i) { return !i.roles || !r || i.roles.indexOf(r) >= 0; });
+      badge(); if (S.open) draw();
+    }).catch(function () {});
+  }
+  window.__bfWhatsNew = { open: open };
+  var tries = 0, iv = setInterval(function () { if (mount() || ++tries > 40) { clearInterval(iv); load(); badge(); } }, 500);
+})();

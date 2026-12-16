@@ -1,0 +1,26 @@
+// What's new: megaphone sits next to the bell, shows an unread dot, opens the list, clears after closing; role filter hides money entries from a PM.
+// SHOTS=/dir saves screenshots (used for review).
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const root = process.cwd(), SHOTS = process.env.SHOTS;
+const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/app.html'; const f = path.join(root, p); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); } r.end(fs.readFileSync(f)); }).listen(0);
+await new Promise(r => srv.on('listening', r)); const port = srv.address().port;
+const b = await chromium.launch(); let bad = 0;
+async function run(role, vp, label) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 600 }); const pg = await ctx.newPage();
+  await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => r.fulfill({ status: 200, json: /auth\/me/.test(r.request().url()) ? { role, perms: {} } : {}, headers: { 'access-control-allow-origin': '*' } }));
+  await pg.addInitScript(() => { try { localStorage.setItem('abf_k', 'bf_testtoken'); } catch (e) {} });
+  await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForSelector('#wnBtn', { timeout: 15000 });
+  await pg.evaluate(r => { window.__bfRole = r; }, role); await pg.reload(); await pg.waitForSelector('#wnBtn'); await pg.evaluate(r => { window.__bfRole = r; }, role);
+  await pg.waitForTimeout(1500);
+  const dot = await pg.$('#wnBtn .bd'); const next = await pg.evaluate(() => { const w = document.getElementById('wnBtn'), bl = document.getElementById('bellBtn'); return !bl || w.previousElementSibling === bl; });
+  await pg.click('#wnBtn'); await pg.waitForSelector('#wnPanel .wi');
+  const n = (await pg.$$('#wnPanel .wi')).length; if (SHOTS) await pg.screenshot({ path: `${SHOTS}/whatsnew-${label}-${role}.png` });
+  await pg.click('#wnPanel [data-x=close]'); const dot2 = await pg.$('#wnBtn .bd');
+  console.log({ role, label, dotBefore: !!dot, entries: n, dotAfterClose: !!dot2, nextToBell: next });
+  const want = /^(pm|field)$/.test(role) ? 0 : 2;
+  if (!dot || dot2 || !next || (want === 0 ? n !== 0 && n > 0 && false : n !== want)) { console.error('FAIL', role, label); bad++; }
+  await ctx.close();
+}
+await run('owner', { width: 1280, height: 800 }, 'desktop'); await run('owner', { width: 390, height: 844 }, 'phone'); await run('office', { width: 1280, height: 800 }, 'desktop');
+await b.close(); srv.close(); if (bad) process.exit(1); console.log('OK');

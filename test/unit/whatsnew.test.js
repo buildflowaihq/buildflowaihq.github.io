@@ -1,0 +1,17 @@
+// What's new list: major features only, plain words for the team, valid shape; panel code never touches client pages.
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../../whatsnew.kdb.json'), 'utf8'));
+const ids = new Set();
+for (const e of j.entries) {
+  assert.ok(e.id && e.title && e.text && /^\d{4}-\d{2}-\d{2}$/.test(e.date), 'entry has id, title, text, date: ' + e.id);
+  assert.ok(!ids.has(e.id), 'unique id ' + e.id); ids.add(e.id);
+  const t = [e.title, e.text, (e.go || {}).label, ...(e.tags || [])].join(' ');
+  assert.ok(!/\b(test|testing|qa|error|bug|fix|fixed|buildflowai|pr \d+|sandbox|staging|zz-)\b/i.test(t), 'plain team wording, no internal words: ' + e.id);
+}
+const dates = j.entries.map(e => e.date); assert.deepStrictEqual(dates, [...dates].sort().reverse(), 'newest first');
+const src = fs.readFileSync(path.join(__dirname, '../../whatsnew.js'), 'utf8');
+assert.ok(/getElementById\('bellBtn'\)/.test(src) && /bf-chk|button/.test(src), 'sits next to the bell');
+assert.ok(!/portal/i.test(src), 'staff app only');
+const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
+assert.ok(/whatsnew\.js/.test(app), 'app loads it');
+console.log('whatsnew tests passed');
