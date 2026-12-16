@@ -202,7 +202,7 @@
   };
 
   // ---------------- Team screen (Contacts > Internal Users) ----------------
-  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', approve_draws: 'Approve draw invoices to send', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', send_portal_invites: 'Send client portal invites (give a client access to their portal)', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
+  var PERM = { manage_logins: 'Manage the team', approve_money: 'Approve money', approve_draws: 'Approve draw invoices to send', approve_pos: 'Approve and send purchase orders', approve_bills: 'Approve bills to pay (plain ones; exceptions wait for an owner)', create_invoices: 'Create invoices', edit_bills_pos: 'Edit bills and POs', edit_budget: 'Edit the budget', edit_schedule: 'Edit the schedule', schedule_meetings: 'Set up web meetings', view_invoices: 'See invoices', remove_records: 'Remove bills, POs and invoices (kept on file, an owner can restore)', publish_to_client: 'Send or approve things for the client', send_portal_invites: 'Send client portal invites (give a client access to their portal)', admin_cards: 'BuildFlowAI platform admin cards (not company money)' };
   var T = { el: null, data: null, editing: null, msg: '', msgBad: false, me: null, vis: null, visJob: '' };
 
   function jobsList() { try { return (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return !/^zz-/.test(j.id); }); } catch (e) { return []; } }
@@ -244,7 +244,7 @@
       '<label>Email<input type="email" name="email" value="' + esc(p.email || '') + '"' + (isNew ? '' : ' readonly') + ' autocomplete="off" inputmode="email"></label>' +
       '<label>Title (shown in the app and in email signatures)<input type="text" name="title" value="' + esc(p.title || '') + '" placeholder="Business Development Manager" autocomplete="off"></label>' +
       '<label>Phone (for the signature)<input type="tel" name="phone" value="' + esc(p.phone || '') + '" placeholder="310.721.4437" autocomplete="off"></label>' +
-      '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + (selfEdit ? ' You cannot change your own role, so nobody gets locked out. Another owner or Michael can change it.' : '') + '</div>' +
+      '<label>Role' + roleSel + '</label><div class="note" id="tm-rn">' + esc(cur.note || '') + (selfEdit ? ' You cannot change your own role, so nobody gets locked out. Another owner can change it.' : '') + '</div>' +
       '<label id="tm-tr"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Trade<input type="text" name="trade" value="' + esc(p.trade || '') + '" placeholder="Framing, roofing…"></label>' +
       '<label id="tm-vi"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Schedule ID (links them to their schedule items)<input type="text" name="vendor_id" value="' + esc(p.vendor_id || '') + '" placeholder="e.g. ace-framing" autocomplete="off"></label>' +
       '<label id="tm-vn"' + (r === 'sub' || cur.sub ? '' : ' hidden') + '>Name on the schedule (if different)<input type="text" name="vendor_names" value="' + esc((p.vendor_names || []).join(', ')) + '" placeholder="Ace Framing, Ace Framing LLC" autocomplete="off"></label>' +
