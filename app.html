@@ -4644,7 +4644,7 @@ window.dashJobMounted = function (el, job) {
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
-  function todoDetailHtml(x) { return esc(scrubKeys(x)).replace(/https?:\/\/[^\s<]+/g, function (u) { var tail = (u.match(/[.,;:!?)]+$/) || [''])[0]; var url = tail ? u.slice(0, -tail.length) : u; return '<a href="' + url + '" target="_blank" rel="noopener">Open</a>' + tail; }); }   // a web address in a To-do's words (change order, portal reply, invite, plan, unknown sender To-dos all add one) shows as a short Open link, never the raw address
+  function todoDetailHtml(x) { return planLinks(esc(scrubKeys(x))).replace(/https?:\/\/[^\s<]+/g, function (u) { var tail = (u.match(/[.,;:!?)]+$/) || [''])[0]; var url = tail ? u.slice(0, -tail.length) : u; return '<a href="' + url + '" target="_blank" rel="noopener">Open</a>' + tail; }); }   // a web address in a To-do's words (change order, portal reply, invite, plan, unknown sender To-dos all add one) shows as a short Open link, never the raw address
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
   // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
   function doneLine(t) {
