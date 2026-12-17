@@ -367,7 +367,7 @@
     var cs = S.cfg.settings.cost_types, codes = (S.data.rollup.budget || []).map(function (b) { return b.code; });
     var inp = function (f, v, extra) { return '<input data-l="' + i + ':' + f + '" value="' + esc(v == null ? '' : v) + '" ' + (ro ? 'disabled' : '') + ' ' + (extra || '') + '>'; };
     var mk = kind !== 'po' ? '<td class="mk">' + inp('markup_pct', l.markup_pct == null ? '' : l.markup_pct, 'inputmode="decimal" placeholder="' + S.cfg.settings.default_markup_pct + '"') + '</td>' : '';
-    return '<tr data-line="' + i + '"><td class="ds">' + inp('desc', l.desc, 'placeholder="Item"') + '</td><td><select data-l="' + i + ':cost_type" ' + (ro ? 'disabled' : '') + '><option value=""></option>' + cs.map(function (c) { return '<option' + (c === l.cost_type ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></td><td>' + codeSel(l.cost_code, i, ro, kind !== 'po', !!l._newcode) + '</td><td class="q">' + inp('unit_cost', l.unit_cost, 'inputmode="decimal" placeholder="0.00"') + '</td><td class="q">' + inp('qty', l.qty, 'inputmode="decimal"') + '</td><td class="u">' + inp('unit', l.unit) + '</td>' + mk + '<td class="r bf-lt" data-lt="' + i + '"></td><td>' + (ro ? '' : '<button class="bf-x" type="button" data-bf-delline="' + i + '" title="Remove line">×</button>') + '</td></tr>' +
+    return '<tr data-line="' + i + '"><td class="ds">' + inp('desc', l.desc, 'placeholder="Item"') + '</td><td><select data-l="' + i + ':cost_type" ' + (ro ? 'disabled' : '') + '><option value=""></option>' + cs.map(function (c) { return '<option' + (c === l.cost_type ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></td><td>' + codeSel(l.cost_code, i, ro, kind !== 'po', !!l._newcode) + '</td><td class="q">' + inp('unit_cost', (l.budget_ref && !Number(l.unit_cost)) ? '' : l.unit_cost, 'inputmode="decimal" placeholder="' + (l.budget_ref ? 'Type the amount' : '0.00') + '"') + (l.budget_ref ? '<small class="bf-ref">Budget: ' + money(l.budget_ref) + '</small>' : '') + '</td><td class="q">' + inp('qty', l.qty, 'inputmode="decimal"') + '</td><td class="u">' + inp('unit', l.unit) + '</td>' + mk + '<td class="r bf-lt" data-lt="' + i + '"></td><td>' + (ro ? '' : '<button class="bf-x" type="button" data-bf-delline="' + i + '" title="Remove line">×</button>') + '</td></tr>' +
       (i === 0 && codes.length ? '' : '');
   }
   function calc(kind, rec) {
@@ -626,7 +626,14 @@
       var was = ((S.data && S.data.invoices) || []).filter(function (x) { return x.id === ed.rec.id; })[0], nowAmt = ed.rec.mode === 'flat' ? n2(ed.rec.flat_amount) : null;
       if (was && was.mode === 'flat' && nowAmt != null && Math.abs(nowAmt - n2(was.flat_amount)) > 0.004 && !confirm('Change the amount of ' + (ed.rec.number || 'this invoice') + ' from ' + money(was.flat_amount) + ' to ' + money(nowAmt) + '? It was already sent. The client is not emailed about the change.')) return Promise.resolve(null);
     }
-    return call('POST', ep, payload()).then(function (r) {
+    var save = function (extra) { return call('POST', ep, Object.assign(payload(), extra || {})); };
+    return save().then(function (r0) {
+      if (r0 && r0.needs_confirm) {   // a real change to an approved PO takes it back to draft: say so first, save only after a yes
+        if (!confirm(r0.warning || 'This takes the PO back to draft. The vendor gets the new version when you send it again.')) return { ok: false, error: 'Not saved. The PO is unchanged.' };
+        return save({ confirm_draft: true });
+      }
+      return r0;
+    }).then(function (r) {
       if (!r.ok) { flash(r.error, true); return null; }
       var rec = r.po || r.co || r.invoice; S.ed = { kind: ed.kind, rec: rec, isNew: false }; flash('Saved ' + rec.number + '.'); return load().then(function () { return rec; });
     });
@@ -970,8 +977,16 @@
     });
     paint();
   }
+  // Tapping the "Issue PO" To-do or Bell item: finance finds the draft for that schedule step (or makes it once if it was deleted) and the PO opens on the PO screen. A step that is gone says so.
+  function openPrompt(key) {
+    if (!S.job || !key) return Promise.resolve(null);
+    return call('POST', 'po/prompt/open', { job: S.job.id, key: String(key) }).then(function (r) {
+      if (!r || !r.ok) { flash((r && r.error) || 'That step is no longer on the schedule.', true); return null; }
+      S.tab = 'po'; return load().then(function () { openEditor('po', r.po_id); return r.po_id; });
+    });
+  }
   window.BFFinance = {
-    receiptOnly: receiptOnly,
+    receiptOnly: receiptOnly, openPrompt: openPrompt,
     refresh: function () { if (S.data && S.job && S.el && document.body.contains(S.el) && !S.ed) load(); },   // called when the Dashboard tab is shown again
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {

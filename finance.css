@@ -121,3 +121,4 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 .bf-review .mt dd{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:600px){.bf-review .mt{grid-template-columns:1fr;gap:2px 0}.bf-review .mt dt{margin-top:8px;font-size:12px}}
 .bf-lines select[data-l$=":cost_code"]{min-width:230px}
+.bf-ref { display: block; font-size: 11px; color: var(--muted, #6b7280); margin-top: 2px; }
