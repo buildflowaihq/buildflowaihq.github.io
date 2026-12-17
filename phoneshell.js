@@ -449,7 +449,7 @@
   function logsHtml(d) {
     var h = '<div class="psp-h"><b>Daily Logs</b></div>';
     if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap +, or say it to Ask BF.</div>';
-    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
+    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.at && !isNaN(new Date(l.at)) ? ' ' + esc(new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, l.photos && l.photos !== '0' && l.photos !== '0 photos' ? l.photos + ' photo' + (String(l.photos)[0] === '1' ? '' : 's') : ''].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName();

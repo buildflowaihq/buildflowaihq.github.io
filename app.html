@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612171800', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172355', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612171800";
+(function(){var BUILD="202612172355";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1567,10 +1567,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var H = (DATA.history || {})[id] || {}, jn = job(id) || { name: '' };
     var h = legacyNotesHtml(id, H, jn);
     var lf = S.logf || 'all', allLogs = (H.logs || []).slice().sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
+    var logTime = function (iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };   // the time of day a log was saved
     var shownLogs = allLogs.filter(function (l) { return lf === 'all' || (lf === 'client' ? /client/i.test(l.visibility || '') : !/client/i.test(l.visibility || '')); });
     h += '<section class="card" id="dk-c-logs"><div class="ch"><h2>Daily Logs</h2><button class="link" data-say="Add a daily log to ' + esc(jn.name) + ': ">+ Add a daily log</button></div><div class="dk-tabs" role="tablist">' + [['all', 'All'], ['client', 'Client can see'], ['int', 'Internal only']].map(function (t) { return '<button role="tab" data-logf="' + t[0] + '" aria-selected="' + (lf === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (shownLogs.length ? '' : '<p class="dk-src">No daily logs here yet. Tap “Add a daily log”, or say it or send a voice note and BuildFlowAI files it.</p>') + '</section>';
     if (shownLogs.length) h = h.replace(/<\/section>$/, '') + '<ul class="dk-dl">' + shownLogs.map(function (l) {
-      return '<li><div class="dk-dh"><b>' + esc(fmtDT(l.date).replace(/, \d{4}$/, '')) + '</b>' + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
+      return '<li><div class="dk-dh"><b>' + esc(fmtDT(l.date).replace(/, \d{4}$/, '')) + '</b>' + (l.at && logTime(l.at) ? ' ' + esc(logTime(l.at)) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
     }).join('') + '</ul></section>';
     h += msgThreadHtml(id, H, jn);
     if (H.files && H.files.length) {
@@ -1757,7 +1758,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var v = S.view, jid = (v && v !== 'all' && v !== 'list') ? v : 'all', J = jid === 'all' ? null : job(jid), nm = function (id) { var x = job(id); return x ? x.name : ''; };
     var ids = jid === 'all' ? (DATA.jobs || []).filter(shown).map(function (x) { return x.id; }) : [jid], H = (DATA.history || {})[jid] || {};
     var sched = allSched().filter(function (e) { return !e.hol && (jid === 'all' || e.job === jid); }).map(function (e) { var sd = String(e.date || e.start || '').slice(0, 10), ed = String(e.end || e.endDate || sd).slice(0, 10); return { date: sd, end: ed < sd ? sd : ed, job: e.job, jobName: nm(e.job), title: e.titleClean || e.title, time: e.time || e.timeLabel || '', note: e.note || '', who: e.assignee || e.assigned || e.vendor || '', done: !!(e.done || e.complete || e.status === 'done' || e.status === 'complete'), id: e.id || '', item: e.item || '', wd: e.workDays || 0, prog: e.progress || 0, as: (e.assignees || []).slice(0, 8), rel: schedRel(e), color: (function () { var c = String(e.color || e.displayColor || ''); return /^#[0-9a-f]{3,8}$/i.test(c) ? c : ((job(e.job) || {}).color || ''); })() }; });
-    var logs = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).logs || []).forEach(function (l) { logs.push({ job: id, jobName: nm(id), date: l.date, title: l.title || '', author: l.author || '', visibility: l.visibility || '', photos: l.photos || '', text: l.text || '' }); }); });
+    var logs = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).logs || []).forEach(function (l) { logs.push({ job: id, jobName: nm(id), date: l.date, title: l.title || '', author: l.author || '', visibility: l.visibility || '', photos: l.photos || '', text: l.text || '', at: l.at || '' }); }); });
     logs.sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
     var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
     var cnt = function (k) { return jid === 'all' ? null : (H[k] || []).length; };
@@ -3348,6 +3349,8 @@ window.dashJobMounted = function (el, job) {
     });
   }
   window.__pjh = '';   // set by the Photos page "Add photos" button: file to this job without guessing
+  // Where the phone is (Michael 12/17): sent with typed notes so a note made on a job site goes to that job. Asked once by the phone itself; nothing is stored here, only the last fix (5 minutes).
+  window.bfLocRefresh = function () { try { if (!navigator.geolocation || (window.bfLoc && Date.now() - window.bfLoc.t < 300000)) return; navigator.geolocation.getCurrentPosition(function (p) { window.bfLoc = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; }, function () { }, { maximumAge: 300000, timeout: 4000, enableHighAccuracy: false }); } catch (e) { } };
   function photoFlow(imgs, what, view, ai, fallback) {
     var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
     return Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
@@ -3549,7 +3552,7 @@ window.dashJobMounted = function (el, job) {
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
     var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
     return fetch(CHAT + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
+      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { window.bfLocRefresh && window.bfLocRefresh(); if (window.bfLoc && window.bfLoc.lat != null) { b.lat = window.bfLoc.lat; b.lng = window.bfLoc.lng; } } catch (e) { } try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
       if (!r.ok || !r.body) throw new Error('chat ' + r.status);
       var rd = r.body.getReader(), dec = new TextDecoder(), all = '';
       function pump() { return rd.read().then(function (x) { if (x.done) return all; all += dec.decode(x.value, { stream: true }); onText(all); return pump(); }); }
@@ -4147,22 +4150,6 @@ window.dashJobMounted = function (el, job) {
       c._lk = 1; c.checking = true;
       budgetLookup(c).then(function () { c.checking = false; save(); redraw(); }, function (e) { c.checking = false; c.lookupError = 'Could not load this job\u2019s budget (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
     }
-    window.bfSeeFlash = window.bfSeeFlash || function (needle) {   // "See it": scroll to the record whose text has these words and outline it for a few seconds (re-applied if the page redraws under it)
-      var want = String(needle || '').trim().toLowerCase(); if (!want) return;
-      if (!document.getElementById('bf-seeflash-css')) { var st = document.createElement('style'); st.id = 'bf-seeflash-css'; st.textContent = '.bf-seeflash{outline:3px solid #c8f542!important;outline-offset:2px;border-radius:8px;transition:outline-color .4s}'; document.head.appendChild(st); }
-      var find = function () {
-        var root = document.body, w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), hit = null;
-        while (w.nextNode()) { var n = w.currentNode; if (n.nodeValue && n.nodeValue.toLowerCase().indexOf(want) >= 0 && n.parentElement && n.parentElement.getClientRects().length > 0 && !n.parentElement.closest('.bf-see, #chat')) { hit = n.parentElement; break; } }
-        if (!hit) return null; var el = hit.closest('tr') || hit, k = 0; while (el.parentElement && k < 5 && (el.offsetHeight < 48 || el.offsetWidth < 200)) { el = el.parentElement; k++; } return el;
-      };
-      var t0 = Date.now(), scrolled = false, t = setInterval(function () {
-        var age = Date.now() - t0; if (age > 9000) { clearInterval(t); var o = document.querySelector('.bf-seeflash'); if (o) o.classList.remove('bf-seeflash'); return; }
-        if (scrolled && age > 7000) { clearInterval(t); var o2 = document.querySelector('.bf-seeflash'); if (o2) o2.classList.remove('bf-seeflash'); return; }
-        if (document.querySelector('.bf-seeflash') && document.querySelector('.bf-seeflash').isConnected) return;
-        var el = find(); if (!el) return;
-        el.classList.add('bf-seeflash'); if (!scrolled) { scrolled = true; t0 = Date.now(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
-      }, 300);
-    };
     var SEE = { sitenote: 'notes', schedmove: 'sched', schedadd: 'sched', changeorder: 'co', dailylog: 'logs', todo: 'todo', bill: 'fbills', payment: 'fbills', invoice: 'finv', creditmemo: 'finv', po: 'fpo', budget: 'fbud', estimate: 'fest', file: 'docs', message: 'msgs' };
     var addSee = function () {   // also called right after a card is confirmed, so the button is there at once (it used to appear only after the chat redrew)
       if (!(msg.cardDone && SEE[c.type] && !/^Discarded/.test(msg.cardDone))) return;   // one tap from "Done" to the exact record (Michael 12/6: Kyle trusts Ask but goes in to check)
@@ -4215,6 +4202,37 @@ window.dashJobMounted = function (el, job) {
           var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Purchase order.pdf'; document.body.appendChild(dl); dl.click(); dl.remove(); pnote.textContent = 'Saved to your downloads.';
         }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
       };
+      return;
+    }
+    if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
+      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Site note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
+      var sh = document.createElement('div'); sh.className = 'h'; sh.textContent = '✓ Saved'; cbox.appendChild(sh);
+      msg.savedGone = msg.savedGone || {};
+      (c.items || []).forEach(function (it) {
+        var meta = SV[it.type] || ['Saved', 'logs'], row = document.createElement('div'); row.className = 'bf-saved-row'; row.style.cssText = 'padding:8px 0;border-top:1px solid var(--line,#e5e5e5)';
+        var tt = document.createElement('div'); tt.style.cssText = 'font-weight:600'; tt.textContent = (it.number ? it.number + ' · ' : '') + (it.title || meta[0]); row.appendChild(tt);
+        var sub = document.createElement('div'); sub.className = 'fine'; sub.textContent = meta[0] + (it.jobName ? ' · ' + it.jobName : ''); row.appendChild(sub);
+        var ra = document.createElement('div'); ra.className = 'acts'; ra.style.marginTop = '6px'; row.appendChild(ra);
+        if (msg.savedGone[it.id]) { sub.textContent = 'Undone. ' + (msg.savedGone[it.id] === 1 ? '' : msg.savedGone[it.id]); tt.style.textDecoration = 'line-through'; cbox.appendChild(row); return; }
+        var eb = document.createElement('button'); eb.type = 'button'; eb.textContent = 'Edit'; eb.style.cssText = 'min-height:44px;padding:0 16px';
+        eb.onclick = function () {
+          var needle = String(it.title || '').replace(/, for [^,]+(?:, [^,]+)*$/, '').slice(0, 30);   // a shared To-do row reads "<title>, for A, B"; the list shows just the title
+          if (meta[1] === 'todo' && window.bfTodoEveryone) window.bfTodoEveryone();
+          if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(it.job, meta[1], ''); } catch (e) { console.warn('Edit (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
+          try { if (window.dashRefresh) window.dashRefresh(); } catch (e) { }
+          try { if (it.job && window.dashSetJob) window.dashSetJob(it.job); if (meta[1] === 'todo') { showTab('todo'); } else { showTab('dash'); if (it.job && window.dashSetJob) window.dashSetJob(it.job); window.dashSeeItem(meta[1], ''); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('Edit', e); }
+        };
+        var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Undo'; ub.style.cssText = 'min-height:44px;padding:0 16px';
+        ub.onclick = function () {
+          if (ub.disabled) return; ub.disabled = true; ub.textContent = 'Undoing…';
+          fetch(CHAT + '/api/ask/undo', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (r) {
+            if (r && r.ok) { msg.savedGone[it.id] = 1; save(); tt.style.textDecoration = 'line-through'; sub.textContent = 'Undone.'; ra.remove(); try { window.dashRefresh && window.dashRefresh(); } catch (e) { } }
+            else { ub.disabled = false; ub.textContent = 'Undo'; sub.textContent = (r && r.error) || 'Could not undo that.'; }
+          }, function () { ub.disabled = false; ub.textContent = 'Undo'; sub.textContent = 'No connection. Nothing changed.'; });
+        };
+        if (it.dup) sub.textContent += ' · already there, nothing added';
+        ra.appendChild(eb); if (it.id) ra.appendChild(ub); cbox.appendChild(row);
+      });
       return;
     }
     if (c.type === 'choose') {
@@ -4453,6 +4471,23 @@ window.dashJobMounted = function (el, job) {
 
   // ---------- To-do ----------
   var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
+  window.bfSeeFlash = window.bfSeeFlash || function (needle) {   // "See it": scroll to the record whose text has these words and outline it for a few seconds (re-applied if the page redraws under it)
+    var want = String(needle || '').trim().toLowerCase(); if (!want) return;
+    if (!document.getElementById('bf-seeflash-css')) { var st = document.createElement('style'); st.id = 'bf-seeflash-css'; st.textContent = '.bf-seeflash{outline:3px solid #c8f542!important;outline-offset:2px;border-radius:8px;transition:outline-color .4s}'; document.head.appendChild(st); }
+    var find = function () {
+      var root = document.body, w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), hit = null;
+      while (w.nextNode()) { var n = w.currentNode; if (n.nodeValue && n.nodeValue.toLowerCase().indexOf(want) >= 0 && n.parentElement && n.parentElement.getClientRects().length > 0 && !n.parentElement.closest('.bf-see, #chat')) { hit = n.parentElement; break; } }
+      if (!hit) return null; var el = hit.closest('tr') || hit, k = 0; while (el.parentElement && k < 5 && (el.offsetHeight < 48 || el.offsetWidth < 200)) { el = el.parentElement; k++; } return el;
+    };
+    var t0 = Date.now(), scrolled = false, t = setInterval(function () {
+      var age = Date.now() - t0; if (age > 9000) { clearInterval(t); var o = document.querySelector('.bf-seeflash'); if (o) o.classList.remove('bf-seeflash'); return; }
+      if (scrolled && age > 7000) { clearInterval(t); var o2 = document.querySelector('.bf-seeflash'); if (o2) o2.classList.remove('bf-seeflash'); return; }
+      if (document.querySelector('.bf-seeflash') && document.querySelector('.bf-seeflash').isConnected) return;
+      var el = find(); if (!el) return;
+      el.classList.add('bf-seeflash'); if (!scrolled) { scrolled = true; t0 = Date.now(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
+    }, 300);
+  };
+  window.bfTodoEveryone = function () { who = 'all'; try { drawTodos(); } catch (e) { } try { loadTodos(); } catch (e) { } };   // reload too: the item was made a moment ago   // Edit on a saved To-do: show everyone's list so the new item (maybe for a teammate) is in view
   // Assigning a to-do to a teammate: who may (owners, coordinator) and the teammates come from the company's own settings (/api/dash/todo-team), never names in this file.
   var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false, failed: false };
   function assignedBy(t) { var m = /^Assigned by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
@@ -4641,7 +4676,7 @@ window.dashJobMounted = function (el, job) {
     t.status = { done: 'done', yes: 'done', doit: 'working', cancel: 'cancelled', snooze: 'snoozed', notyet: 'open', undo: 'open' }[op] || t.status;
     t.updated = new Date().toISOString(); if (op === 'done' || op === 'yes') t.by = me; openSnooze = ''; drawTodos();
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'todo', id: id, op: op, until: until }) })
-      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && assignedBy(t) && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
+      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if ((op === 'done' || op === 'yes') && key) { try { return asgPost('todo-done', { id: id }).then(function () { return loadTodos(); }, function () { return loadTodos(); }); } catch (e) { } } return loadTodos(); })
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
@@ -4773,7 +4808,7 @@ window.dashJobMounted = function (el, job) {
     function small(t) {
       var c = document.createElement('div'); c.className = 'item finished';
       var label = t.status === 'cancelled' ? 'Cancelled' : t.status === 'snoozed' ? 'Back ' + new Date(t.until).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) :
-        t.status === 'autodone' && /^(Assigned to|Sent back to) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : doneLine(t);
+        t.status === 'autodone' && /^(Assigned to|Sent back to|Done by) /.test(String(t.note || '')) ? t.note : t.status === 'autodone' ? 'Checked off by BuildFlowAI' : doneLine(t);
       c.innerHTML = '<div class="grow"><div class="t">' + esc(t.title) + '</div><div class="meta">' + esc(label) + '</div></div>';
       var u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = t.status === 'snoozed' ? 'Bring back' : 'Undo';
       u.onclick = function () { act(t.id, 'undo'); }; c.appendChild(u);
