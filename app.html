@@ -2868,7 +2868,7 @@ window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
   window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, jobs: (window.dashShownJobs ? window.dashShownJobs() : []), tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
-  var __pp = new URLSearchParams(location.search).get('poprompt'); if (__pp && !window.__ppDone && /^[a-z0-9_.-]+$/i.test(job.id)) { window.__ppDone = true; setTimeout(function () { window.BFFinance.openPrompt(null, __pp); }, 900); }   /* the Issue PO To-do opens the draft */
+  var __pp = new URLSearchParams(location.search).get('poprompt'); if (__pp && !window.__ppDone && /^[a-z0-9_.-]+$/i.test(job.id)) { window.__ppDone = true; try { var __u = new URL(location.href); __u.searchParams.delete('poprompt'); history.replaceState(null, '', __u.pathname + __u.search + __u.hash); } catch (e) { } setTimeout(function () { window.BFFinance.openPrompt(null, __pp); }, 900); }   /* the Issue PO To-do opens the draft */
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
