@@ -407,6 +407,7 @@
     var hForm = h.length;
     h += '<form class="bf-form" data-bf-form autocomplete="off"><fieldset ' + (locked ? 'disabled' : '') + '>';
     h += '<label>Title<input data-f="title" value="' + esc(r.title) + '"></label>';
+    if (k === 'po' && r.sched_note) h += '<p class="bf-warn">' + esc(r.sched_note) + '</p>';   // the schedule moved after this PO went out: nothing was emailed
     if (k === 'po') h += '<div class="bf-row"><label>Assigned to (who is doing the work)<input data-f="vendor.name" list="bf-vendors" value="' + esc(r.vendor.name) + '"></label><datalist id="bf-vendors">' + (S.vendors || []).map(function (v) { return '<option value="' + esc(v.name) + '">'; }).join('') + '</datalist><label>Their email<input data-f="vendor.email" type="email" value="' + esc(r.vendor.email) + '"></label></div><div class="bf-row"><label>Scheduled completion<input data-f="due_date" type="date" value="' + esc(r.due_date) + '"></label><label class="bf-chk"><input data-f="materials_only" type="checkbox" ' + (r.materials_only ? 'checked' : '') + '> Materials only</label><label class="bf-chk"><input data-f="variance.is" type="checkbox" ' + (r.variance && r.variance.is ? 'checked' : '') + '> Variance PO</label></div><label>Scope of work<textarea data-f="scope" rows="3">' + esc(r.scope) + '</textarea></label>';
     if (k === 'co') h += '<label>Description for the client<textarea data-f="description" rows="3">' + esc(r.description) + '</textarea></label><div class="bf-row"><label>Days added to schedule<input data-f="days_impact" inputmode="numeric" value="' + esc(r.days_impact || 0) + '"></label><label>Respond by<input data-f="approval_deadline" type="date" value="' + esc(r.approval_deadline) + '"></label></div><div class="bf-row"><label>How is this billed?<select data-f="payment_effect"><option value="">Choose…</option><option value="billed_with_next_progress"' + (r.payment_effect === 'billed_with_next_progress' ? ' selected' : '') + '>With the next progress payment</option><option value="billed_on_approval"' + (r.payment_effect === 'billed_on_approval' ? ' selected' : '') + '>When approved</option><option value="custom"' + (r.payment_effect === 'custom' ? ' selected' : '') + '>Custom</option></select></label><label>Custom billing wording<input data-f="payment_text" value="' + esc(r.payment_text || '') + '"></label></div><label class="bf-chk"><input type="checkbox" data-f="invoice_on_approval"' + (r.invoice_on_approval ? ' checked' : '') + '> When this is signed, ask the approver to approve billing it (goes to QuickBooks)</label><label>Plans and specs link<input data-f="plans_url" value="' + esc(r.plans_url || '') + '" placeholder="https://…"></label><label>Scope sections for the agreement (a heading on its own line, then the text; blank line between sections)<textarea data-f="_sections" rows="6" placeholder="Summary&#10;What this change covers…">' + esc(r._sections != null ? r._sections : (r.sections || []).map(function (x) { return x.title + '\n' + x.body; }).join('\n\n')) + '</textarea></label><div class="bf-bar"><button type="button" class="bf-btn alt" data-bf-sectpl>Use the standard section headings</button></div>';
     if (k === 'inv') {
@@ -427,7 +428,7 @@
     if (k === 'po') {
       var optPo = function (sel) { return '<option value="">None</option>' + (d.pos || []).filter(function (x) { return x.id !== r.id; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(poNo(x.number) + ' ' + x.title) + '</option>'; }).join(''); };
       var optCo = function (sel) { return '<option value="">None</option>' + (d.cos || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.number + ' ' + x.title) + '</option>'; }).join(''); };
-      h += '<div class="bf-row"><label>Completion date<input data-f="completion_date" type="date" value="' + esc(r.completion_date || '') + '"></label><label>Plans and specs link<input data-f="plans_url" value="' + esc(r.plans_url || '') + '" placeholder="https://…"></label></div>' +
+      h += '<div class="bf-row"><label>Completion date<input data-f="completion_date" type="date" value="' + esc(r.completion_date || '') + '"></label>' + (r.plans_url ? '<label>Plans and specs link<input data-f="plans_url" value="' + esc(r.plans_url) + '" placeholder="https://…"></label>' : '') + '</div>' +
         '<div class="bf-row"><label>Linked purchase order<select data-f="ref_po">' + optPo(r.ref_po) + '</select></label><label>Linked change order<select data-f="ref_co">' + optCo(r.ref_co) + '</select></label></div>';
     }
     if (k === 'co') {
@@ -589,8 +590,9 @@
   function setPath(o, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) { o[p[i]] = o[p[i]] || {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
   function syncField(t) {
     var ed = S.ed; if (!ed) return;
+    if (t.dataset.f === 'materials_only') ed.rec._mo_set = true;   // a person chose: from then on the lines no longer decide it
     if (t.dataset.f) setPath(ed.rec, t.dataset.f, t.type === 'checkbox' ? t.checked : t.value);
-    else if (t.dataset.l) { var p = t.dataset.l.split(':'); if (p[1] === 'cost_code' && t.value === '__new__') { ed.rec.lines[+p[0]]._newcode = true; ed.rec.lines[+p[0]].cost_code = ''; drawEditor(); return; } ed.rec.lines[+p[0]][p[1]] = t.value; }
+    else if (t.dataset.l) { var p = t.dataset.l.split(':'); if (p[1] === 'cost_code' && t.value === '__new__') { ed.rec.lines[+p[0]]._newcode = true; ed.rec.lines[+p[0]].cost_code = ''; drawEditor(); return; } ed.rec.lines[+p[0]][p[1]] = t.value; if (ed.kind === 'po' && p[1] === 'cost_type' && !ed.rec._mo_set) { var ls = ed.rec.lines.filter(function (l) { return l.desc || n2(l.unit_cost); }), allMat = ls.length > 0 && ls.every(function (l) { return l.cost_type === 'Materials'; }); if (!!ed.rec.materials_only !== allMat) { ed.rec.materials_only = allMat; var mo = document.querySelector('[data-f="materials_only"]'); if (mo) mo.checked = allMat; } } }
     else if (t.hasAttribute('data-subs')) ed.rec.subs = t.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     else if (t.dataset.poid) { var ids = ed.rec.po_ids || []; ed.rec.po_ids = t.checked ? ids.concat(t.dataset.poid) : ids.filter(function (x) { return x !== t.dataset.poid; }); }
     else if (t.dataset.sg) { var q = t.dataset.sg.split(':'); ed.rec.signers_planned[+q[0]][q[1]] = t.value; }
@@ -978,9 +980,9 @@
     paint();
   }
   // Tapping the "Issue PO" To-do or Bell item: finance finds the draft for that schedule step (or makes it once if it was deleted) and the PO opens on the PO screen. A step that is gone says so.
-  function openPrompt(key) {
-    if (!S.job || !key) return Promise.resolve(null);
-    return call('POST', 'po/prompt/open', { job: S.job.id, key: String(key) }).then(function (r) {
+  function openPrompt(key, title) {
+    if (!S.job || !(key || title)) return Promise.resolve(null);
+    return call('POST', 'po/prompt/open', key ? { job: S.job.id, key: String(key) } : { job: S.job.id, title: String(title) }).then(function (r) {
       if (!r || !r.ok) { flash((r && r.error) || 'That step is no longer on the schedule.', true); return null; }
       S.tab = 'po'; return load().then(function () { openEditor('po', r.po_id); return r.po_id; });
     });

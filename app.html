@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612152310', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612171600', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612152310";
+(function(){var BUILD="202612171600";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2227,6 +2227,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     if ((b = e.target.closest('[data-addphotos]'))) { window.__pjh = b.getAttribute('data-addphotos'); document.getElementById('files').setAttribute('accept', 'image/*'); document.getElementById('files').click(); return; }
     if ((b = e.target.closest('[data-jump]'))) { var tg = document.getElementById('dk-c-' + b.getAttribute('data-jump')); if (tg) { tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.classList.add('dk-hl'); setTimeout(function () { tg.classList.remove('dk-hl'); }, 2500); } return; }
+    if ((b = e.target.closest('[data-ppopen]'))) { var pq = b.getAttribute('data-ppopen'), pi = pq.indexOf('|'); location.href = 'app.html?go=dash&job=' + encodeURIComponent(pq.slice(0, pi)) + '&poprompt=' + encodeURIComponent(pq.slice(pi + 1)); return; }
     if ((b = e.target.closest('[data-actopen]'))) { openTask(+b.getAttribute('data-actopen')); return; }
     if ((b = e.target.closest('[data-taskdone]'))) { try { window.bfTodoAct(b.getAttribute('data-taskdone'), 'done'); } catch (x) { } closeDlg(); toast('Marked done.'); return; }
     if ((b = e.target.closest('[data-sdone]'))) { S.sdone = !S.sdone; render(); return; }
@@ -2366,7 +2367,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var row = function (k, v) { return v ? '<div class="dk-tr"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : ''; };
     dlgShell(esc(a.text || 'Task'), '<div class="dk-task">' + row('Job', j ? j.name : '') + row('Assigned to', a.who) + row('Due', a.when) + row('Status', st) +
       '<p class="dlg-sub">' + (match ? 'This is on the To-do list' + (match.id ? ' (' + esc(match.id) + ')' : '') + '. You can finish it here or open the list.' : 'This task comes from the job summary and has no separate To-do record to complete. Open the To-do list to add or change one.') + '</p></div>' +
-      '<div class="dlg-b"><button type="button" data-dlgx>Close</button><button type="button" data-todo="1">Open To-do list</button>' + (match && window.bfTodoAct && !S.ro ? '<button type="button" class="pri" data-taskdone="' + esc(match.id) + '">Mark done</button>' : '') + '</div>');
+      '<div class="dlg-b"><button type="button" data-dlgx>Close</button><button type="button" data-todo="1">Open To-do list</button>' + (/^Issue PO\b/.test(String(a.text || '')) && !S.ro ? '<button type="button" class="pri" data-ppopen="' + esc(a.job) + '|' + esc(a.text) + '">Open the PO draft</button>' : '') + (match && window.bfTodoAct && !S.ro ? '<button type="button" class="pri" data-taskdone="' + esc(match.id) + '">Mark done</button>' : '') + '</div>');
   }
   function timeSel(name, t) {   // 15-minute dropdown, 7:00 AM to 7:00 PM (type to jump); value is HH:MM. A time outside the range rolls to the next morning.
     var h = t.getHours(), m = t.getMinutes(), val = ('0' + h).slice(-2) + ':' + ('0' + (Math.round(m / 15) * 15 % 60)).slice(-2);
@@ -2844,18 +2845,18 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612152310">
+<link rel="stylesheet" href="finance.css?v=202612171600">
 <script src="askmd.js?v=202612102330"></script>
-<script src="auth.js?v=202612152310"></script>
+<script src="auth.js?v=202612171600"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
-<script src="phoneshell.js?v=202612152310"></script>
+<script src="phoneshell.js?v=202612171600"></script>
 <script src="phonemoney.js?v=202612072040"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612152310"></script>
-<script src="finance.js?v=202612152310"></script>
+<script src="entry-confirm.js?v=202612171600"></script>
+<script src="finance.js?v=202612171600"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -2866,6 +2867,7 @@ window.dashJobMounted = function (el, job) {
   if (!el || !window.BFFinance || !job) return;
   var k = new URLSearchParams(location.search).get('k') || ''; if (!k) { try { k = localStorage.getItem('abf_k') || ''; } catch (e) { } }   // opened from the home screen or a link without ?k=: use the key this device already saved
   window.BFFinance.mount(el, { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: k, job: { id: job.id, name: job.name, client: job.client }, jobs: (window.dashShownJobs ? window.dashShownJobs() : []), tab: job.tab || undefined, fresh: !!job.fresh, snap: null });
+  var __pp = new URLSearchParams(location.search).get('poprompt'); if (__pp && !window.__ppDone && /^[a-z0-9_.-]+$/i.test(job.id)) { window.__ppDone = true; setTimeout(function () { window.BFFinance.openPrompt(null, __pp); }, 900); }   /* the Issue PO To-do opens the draft */
 };
 </script>
 <script src="voice/recorder-next.js?v=202611211900"></script>
