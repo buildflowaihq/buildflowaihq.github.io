@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612171800', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612171800";
+(function(){var BUILD="202612172000";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -4215,6 +4215,35 @@ window.dashJobMounted = function (el, job) {
           var dl = document.createElement('a'); dl.href = url; dl.download = res.name || 'Purchase order.pdf'; document.body.appendChild(dl); dl.click(); dl.remove(); pnote.textContent = 'Saved to your downloads.';
         }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
       };
+      return;
+    }
+    if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
+      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Site note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
+      var sh = document.createElement('div'); sh.className = 'h'; sh.textContent = '✓ Saved'; cbox.appendChild(sh);
+      msg.savedGone = msg.savedGone || {};
+      (c.items || []).forEach(function (it) {
+        var meta = SV[it.type] || ['Saved', 'logs'], row = document.createElement('div'); row.className = 'bf-saved-row'; row.style.cssText = 'padding:8px 0;border-top:1px solid var(--line,#e5e5e5)';
+        var tt = document.createElement('div'); tt.style.cssText = 'font-weight:600'; tt.textContent = (it.number ? it.number + ' · ' : '') + (it.title || meta[0]); row.appendChild(tt);
+        var sub = document.createElement('div'); sub.className = 'fine'; sub.textContent = meta[0] + (it.jobName ? ' · ' + it.jobName : ''); row.appendChild(sub);
+        var ra = document.createElement('div'); ra.className = 'acts'; ra.style.marginTop = '6px'; row.appendChild(ra);
+        if (msg.savedGone[it.id]) { sub.textContent = 'Undone. ' + (msg.savedGone[it.id] === 1 ? '' : msg.savedGone[it.id]); tt.style.textDecoration = 'line-through'; cbox.appendChild(row); return; }
+        var eb = document.createElement('button'); eb.type = 'button'; eb.textContent = 'Edit'; eb.style.cssText = 'min-height:44px;padding:0 16px';
+        eb.onclick = function () {
+          var needle = String(it.title || '').slice(0, 30);
+          if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(it.job, meta[1], ''); } catch (e) { console.warn('Edit (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
+          try { if (window.dashRefresh) window.dashRefresh(); } catch (e) { }
+          try { if (it.job && window.dashSetJob) window.dashSetJob(it.job); if (meta[1] === 'todo') { showTab('todo'); } else { showTab('dash'); if (it.job && window.dashSetJob) window.dashSetJob(it.job); window.dashSeeItem(meta[1], ''); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('Edit', e); }
+        };
+        var ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Undo'; ub.style.cssText = 'min-height:44px;padding:0 16px';
+        ub.onclick = function () {
+          if (ub.disabled) return; ub.disabled = true; ub.textContent = 'Undoing…';
+          fetch(CHAT + '/api/ask/undo', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (r) {
+            if (r && r.ok) { msg.savedGone[it.id] = 1; save(); tt.style.textDecoration = 'line-through'; sub.textContent = 'Undone.'; ra.remove(); try { window.dashRefresh && window.dashRefresh(); } catch (e) { } }
+            else { ub.disabled = false; ub.textContent = 'Undo'; sub.textContent = (r && r.error) || 'Could not undo that.'; }
+          }, function () { ub.disabled = false; ub.textContent = 'Undo'; sub.textContent = 'No connection. Nothing changed.'; });
+        };
+        ra.appendChild(eb); ra.appendChild(ub); cbox.appendChild(row);
+      });
       return;
     }
     if (c.type === 'choose') {
