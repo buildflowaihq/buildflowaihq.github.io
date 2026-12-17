@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172330', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612172300";
+(function(){var BUILD="202612172330";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -4229,6 +4229,7 @@ window.dashJobMounted = function (el, job) {
         var eb = document.createElement('button'); eb.type = 'button'; eb.textContent = 'Edit'; eb.style.cssText = 'min-height:44px;padding:0 16px';
         eb.onclick = function () {
           var needle = String(it.title || '').slice(0, 30);
+          if (meta[1] === 'todo' && window.bfTodoEveryone) window.bfTodoEveryone();
           if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(it.job, meta[1], ''); } catch (e) { console.warn('Edit (phone)', e); } if (needle) window.bfSeeFlash(needle); return; }
           try { if (window.dashRefresh) window.dashRefresh(); } catch (e) { }
           try { if (it.job && window.dashSetJob) window.dashSetJob(it.job); if (meta[1] === 'todo') { showTab('todo'); } else { showTab('dash'); if (it.job && window.dashSetJob) window.dashSetJob(it.job); window.dashSeeItem(meta[1], ''); } if (needle) window.bfSeeFlash(needle); } catch (e) { console.warn('Edit', e); }
@@ -4482,6 +4483,7 @@ window.dashJobMounted = function (el, job) {
 
   // ---------- To-do ----------
   var todosState = 'loading', todos = [], me = '', admin = false, team = false, who = 'mine', openSnooze = '', openMore = '';
+  window.bfTodoEveryone = function () { who = 'all'; try { drawTodos(); } catch (e) { } };   // Edit on a saved To-do: show everyone's list so the new item (maybe for a teammate) is in view
   // Assigning a to-do to a teammate: who may (owners, coordinator) and the teammates come from the company's own settings (/api/dash/todo-team), never names in this file.
   var asg = { may: false, team: [], open: '', ret: '', busy: '', loaded: false, failed: false };
   function assignedBy(t) { var m = /^Assigned by (\S+)/.exec(String(t.source || '')); return m ? m[1] : ''; }
