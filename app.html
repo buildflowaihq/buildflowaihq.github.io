@@ -4666,7 +4666,7 @@ window.dashJobMounted = function (el, job) {
     t.status = { done: 'done', yes: 'done', doit: 'working', cancel: 'cancelled', snooze: 'snoozed', notyet: 'open', undo: 'open' }[op] || t.status;
     t.updated = new Date().toISOString(); if (op === 'done' || op === 'yes') t.by = me; openSnooze = ''; drawTodos();
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, action: 'todo', id: id, op: op, until: until }) })
-      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && assignedBy(t) && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
+      .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(); if (op === 'done' && key) { try { asgPost('todo-done', { id: id }); } catch (e) { } } return loadTodos(); })
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
