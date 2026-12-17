@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190010', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -709,7 +709,7 @@ body.ps-on .dash .dk-week li{grid-template-columns:124px 1fr}body.ps-on .dash .d
 @media(max-width:700px){.dash .dk-trip{grid-template-columns:1fr}.dash .dk-tc{border-left:0;padding:8px 0}.dash .dk-pr{grid-template-columns:1fr}}
 .dash .dk-fd li{display:block;grid-template-columns:none}.dash .dk-fd li span{display:block}
 .dash .dk-dl{list-style:none;margin:0;padding:0}.dash .dk-dl li{padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}.dash .dk-dl li:first-child{border-top:0}
-.dash .dk-ptags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.dash .dk-ptag{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:.85}.dash .dk-ptag.tap{background:transparent;color:inherit;font-family:inherit;cursor:pointer}.dash .dk-ptag.tap small{font-weight:500;opacity:.7}.dash .dk-ptag.tap:disabled{opacity:.5}.dash .dk-ptag.st-approved{background:var(--accent);color:#000;border-color:var(--accent);opacity:1}.dash .dk-ptag.st-superseded{text-decoration:line-through;opacity:.6}.dash .dk-ptag.st-draft{border-style:dashed}.dash .dk-ptag.vis.on{border-color:var(--accent);color:var(--accent)}.dash .dk-pact{font-size:11px;opacity:.65;margin:2px 0 4px}.dash .dk-pact.dk-warn{opacity:1;font-size:12px;color:var(--accent)}.dash .dk-pact .link{font-size:11px;font-weight:400;opacity:.9}
+.dash .dk-open{background:#fff4b3;border:1px solid #e6c84a;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:13px;color:#000}.dash .dk-open b{font-weight:700}.dash .dk-ptags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.dash .dk-ptag{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:.85}.dash .dk-ptag.tap{background:transparent;color:inherit;font-family:inherit;cursor:pointer}.dash .dk-ptag.tap small{font-weight:500;opacity:.7}.dash .dk-ptag.tap:disabled{opacity:.5}.dash .dk-ptag.st-approved{background:var(--accent);color:#000;border-color:var(--accent);opacity:1}.dash .dk-ptag.st-superseded{text-decoration:line-through;opacity:.6}.dash .dk-ptag.st-draft{border-style:dashed}.dash .dk-ptag.vis.on{border-color:var(--accent);color:var(--accent)}.dash .dk-pact{font-size:11px;opacity:.65;margin:2px 0 4px}.dash .dk-pact.dk-warn{opacity:1;font-size:12px;color:var(--accent)}.dash .dk-pact .link{font-size:11px;font-weight:400;opacity:.9}
 .dash .dk-dh{font-size:14px}.dash .dk-dm{font-size:12px;opacity:.7;margin:2px 0 6px}.dash .dk-dl p{margin:0;font-size:13px;white-space:pre-wrap}
 .dash .dk-dl summary{cursor:pointer;list-style:none}.dash .dk-dl summary .dk-dm{display:block;margin:2px 0 0}.dash .dk-dl details[open] summary{margin-bottom:6px}
 .dash .dk-nbs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.dash .dk-nb h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:0 0 6px}.dash .dk-nb ul{margin:0 0 6px;padding-left:16px;font-size:13px}.dash .dk-nb small{opacity:.6}
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612190000";
+(function(){var BUILD="202612190010";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1387,6 +1387,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var body = '\n\n---------- Forwarded message ----------\nFrom: ' + (m.from || '') + '\nDate: ' + fmtDT(m.date) + '\nSubject: ' + t + '\nTo: ' + (m.to || '') + '\n\n' + txt;
     return { a: 'internal', to: '', subject: /^fwd?:/i.test(t) ? t : 'Fwd: ' + t, body: body, ups: [], drv: [], fwdFiles: (m.files || []).filter(function (f) { return f && /^[\w-]+$/.test(String(f.id || '')); }) };
   }
+  // A suggested reply can carry [[OPEN: question]] lines (a client question nobody has answered from our files). They are shown in yellow and Send stays off until each one is answered or deleted. The server refuses them too.
+  var OPENRX = /\[\[OPEN:([^\]]*)\]\]/g;
+  function msgOpenList(t) { var o = [], m; OPENRX.lastIndex = 0; while ((m = OPENRX.exec(String(t || '')))) o.push(m[1].trim()); return o; }
+  function msgOpenHtml(t) { var o = msgOpenList(t); return o.length ? '<div class="dk-open" data-mopen="1" role="alert"><b>' + (o.length === 1 ? 'Still open, not answered in our files:' : o.length + ' still open, not answered in our files:') + '</b><br>' + o.map(esc).join('<br>') + '<br>Answer it in the message and delete the [[OPEN: …]] line. Send stays off until then.</div>' : ''; }
+  function msgOpenSync(form) { if (!form || !S.mc) return; var o = form.querySelector('[data-mopen]'), h = msgOpenHtml(S.mc.body), sb = form.querySelector('[data-msend]'), ta = form.querySelector('[data-mcf=body]'); if (o) o.remove(); if (h && ta) ta.insertAdjacentHTML('afterend', h); if (sb) sb.disabled = !!h; }
   function msgReplyDraft(m, j) {
     var EM = /[\w.+'-]+@[\w.-]+\.[A-Za-z]{2,}/g, mine = String((DATA.me && PEOPLE[DATA.me.id]) || '').toLowerCase(), a = m._a || msgAud(m, j);
     var fromE = String(m.from || '').match(EM) || [], toE = String(m.to || '').match(EM) || [], fl = String(m.from || '').toLowerCase();
@@ -1531,8 +1536,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var c = S.mc, comp = '';
     if (c && !S.ro && !sub) {
       comp = '<form class="dk-mc" data-mcform="' + esc(id) + '"><div class="dk-acts">' + ['client', 'internal', 'subs'].map(function (a) { return '<button type="button" class="dk-chip' + (c.a === a ? ' on' : '') + '" data-mca="' + a + '">' + AUD[a] + '</button>'; }).join('') + '</div>' +
-        '<input type="text" data-mcf="to" placeholder="To (email addresses)" aria-label="To" value="' + esc(c.to) + '"><input type="text" data-mcf="cc" placeholder="Cc (optional)" aria-label="Cc" value="' + esc(c.cc || '') + '"><input type="text" data-mcf="subject" placeholder="Subject" aria-label="Subject" value="' + esc(c.subject) + '"><textarea data-mcf="body" rows="4" placeholder="Message" aria-label="Message">' + esc(c.body) + '</textarea>' +
-        msgAttachHtml(id, c) + '<div class="dk-acts"><button type="button" class="dk-chip on" data-msend="' + esc(id) + '">Send</button><button type="button" class="dk-chip dk-mic" data-mmic="1" aria-label="Speak your message">Speak</button><button type="button" class="dk-chip" data-mcancel="1">Cancel</button></div><p class="dk-src" data-mhint hidden></p><p class="dk-src">Goes by email from your own address. Replies come back to this thread. Nothing is sent until you press Send.</p></form>';
+        '<input type="text" data-mcf="to" placeholder="To (email addresses)" aria-label="To" value="' + esc(c.to) + '"><input type="text" data-mcf="cc" placeholder="Cc (optional)" aria-label="Cc" value="' + esc(c.cc || '') + '"><input type="text" data-mcf="subject" placeholder="Subject" aria-label="Subject" value="' + esc(c.subject) + '"><textarea data-mcf="body" rows="4" placeholder="Message" aria-label="Message">' + esc(c.body) + '</textarea>' + msgOpenHtml(c.body) +
+        msgAttachHtml(id, c) + '<div class="dk-acts"><button type="button" class="dk-chip on" data-msend="' + esc(id) + '"' + (msgOpenList(c.body).length ? ' disabled' : '') + '>Send</button><button type="button" class="dk-chip dk-mic" data-mmic="1" aria-label="Speak your message">Speak</button><button type="button" class="dk-chip" data-mcancel="1">Cancel</button></div><p class="dk-src" data-mhint hidden></p><p class="dk-src">Goes by email from your own address. Replies come back to this thread. Nothing is sent until you press Send.</p></form>';
     }
     S.mshown = shown; S.mjob = id;   // the Reply button below finds its message here by position
     var list = shown.length ? msgInboxHtml(id, shown, sub) : '<p class="dk-src">No messages here yet.</p>';
@@ -2262,7 +2267,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-mto]'))) { var tc = S.mc; if (!tc) return; var ad = b.getAttribute('data-mto'); if (String(tc.to || '').toLowerCase().indexOf(ad.toLowerCase()) < 0) tc.to = (tc.to ? tc.to + ', ' : '') + ad; render(); return; }
     if ((b = e.target.closest('[data-who]'))) { var on = b.getAttribute('data-on') === '1'; b.textContent = on ? b.getAttribute('data-nm') : b.getAttribute('data-who'); b.setAttribute('data-on', on ? '0' : '1'); b.classList.toggle('open', !on); return; }   /* names only; a tap shows the address */
     if ((b = e.target.closest('[data-mreplyall]'))) { var aj = job(S.mjob || S.view), am = (S.mshown || [])[+b.getAttribute('data-mreplyall')]; if (!aj || !am || S.ro) return; var ad = msgReplyDraft(am, aj), EMa = /[\w.+'-]+@[\w.-]+\.[A-Za-z]{2,}/g, me2 = String((DATA.me && PEOPLE[DATA.me.id]) || '').toLowerCase(), have = String(ad.to || '').toLowerCase(), extra = (String(am.to || '') + ' ' + String(am.cc || '')).match(EMa) || []; ad.cc = extra.filter(function (x, i, r) { return x.toLowerCase() !== me2 && have.indexOf(x.toLowerCase()) < 0 && r.indexOf(x) === i; }).join(', '); S.mc = ad; render(); var af = root.querySelector('form[data-mcform]'); if (af) af.scrollIntoView({ block: 'center' }); return; }
-    if ((b = e.target.closest('[data-mreply]'))) { var rj = job(S.mjob || S.view), rm = (S.mshown || [])[+b.getAttribute('data-mreply')]; if (!rj || !rm || S.ro) return; S.mc = msgReplyDraft(rm, rj); render(); var rf = root.querySelector('form[data-mcform]'); if (rf) { rf.scrollIntoView({ block: 'center' }); var rb = rf.querySelector('[data-mcf=body]'); if (rb) { rb.focus(); rb.setSelectionRange(0, 0); } } return; }
+    if ((b = e.target.closest('[data-mreply]'))) { var rj = job(S.mjob || S.view), rm = (S.mshown || [])[+b.getAttribute('data-mreply')]; if (!rj || !rm || S.ro) return; S.mc = msgReplyDraft(rm, rj); var rc = S.mc; if (rm.dir !== 'out' && !rm.sent && rc.a === 'client') fetch(S.base + '/api/dash/email-draft', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: rj.id, title: rm.title }) }).then(function (x) { return x.json(); }).then(function (o) { if (o && o.draft && o.draft.reply && S.mc === rc && !String(rc.body).split('\n\nOn ')[0].trim()) { rc.body = o.draft.reply + rc.body; render(); } }, function () { }); render(); var rf = root.querySelector('form[data-mcform]'); if (rf) { rf.scrollIntoView({ block: 'center' }); var rb = rf.querySelector('[data-mcf=body]'); if (rb) { rb.focus(); rb.setSelectionRange(0, 0); } } return; }
     if ((b = e.target.closest('[data-mnew]'))) { var mj = job(S.view); if (!mj) return; var a0 = S.maud && S.maud !== 'all' ? S.maud : 'client'; S.mc = { a: a0, to: msgDefaultTo(a0, mj), subject: '', body: '' }; render(); return; }
     if (e.target.closest('[data-mcam]')) { var cf = root.querySelectorAll('[data-mfiles]'); if (cf[1]) cf[1].click(); return; }
     if ((b = e.target.closest('[data-mca]'))) { var mj2 = job(S.view); S.mc.a = b.getAttribute('data-mca'); S.mc.to = msgDefaultTo(S.mc.a, mj2 || { contacts: [] }); render(); return; }
@@ -2286,7 +2291,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     S.mq = e.target.value; S.mkey = ''; var pos = e.target.selectionStart; render();
     var nb = root.querySelector('input[data-msrch]'); if (nb) { nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (x) { } }
   });
-  root.addEventListener('input', function (e) { var f = e.target && e.target.getAttribute && e.target.getAttribute('data-mcf'); if (f && S.mc) S.mc[f] = e.target.value;
+  root.addEventListener('input', function (e) { var f = e.target && e.target.getAttribute && e.target.getAttribute('data-mcf'); if (f && S.mc) S.mc[f] = e.target.value; if (f === 'body') msgOpenSync(e.target.closest('form'));
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-mps') && S.mc) { S.mc.pq = e.target.value; var pl = root.querySelector('[data-mpl]'); if (pl) pl.innerHTML = msgPickList(S.mjob || S.view, S.mc); } });
   root.addEventListener('change', function (e) { if (!(e.target && e.target.getAttribute && e.target.getAttribute('data-mfiles')) || !S.mc) return; var c0 = S.mc; Promise.all(Array.prototype.slice.call(e.target.files || [], 0, 6).map(msgFileB64)).then(function (arr) { msgAddUps(c0, arr); if (S.mc === c0) render(); }, function () { toast('A file could not be read.'); }); });
   function sendThreadMsg(id, btn) {
@@ -2295,6 +2300,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var to = String(c.to || '').split(/[,;\s]+/).filter(Boolean), ccl = String(c.cc || '').split(/[,;\s]+/).filter(Boolean);
     if (!to.length || !to.every(function (x) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x); })) { toast('Add who it goes to (a full email address).'); return; }
     if (!String(c.subject).trim() || !String(c.body).trim()) { toast('Add a subject and a message.'); return; }
+    if (msgOpenList(c.body).length) { toast('Answer the open question first (delete its [[OPEN: …]] line). Nothing was sent.'); return; }
     if (!window.bfSendMail) { toast('Sending isn’t available here yet. Nothing was sent.'); return; }
     var j = job(id); btn.disabled = true; btn.textContent = 'Sending…';
     // A message to the client goes out as the branded notice (logo, title, "View in client portal" button, text); anything else stays plain.
