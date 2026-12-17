@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612172000";
+(function(){var BUILD="202612172100";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1567,10 +1567,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var H = (DATA.history || {})[id] || {}, jn = job(id) || { name: '' };
     var h = legacyNotesHtml(id, H, jn);
     var lf = S.logf || 'all', allLogs = (H.logs || []).slice().sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
+    var logTime = function (iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };   // the time of day a log was saved
     var shownLogs = allLogs.filter(function (l) { return lf === 'all' || (lf === 'client' ? /client/i.test(l.visibility || '') : !/client/i.test(l.visibility || '')); });
     h += '<section class="card" id="dk-c-logs"><div class="ch"><h2>Daily Logs</h2><button class="link" data-say="Add a daily log to ' + esc(jn.name) + ': ">+ Add a daily log</button></div><div class="dk-tabs" role="tablist">' + [['all', 'All'], ['client', 'Client can see'], ['int', 'Internal only']].map(function (t) { return '<button role="tab" data-logf="' + t[0] + '" aria-selected="' + (lf === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (shownLogs.length ? '' : '<p class="dk-src">No daily logs here yet. Tap “Add a daily log”, or say it or send a voice note and BuildFlowAI files it.</p>') + '</section>';
     if (shownLogs.length) h = h.replace(/<\/section>$/, '') + '<ul class="dk-dl">' + shownLogs.map(function (l) {
-      return '<li><div class="dk-dh"><b>' + esc(fmtDT(l.date).replace(/, \d{4}$/, '')) + '</b>' + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
+      return '<li><div class="dk-dh"><b>' + esc(fmtDT(l.date).replace(/, \d{4}$/, '')) + '</b>' + (l.at && logTime(l.at) ? ' ' + esc(logTime(l.at)) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</div><div class="dk-dm">' + esc(l.author || '') + (l.visibility ? ' · ' + esc(l.visibility) : '') + (l.temps ? ' · ' + esc(String(l.temps).replace(/^(\d+)F\/(\d+)F$/, '$1°F↑ $2°F↓')) : '') + (function (pc) { return pc ? ' · ' + pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0)) + (l.link ? ' · <a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Transcript') + '</a>' : (l.source ? ' · ' + esc(l.source) : '')) + '</div>' + logNotes(l.text) + logOpen(l, jn) + '</li>';
     }).join('') + '</ul></section>';
     h += msgThreadHtml(id, H, jn);
     if (H.files && H.files.length) {
@@ -3348,6 +3349,8 @@ window.dashJobMounted = function (el, job) {
     });
   }
   window.__pjh = '';   // set by the Photos page "Add photos" button: file to this job without guessing
+  // Where the phone is (Michael 12/17): sent with typed notes so a note made on a job site goes to that job. Asked once by the phone itself; nothing is stored here, only the last fix (5 minutes).
+  window.bfLocRefresh = function () { try { if (!navigator.geolocation || (window.bfLoc && Date.now() - window.bfLoc.t < 300000)) return; navigator.geolocation.getCurrentPosition(function (p) { window.bfLoc = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; }, function () { }, { maximumAge: 300000, timeout: 4000, enableHighAccuracy: false }); } catch (e) { } };
   function photoFlow(imgs, what, view, ai, fallback) {
     var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
     return Promise.all([Promise.all(imgs.map(exifOf)), Promise.all(imgs.map(shrink))]).then(function (r) {
@@ -3549,7 +3552,7 @@ window.dashJobMounted = function (el, job) {
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
     var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
     return fetch(CHAT + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
+      body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { window.bfLocRefresh && window.bfLocRefresh(); if (window.bfLoc && window.bfLoc.lat != null) { b.lat = window.bfLoc.lat; b.lng = window.bfLoc.lng; } } catch (e) { } try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
       if (!r.ok || !r.body) throw new Error('chat ' + r.status);
       var rd = r.body.getReader(), dec = new TextDecoder(), all = '';
       function pump() { return rd.read().then(function (x) { if (x.done) return all; all += dec.decode(x.value, { stream: true }); onText(all); return pump(); }); }
