@@ -4138,7 +4138,7 @@ window.dashJobMounted = function (el, job) {
         var q = String(c.corrects || '').trim(), hit = null;
         if (q) { hit = c.signedCos.filter(function (x) { return nn(x.number) === nn(q); })[0]; if (!hit) { var qw = words(q); if (qw.length) { var m = c.signedCos.filter(function (x) { var hw = words(x.title).join(' '); return qw.every(function (w) { return hw.indexOf(w) >= 0; }); }); if (m.length === 1) hit = m[0]; } } }
         if (!hit && c.signedCos.length === 1 && !q.trim()) hit = c.signedCos[0];
-        if (hit) { c.reversesId = hit.id; var any = (c.lines || []).some(function (l) { return Number(l.price) > 0; }); if (!any) c.lines = [{ desc: 'Deduct ' + hit.number + ' ' + hit.title, price: hit.left, cost: '' }]; if (!c.title || /^change order$/i.test(c.title)) c.title = 'Deduct from ' + hit.number + ': ' + hit.title; }
+        if (hit) { c.reversesId = hit.id; if (msg.edits) msg.edits.reverses = hit.id; var any = (c.lines || []).some(function (l) { return Number(l.price) > 0; }); if (!any) c.lines = [{ desc: 'Deduct ' + hit.number + ' ' + hit.title, price: hit.left, cost: '' }]; if (!c.title || /^change order$/i.test(c.title)) c.title = 'Deduct from ' + hit.number + ': ' + hit.title; }
         save(); redraw();
       }).catch(function (e) { c.checking = false; c.lookupError = 'Could not load the signed change orders (' + ((e && e.message) || 'finance') + '). Nothing changed.'; save(); redraw(); });
     }

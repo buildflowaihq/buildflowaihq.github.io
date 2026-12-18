@@ -8,3 +8,6 @@ ok(/k: 'reverses', l: 'Signed change order this takes out'/.test(src), 'a pick l
 ok(/if \(c\.corrects\) \{ if \(!v\.reverses\) return Promise\.reject/.test(src) && /-Math\.abs\(l\.price_override\)/.test(src), 'the send refuses without a choice and makes the price negative');
 ok(/reverses: c\.corrects \? v\.reverses : undefined/.test(src), 'the save sends the link to the signed change order');
 process.exit(bad ? 1 : 0);
+
+assert.match(require('fs').readFileSync(require('path').join(__dirname,'../../app.html'),'utf8'), /c\.reversesId = hit\.id; if \(msg\.edits\) msg\.edits\.reverses = hit\.id;/, 'the preselected signed change order also goes into the values the card already captured (otherwise Save says Choose the signed change order)');
+console.log('co-negative-card preselect ok');
