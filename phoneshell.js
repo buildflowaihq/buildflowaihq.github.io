@@ -731,7 +731,7 @@
             var td = tds[c], txt = (td.textContent || '').trim(), nil = !txt || /^[-\u2013\u2014]{1,2}$/.test(txt);
             if (c > 0 && !td.hasAttribute('data-l')) { if (aligned && labs[c]) td.setAttribute('data-l', labs[c]); else if (!nil && !gotTotal) { td.setAttribute('data-l', 'Total'); gotTotal = true; } }
             if (c > 0 && nil && !td.querySelector('button,input,select,a')) td.classList.add('ps-nil');
-            else if (c > 0) { if (/^(cost code|code)$/i.test(td.getAttribute('data-l') || '')) { td.classList.add('ps-extra'); continue; } shown++; if (shown > 4) td.classList.add('ps-extra'); }
+            else if (c > 0) { if (/^(cost code|code)$/i.test(td.getAttribute('data-l') || '') && !td.querySelector('select,input')) { td.classList.add('ps-extra'); continue; }   /* read-only cost code folds behind More; the picker on an editable line (PO, bill, CO) is always shown */ shown++; if (shown > 4) td.classList.add('ps-extra'); }
           }
           if (tr.querySelector('td.ps-extra') && !tr.querySelector('.ps-morebtn')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-morebtn'; b.textContent = 'More'; b.setAttribute('data-ps-more', '1'); tr.appendChild(b); }
         }
