@@ -1799,7 +1799,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return parts.filter(function (x) { return x.indexOf(want) >= 0; }).map(function (x) { return '<section ' + x; }).join('');
   }
   function needJob(p) {
-    return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>' + (p === 'bills' ? '<section class="card" id="dash-co"></section>' : '');
+    return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>' + (p === 'fbills' ? '<section class="card" id="dash-co"></section>' : '');
   }
   function schedLink(id) {
     var al = { glenrose: '3501-glenrose-ave', loma: '320-w-loma-alta-rd', harriet: '422-w-harriet', alameda700: '700-alameda-st', palm1026: '1026-e-palm' }, vw = S.sview || 'month';
