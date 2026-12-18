@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612182300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612191200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612182300";
+(function(){var BUILD="202612191200";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -4543,7 +4543,7 @@ window.dashJobMounted = function (el, job) {
   function doIt(t) { // the assistant does the work now: the draft (email, invite...) opens in chat ready to edit and Send; the item checks off when it is sent
     pendingTodo = t.id; pendingOn = t.id; pendingTitle = t.title; show('chat');
     if (isPlanAsk(t)) { if (window._paLast && window._paLast.id === t.id && Date.now() - window._paLast.at < 8000) return; window._paLast = { id: t.id, at: Date.now() }; box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title; box.dispatchEvent(new Event('input')); $('f').requestSubmit(); return; }   // a plan ask: the server shows a confirm that names the files
-    box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. ' + scrubKeys(t.detail || '') +
+    box.value = 'Do this to-do for ' + (t.person || me) + ' (To-do id ' + t.id + '): ' + t.title + (t.job ? ' (' + todoJobName(t.job) + ')' : '') + '. ' + scrubKeys(t.detail || '') +
       ' Prepare it ready to send. Anything to a client or vendor comes back to me as a draft to review first. This is an existing To-do: do the work now and answer here in the chat. Do not create a new To-do or request.';
     box.dispatchEvent(new Event('input')); $('f').requestSubmit();
   }
@@ -4591,7 +4591,7 @@ window.dashJobMounted = function (el, job) {
     var k = prepKind(t);
     var spec = 'Sections, in this order: ' + k.sections.map(function (x) { return '### ' + x.h + (x.fixed ? ' (write exactly: ' + x.fixed + ')' : x.d ? ' (' + x.d + ')' : ''); }).join('; ') + '.';
     pendingPrep = { kind: k.label, title: t.title, job: t.job || '', date: t.when || t.date || '', notes: scrubKeys(t.detail || ''), sections: k.sections, rules: PREP.rules };
-    box.value = 'Help me get ready for this ' + k.label + ': ' + t.title + (t.job ? ' (' + t.job + ')' : '') + '. Build the prep sheet from the latest on this job.';
+    box.value = 'Help me get ready for this ' + k.label + ': ' + t.title + (t.job ? ' (' + todoJobName(t.job) + ')' : '') + '. Build the prep sheet from the latest on this job.';
     setTimeout(function () { if (!busy && box.value) $('send').click(); }, 200);   // Help me runs right away; nothing to press
   }
   // "Created Dec 13" (today = "Created today", an earlier year adds the year): the date the to-do was made, same words on every card (Michael 12/15). Who made it is the existing "from <name>" when someone gave it to you.
@@ -4664,7 +4664,7 @@ window.dashJobMounted = function (el, job) {
   (function () { var _dt = drawTodos; drawTodos = function () { var r = _dt.apply(this, arguments); try { if (window.bfTodosChanged) window.bfTodosChanged(); } catch (e) { } return r; }; })();
   window.bfMyTodos = function (jb) {
     var jobs = (window.dashJobs && window.dashJobs()) || [], strip = function (x) { return String(x || '').toLowerCase().replace(/\b(ave|st|rd|dr|blvd|ln|w|e|n|s)\b\.?/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
-    var jobOf = function (t) { var txt = ' ' + strip((t.job || '') + ' ' + (t.title || '')) + ' ', hit = jobs.filter(function (j) { var k = strip(j.name); return k && txt.indexOf(' ' + k + ' ') >= 0; })[0]; return hit ? { id: hit.id, name: hit.name } : { id: '', name: String(t.job || '') }; };
+    var jobOf = function (t) { var txt = ' ' + strip((t.job || '') + ' ' + (t.title || '')) + ' ', hit = jobs.filter(function (j) { var k = strip(j.name); return k && txt.indexOf(' ' + k + ' ') >= 0; })[0]; return hit ? { id: hit.id, name: hit.name } : { id: '', name: todoJobName(t.job) }; };
     return todos.filter(function (t) { return t.person === me && (t.status === 'open' || t.status === 'ask' || t.status === 'working') && !t.synthetic; }).map(function (t) { var j = jobOf(t); return { id: t.id, title: String(t.title || ''), job: j.id, jobName: j.name, due: String(t.when || t.date || t.due || '').slice(0, 10), from: t.from || t.assigned_by || t.assigner || '', urgent: !!t.urgent }; })
       .filter(function (t) { return !jb || jb === 'all' || !t.job || t.job === jb; }).sort(function (a, b) { return (b.urgent - a.urgent) || (a.due || '9') < (b.due || '9') ? -1 : 1; });
   };
@@ -4679,6 +4679,8 @@ window.dashJobMounted = function (el, job) {
       .catch(function () { t.status = before; drawTodos(); $('todoErr').hidden = false; $('todoErr').textContent = 'That didn\'t save. Try again.'; });
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
+  // 12/18: a To-do stores its job as the creator sent it (often the job id, e.g. "3501-glenrose-ave"); people see the job's name. Unknown values show as stored.
+  function todoJobName(v) { v = String(v || ''); if (!v) return ''; var js = (window.dashJobs && window.dashJobs()) || [], j = js.filter(function (x) { return x.id === v; })[0]; if (!j && /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v)) { var k = v.replace(/-/g, ' '); j = js.filter(function (x) { return String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === k; })[0]; } return j && j.name ? String(j.name) : v; }
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
   // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
   function doneLine(t) {
@@ -4721,7 +4723,7 @@ window.dashJobMounted = function (el, job) {
     function isMoneyTodo(t) { return /\b(bills?|invoices?|change orders?|co-\d+|purchase orders?|po-\d+|payments?|draws?|lien waivers?|zelle|receipts?|estimate)\b|\$\s?\d/i.test(String(t.title || '') + ' ' + String(t.detail || '')); }   // money to-dos wear the same gold as money alerts
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
-      var meta = [t.job, (admin || team) ? t.person : '', copyOf(t) ? 'for ' + copyOf(t) : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
+      var meta = [todoJobName(t.job), (admin || team) ? t.person : '', copyOf(t) ? 'for ' + copyOf(t) : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
         (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(t.detail))) + '</div>' : '') +
@@ -4825,7 +4827,7 @@ window.dashJobMounted = function (el, job) {
       gaveOut.forEach(function (t) {
         var c = document.createElement('div'); c.className = 'item' + (/^(done|autodone)$/.test(t.status) ? ' finished' : '');
         var st = /^(done|autodone)$/.test(t.status) ? (/^Sent back/.test(String(t.note || '')) ? t.note : doneLine(t)) : t.status === 'snoozed' ? 'Snoozed by ' + t.person : 'Waiting on ' + t.person;
-        c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([t.job, st].filter(Boolean).join(' · ')) + '</div></div>';
+        c.innerHTML = '<div class="grow"><div class="t">' + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc([todoJobName(t.job), st].filter(Boolean).join(' · ')) + '</div></div>';
         if (/^(open|ask|snoozed)$/.test(t.status)) { var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'undo'; cb.textContent = 'Cancel'; cb.onclick = function () { act(t.id, 'cancel'); }; c.appendChild(cb); }   // the person who handed it over may cancel it if it no longer applies (kept on record)
         out.appendChild(c);
       });
