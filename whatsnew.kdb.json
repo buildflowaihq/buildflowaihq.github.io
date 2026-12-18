@@ -1,0 +1,13 @@
+{
+  "note": "Per-client list for the What's new panel (megaphone in the top bar). Major new features only, never fixes. Plain words for the team: no testing, error or vendor-internal wording. Newest first. roles = who sees it (omit for everyone). go = optional {label, say} where say is sent to Ask BF, or {label, tab} to open a tab.",
+  "entries": [
+    { "id": "credit-memos", "date": "2026-12-13", "tags": ["Money"], "roles": ["owner", "admin", "operator", "office", "coordinator"],
+      "title": "Credit memos on jobs",
+      "text": "Give a client a credit on a job, apply it to a draw, and show it on their invoice. Ask BF can start one for you.",
+      "go": { "label": "Try it now", "say": "Make a credit memo on " } },
+    { "id": "one-tap-invoice-send", "date": "2026-12-12", "tags": ["Money"], "roles": ["owner", "admin", "operator", "office", "coordinator"],
+      "title": "One tap to send an invoice",
+      "text": "When a draw or signed change order is due, the invoice is ready as a draft. An approver taps once to send it, and that one tap clears it for everyone.",
+      "go": { "label": "Open To-do", "tab": "tabTodo" } }
+  ]
+}
