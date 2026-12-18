@@ -10,3 +10,4 @@ assert.ok(/data-bf-act="bill_pay"/.test(fin) && /Pick how it was paid first/.tes
 const appsrc = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
 assert.ok(/c\.type === 'po' && c\.canApprovePo == null/.test(appsrc) && /c\.canApprovePo === false \? \[\]/.test(ec), 'the Ask BF PO card hides the approve choice from people without the PO approve switch');
 console.log('ok po approve choice');
+assert.ok(/\.bf-bpm\{/.test(fs.readFileSync(path.join(__dirname, '../../finance.css'), 'utf8')), 'the Mark paid picker uses the app select styling, not the plain browser one');

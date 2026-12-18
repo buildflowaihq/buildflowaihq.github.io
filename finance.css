@@ -27,6 +27,7 @@ html.bf-lock,html.bf-lock body{overflow:hidden}
 .bf-form label{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:10px 0 0;flex:1 1 180px}
 .bf-form input,.bf-form select,.bf-form textarea,.bf-lines input,.bf-lines select{width:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink);font:inherit;font-size:14px;font-weight:400;letter-spacing:0}
 .bf-form input:disabled,.bf-form textarea:disabled,.bf-form select:disabled,.bf-lines input:disabled,.bf-lines select:disabled{opacity:.7}
+.bf-bpm{width:auto;max-width:130px;margin:0 4px 0 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink);font:inherit;font-size:14px}
 .bf-form .bf-chk{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:26px}.bf-form .bf-chk input{width:auto;margin:0}
 .bf-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
 .bf-inline{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bf-inline input{width:auto;flex:1 1 130px;margin:0}
