@@ -9,7 +9,13 @@
   var money = function (n) { var v = Math.round(Number(n) * 100) / 100; return (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var CHIP = { co: 'CO', po: 'PO', bill: 'Bill', inv: 'Invoice', sched: 'Schedule', todo: 'To-do', files: 'Photos & files', log: 'Daily log', other: 'Update' };
   var DAYS = [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']];
-  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '' };
+  /* Phone pills (390 wide): three equal pills in one row (the phone Home's own 3-column grid, like .psp-tiles), so each label is short enough to show whole
+     (12/18b: "Last 30 da" was cut off). The desktop side panel keeps the long words. */
+  var DAYS_PHONE = [[7, '7 days'], [30, '30 days'], [90, '90 days']];
+  var GROUP_PHONE = { co: 'COs', po: 'POs', bill: 'Bills', inv: 'Invoices', sched: 'Schedule', todo: 'To-dos', files: 'Files', log: 'Daily logs' };
+  /* A person's name on the phone pill: whole when short, else "Kyle S.", else the first word cut (the value stays the full name, so the filter is exact). */
+  function shortName(n) { n = String(n || ''); if (n.length <= 9) return n; var w = n.split(/\s+/).filter(Boolean), f = w[0] || n; if (w.length > 1 && (f + ' ' + w[w.length - 1][0] + '.').length <= 9) return f + ' ' + w[w.length - 1][0] + '.'; return f.length <= 9 ? f : f.slice(0, 8) + '…'; }
+  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '' };
 
   function zz() { return /[?&]zz=1\b/.test(location.search); }
   function load(force) {
@@ -22,7 +28,7 @@
       .then(function (d) {
         T.busy = false;
         if (!d || d.ok !== true) { T.err = (d && d.error) || 'unavailable'; return; }
-        T.off = !!d.off; T.ok = !d.off; T.err = ''; T.rows = d.rows || []; T.people = d.people || []; T.groups = d.groups || []; T.money = !!d.money;
+        T.off = !!d.off; T.ok = !d.off; T.err = ''; T.rows = d.rows || []; T.people = d.people || []; T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
         if (T.onChange) { try { T.onChange(); } catch (e) { } }
       }).catch(function (e) { T.busy = false; T.err = String(e); });
   }
@@ -36,10 +42,13 @@
     var at = a.at || (a.iso && a.iso.length > 10 ? a.iso : a.iso ? a.iso + 'T12:00:00' : '');
     return { legacy: true, group: g, actor: a.actor || (m ? m[1] : ''), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
   }
-  /* Every row opens the item it names: a change order, PO, bill or invoice row is shown only to people whose app has that page (role rules in app.html navGroups, via dashNav). */
+  /* Every row opens the item it names. A change order, PO, bill or invoice row needs BOTH rights: the server's (money:true = the finance pages let this login in, the same
+     test the finance worker's route gate uses: login role field or "See money" off is refused) and the page in this person's app menu (navGroups, via dashNav). 12/18b */
   var GATED = /^(co|fpo|fbills|finv)$/;
   function canOpen(pg) {
-    if (!pg || !GATED.test(pg) || typeof window.dashNav !== 'function') return true;
+    if (!pg || !GATED.test(pg)) return true;
+    if (!T.money) return false;
+    if (typeof window.dashNav !== 'function') return true;
     try { return window.dashNav().some(function (g) { return g.pages.some(function (p) { return p.id === pg; }); }); } catch (e) { return true; }
   }
   function groupOpen(g) { var pg = { co: 'co', po: 'fpo', bill: 'fbills', inv: 'finv' }[g]; return !pg || canOpen(pg); }
@@ -61,8 +70,12 @@
     all.sort(function (a, b) { var x = Date.parse(a.at) || 0, y = Date.parse(b.at) || 0; return y - x; });
     return all;
   }
-  function dayOf(r) { var t = Date.parse(r.at); return isNaN(t) ? (r.date || '') : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase(); }
-  function timeOf(r) { var t = Date.parse(r.at); return isNaN(t) || r.legacy && !/T\d\d:\d\d/.test(r.at) || /T12:00:00$/.test(r.at) ? '' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  /* Times in the VIEWER's zone (12/18b): the zone the server picks for this person (their own setting, else the company's, else Pacific; GET /api/feed answers it as tz),
+     else the zone the dashboard runs in (window.dashTz), else this device's. Every row, old and new, and the day headers use the same zone. */
+  function okZone(z) { try { if (!z) return false; new Intl.DateTimeFormat('en-US', { timeZone: String(z) }); return true; } catch (e) { return false; } }
+  function zone() { if (T.tz) return T.tz; try { var z = window.dashTz && window.dashTz(); if (okZone(z)) return z; } catch (e) { } return undefined; }
+  function dayOf(r) { var t = Date.parse(r.at); return isNaN(t) ? (r.date || '') : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone() }).toUpperCase(); }
+  function timeOf(r) { var t = Date.parse(r.at); return isNaN(t) || r.legacy && !/T\d\d:\d\d/.test(r.at) || /T12:00:00$/.test(r.at) ? '' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone() }); }
   function amountPart(r) { if (r.amount != null) return ' · ' + money(r.amount); if (!T.money && !r.legacy && r.group === 'co') return ' · <i>amount hidden</i>'; return ''; }
   function sentence(r) { return r.legacy ? esc(r.text) : '<span class="tf-who">' + esc(r.actor) + '</span> ' + esc(r.action); }
 
@@ -80,7 +93,8 @@
         '<p class="dk-src">Showing what your access allows. Types follow the company’s settings.</p></aside>';
     }
     var cur = Object.keys(T.types).filter(function (k) { return T.types[k]; });
-    return '<div class="tf-pills">' + sel('person', ppl, T.person, 'Performed by') + sel('type1', [['', 'All types']].concat(grp), cur.length === 1 ? cur[0] : '', 'Type') + sel('days', DAYS, T.days, 'Date range') + '</div>';
+    var short = mode === 'phone' || mode === 'phoneapp', pplS = short ? ppl.map(function (x) { return x[0] ? [x[0], shortName(x[1])] : x; }) : ppl, grpS = grp.map(function (g) { return short && GROUP_PHONE[g[0]] ? [g[0], GROUP_PHONE[g[0]]] : g; });
+    return '<div class="tf-pills">' + sel('person', pplS, T.person, 'Performed by') + sel('type1', [['', 'All types']].concat(grpS), cur.length === 1 ? cur[0] : '', 'Type') + sel('days', short ? DAYS_PHONE : DAYS, T.days, 'Date range') + '</div>';
   }
   function rowsHtml(mode, job, list, max) {
     T.cur = list.slice(0, max || 200);
@@ -100,7 +114,7 @@
     return h;
   }
 
-  var CSS = '.tf-pills{display:flex;gap:8px;margin:0 0 10px}.tf-pills .tf-f{flex:1;min-width:0}.tf-f>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tf-side .tf-f>span{position:static;width:auto;height:auto;clip:auto}' +
+  var CSS = '.tf-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}.tf-pills .tf-f{min-width:0}.tf-pills select{width:100%;text-overflow:ellipsis}.tf-f>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tf-side .tf-f>span{position:static;width:auto;height:auto;clip:auto}' +
     '.tf-pills select.ps-date{min-height:44px;border-radius:999px;font-size:14px;padding:0 10px}.tf-side .tf-f{margin:0 0 12px}.tf-types{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}.tf-lab{font-size:12px;color:var(--faint,#A9A79F);text-transform:uppercase;letter-spacing:.05em}' +
     '.tf-row[data-tf-open]{cursor:pointer}.tf-row .tf-l{display:flex;gap:10px;align-items:flex-start}.psp-log.tf-row .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#262A2F;border:1px solid #33373D;color:#F1EEE6;font-style:normal;font-size:13px;font-weight:700}' +
     '.tf-row small{display:block;font-size:12px;color:var(--muted,#A9A79F)}.tf-row b{display:block;font-weight:400}.tf-row .tf-who{font-weight:700}.tf-row .tf-det{display:block;font-size:13px;color:var(--muted,#A9A79F);margin-top:2px}.tf-row .tf-chip{display:inline-block;margin-top:6px}' +
