@@ -317,6 +317,7 @@
   function homeHtml(d) {
     var h = '<div class="psp-seg"><button type="button" class="' + (homeTab === 'sum' ? 'on' : '') + '" data-ps-act="htab:sum">Summary</button><button type="button" class="' + (homeTab === 'feed' ? 'on' : '') + '" data-ps-act="htab:feed">Activity Feed</button></div>';
     if (homeTab === 'feed') {
+      if (window.BFTeamFeed && window.BFTeamFeed.ready()) return h + window.BFTeamFeed.html('phone', d.jobId && d.jobId !== 'all' ? d.jobId : 'all', d.feedRaw || []);   /* team activity feed on: more event types + Everyone / type / date pills; off = the list below, unchanged */
       if (!d.activity.length) return h + '<div class="psp-card psp-muted">No activity yet.</div>';
       var last = '';
       return h + d.activity.map(function (a) { var dd = a.date && a.date !== last ? '<div class="psp-day">' + esc(a.date) + '</div>' : ''; last = a.date || last; return dd + '<div class="psp-log"><span>' + (a.jobName && !d.jobName ? '<b>' + esc(a.jobName) + '</b> ' : '') + esc(a.text) + '</span></div>'; }).join('');
