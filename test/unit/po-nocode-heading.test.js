@@ -11,3 +11,5 @@ const appsrc = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
 assert.ok(/c\.type === 'po' && c\.canApprovePo == null/.test(appsrc) && /c\.canApprovePo === false \? \[\]/.test(ec), 'the Ask BF PO card hides the approve choice from people without the PO approve switch');
 console.log('ok po approve choice');
 assert.ok(/\.bf-bpm\{/.test(fs.readFileSync(path.join(__dirname, '../../finance.css'), 'utf8')), 'the Mark paid picker uses the app select styling, not the plain browser one');
+assert.ok(/\(k === 'co' \|\| k === 'inv' \|\| k === 'po'\)/.test(fin) && /a purchase order/.test(fin), 'the PO screen has the same "Ask BF" button the credit memo, change order and invoice screens have, and it starts "Create a purchase order ..."');
+console.log('ok po ask bf button');
