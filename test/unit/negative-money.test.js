@@ -11,3 +11,5 @@ const allowed = bad.filter((b) => /^(app\.html|entry-confirm\.js):/.test(b) && /
 const fresh = bad.filter((b) => !allowed.includes(b));
 assert.deepStrictEqual(fresh, [], 'money formatters that do not handle a negative amount:\n' + fresh.join('\n'));
 console.log('negative money checks passed (' + files.length + ' files, ' + allowed.length + ' positive-only spots)');
+// review 12/18: the change order send/resend card prints a negative price as -$200.00
+{ const src = fs.readFileSync(path.join(root, 'entry-confirm.js'), 'utf8'); assert(/Number\(c\.price\) < 0 \? '-\$' : '\$'/.test(src), 'cosend card price is negative-safe'); console.log('cosend card negative price ok'); }
