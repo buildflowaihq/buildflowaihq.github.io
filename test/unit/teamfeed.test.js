@@ -68,9 +68,9 @@ const rows = [
   const noMoney = rows.map((r) => { const x = Object.assign({}, r); delete x.amount; return x; });
   b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders']], money: false }); b.F.init({ base: 'https://chat.test', key: 'bf_pm' }); await tick();
   h = b.F.html('phone', 'all', []);
-  assert.ok(!/\$\d/.test(h) && h.includes('amount hidden'), 'See money off: no figure anywhere, "amount hidden" on change order rows');
+  assert.ok(!/\$\d/.test(h) && !h.includes('Change Order draft') && h.includes('moved a schedule item'), 'See money off: no figure anywhere and no change order rows (12/18b: the finance pages refuse this login, so its rights have no CO page)');
   // every row opens the item it names: a field/PM app has no Change orders or PO page (app.html navGroups), so those rows and type pills are not shown
-  b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['po', 'Purchase orders'], ['sched', 'Schedule']], money: false });
+  b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['po', 'Purchase orders'], ['sched', 'Schedule']], money: true });
   b.F.init({ base: 'https://chat.test', key: 'bf_field' }); await tick();
   b.F.html('phone', 'all', []);
   const fieldNav = [{ name: 'Jobs', pages: [{ id: 'summary' }] }, { name: 'Project Management', pages: [{ id: 'sched' }, { id: 'logs' }] }];
@@ -80,5 +80,44 @@ const rows = [
   b.win.dashNav = () => fieldNav.concat([{ name: 'Financial', pages: [{ id: 'co' }, { id: 'fpo' }] }]);
   h = b.F.html('phone', 'all', []);
   assert.ok(h.includes('Change Order draft') && h.includes('issued a Purchase Order'), 'with those pages in the person\'s app, the rows show and open');
+  // 12/18b RIGHTS, not role names: a change order row needs the server's finance rights (money:true, the finance route gate's own test on see_financials / field)
+  // AND the CO page in this person's menu. A PM with See money off: the server says money:false -> no CO row even if a menu had the page.
+  b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['sched', 'Schedule']], money: false }); b.F.init({ base: 'https://chat.test', key: 'bf_pm' }); await tick();
+  b.win.dashNav = () => fieldNav.concat([{ name: 'Financial', pages: [{ id: 'co' }, { id: 'fpo' }] }]);
+  h = b.F.html('phone', 'all', []); assert.ok(!h.includes('Change Order draft') && !/value="co"/.test(h), 'rights say no finance pages (money:false): no change order row or pill, whatever the menu');
+  b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['sched', 'Schedule']], money: true }); b.F.init({ base: 'https://chat.test', key: 'bf_pm2' }); await tick();
+  b.win.dashNav = () => fieldNav;
+  h = b.F.html('phone', 'all', []); assert.ok(!h.includes('Change Order draft'), 'rights allow it but this app has no Change orders page: still not shown (a row must open its item)');
+
+  // 12/18b PHONE PILLS FIT AT 390: short labels on the phone, long words on the desktop panel; pills wrap instead of cutting a word
+  b = boot({ ok: true, rows, people: ['Kyle Testerson', 'Sam'], groups: [['co', 'Change orders'], ['po', 'Purchase orders'], ['inv', 'Invoices & payments'], ['files', 'Photos & files'], ['sched', 'Schedule']], money: true });
+  b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
+  h = b.F.html('phone', 'all', legacy);
+  const opts = (f) => { const m = new RegExp('data-tf-f="' + f + '"[^>]*>([\\s\\S]*?)</select>').exec(h); return m ? [...m[1].matchAll(/>([^<]*)<\/option>/g)].map((x) => x[1]) : []; };
+  assert.deepStrictEqual(opts('days'), ['7 days', '30 days', '90 days'], 'phone date pill: short labels (no "Last 30 da")');
+  assert.deepStrictEqual(opts('type1'), ['All types', 'COs', 'POs', 'Invoices', 'Files', 'Schedule'], 'phone type pill: short labels');
+  assert.ok(opts('days').concat(opts('type1'), ['Everyone']).every((t) => t.length <= 9), 'every default phone pill label is 9 characters or less');
+  const pg2 = b.F.html('page', 'all', legacy); assert.ok(pg2.includes('Last 30 days') && pg2.includes('Invoices &amp; payments'), 'desktop side panel keeps the long words');
+  assert.ok(/\.tf-pills\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(src), 'three equal pills in one row (the phone Home grid pattern)');
+  assert.deepStrictEqual(opts('person'), ['Everyone', 'Kyle T.', 'Sam'], 'phone person pill: short names (the value stays the full name)');
+  assert.ok(/<option value="Kyle Testerson">Kyle T\.<\/option>/.test(h), 'the filter value is the full name');
+
+  // 12/18b TIMES IN THE VIEWER'S ZONE (the test machine may run in UTC): the server's tz wins, then the dashboard's, never the device's when one is known
+  const at = '2026-12-18T21:10:00.000Z';
+  b = boot({ ok: true, rows: [{ id: 't', type: 'todo.created', group: 'todo', actor: 'Kyle Test', action: 'added a To-do', detail: 'Order hinges', job: 'zz-a', job_name: 'ZZ Job A', at, link: { pg: 'todo', job: 'zz-a' } }], people: [], groups: [['todo', 'To-dos']], money: true, tz: 'America/Los_Angeles' });
+  b.F.init({ base: 'https://chat.test', key: 'bf_tz' }); await tick();
+  h = b.F.html('phone', 'all', []);
+  assert.ok(h.includes('1:10 PM') && h.includes('DEC 18') && !h.includes('9:10 PM'), 'server zone America/Los_Angeles: 21:10 UTC shows 1:10 PM, Dec 18 (not the UTC 9:10 PM): ' + h.slice(0, 300));
+  b = boot({ ok: true, rows: [{ id: 't', type: 'todo.created', group: 'todo', actor: 'K', action: 'added a To-do', detail: 'x', job: 'zz-a', at: '2026-12-19T03:30:00.000Z', link: { pg: 'todo', job: 'zz-a' } }], people: [], groups: [], money: true, tz: 'America/New_York' });
+  b.F.init({ base: 'https://chat.test', key: 'bf_tz2' }); await tick();
+  h = b.F.html('phone', 'all', []); assert.ok(h.includes('10:30 PM') && h.includes('DEC 18'), 'America/New_York: 03:30 UTC on Dec 19 is 10:30 PM on Dec 18 (day header follows the zone too)');
+  b = boot({ ok: true, rows: [{ id: 't', type: 'todo.created', group: 'todo', actor: 'K', action: 'added a To-do', detail: 'x', job: 'zz-a', at, link: { pg: 'todo', job: 'zz-a' } }], people: [], groups: [], money: true });
+  b.win.dashTz = () => 'America/Chicago'; b.F.init({ base: 'https://chat.test', key: 'bf_tz3' }); await tick();
+  h = b.F.html('phone', 'all', []); assert.ok(h.includes('3:10 PM'), 'no zone from the server: the dashboard zone (window.dashTz)');
+  assert.ok(/window\.dashTz = function \(\) \{ return S\.tz \|\| ''; \}/.test(app), 'app.html exposes the dashboard zone');
+  // a daily log saved from the app (new-style row: kind log, actor, exact time) shows in the feed with its time in the viewer zone, in the Daily logs group
+  b = boot({ ok: true, rows: [], people: [], groups: [['log', 'Daily logs']], money: false, tz: 'America/Los_Angeles' }); b.F.init({ base: 'https://chat.test', key: 'bf_log' }); await tick();
+  h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Daily log added: ZZ footing inspection (ZZ Field)', kind: 'log', actor: 'ZZ Field', at }]);
+  assert.ok(h.includes('Daily log added: ZZ footing inspection (ZZ Field)') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
   console.log('ok team feed');
 })().catch((e) => { console.error(e); process.exit(1); });
