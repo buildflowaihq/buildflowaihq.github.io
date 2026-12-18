@@ -9,4 +9,5 @@ ok(/if \(c\.corrects\) \{ if \(!v\.reverses\) return Promise\.reject/.test(src) 
 ok(/reverses: c\.corrects \? v\.reverses : undefined/.test(src), 'the save sends the link to the signed change order');
 ok(/c\.reversesId = hit\.id; if \(msg\.edits\) msg\.edits\.reverses = hit\.id;/.test(src), 'the preselected signed change order also fills the values the card already captured');
 ok(/c\.corrects \? \[\{ k: 'reverses', l: 'Signed change order this takes out'[\s\S]{0,400}select:/.test(require('fs').readFileSync(require('path').join(__dirname, '../../entry-confirm.js'), 'utf8')), 'the card the person actually sees (BFConfirm) has the signed change order pick list');
+ok(/if \(c\.corrects\) \{ var amt = [\s\S]{0,500}takes ' \+ money\(amt\) \+ ' off the contract/.test(fs.readFileSync(path.join(__dirname, '../../entry-confirm.js'), 'utf8')), 'the save box on a deduction says it takes the amount off the contract and names the linked change order (no markup talk)');
 process.exit(bad ? 1 : 0);
