@@ -44,13 +44,13 @@ try {
   const c = page.locator('#msgs .bfc').last(); const txt = await c.innerText();
   check(/owner\.one@example\.com/.test(txt) && /owner\.two@example\.com/.test(txt), 'card lists both recipients');
   check(/Marks 100 Sample St live/.test(txt), 'card says approving marks the job live');
-  await c.locator('[data-t]').filter({ hasText: /client/i }).first().click().catch(() => {});
+  await c.locator('[data-t]').filter({ hasText: /what they see|client/i }).first().click().catch(() => {});
   check(await c.locator('a[href="' + LINK + '"]').count() === 1, 'full email shows the real clickable link');
   check(/Open it here:/.test(await c.innerText()), 'full email text is shown');
   check(rec.invite.length === 0 && rec.mail.length === 0, 'nothing sent before Approve');
   await c.locator('[data-t]').first().click().catch(() => {});
   await c.locator('textarea[data-k="note"]').fill('Draw 2 payment is pending.');
-  await c.locator('[data-t]').filter({ hasText: /client/i }).first().click().catch(() => {});
+  await c.locator('[data-t]').filter({ hasText: /what they see|client/i }).first().click().catch(() => {});
   check(/Draw 2 payment is pending\./.test(await c.innerText()), 'the note appears in the email preview');
   await page.screenshot({ path: process.env.SHOT || '/tmp/portal-invite-card.png', fullPage: false });
   await c.locator('button[data-go]').click(); await page.waitForTimeout(400); check(rec.invite.length === 0, 'first press only arms it (nothing sent)');
