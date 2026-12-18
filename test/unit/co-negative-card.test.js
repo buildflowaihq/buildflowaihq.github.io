@@ -11,4 +11,5 @@ ok(/c\.reversesId = hit\.id; if \(msg\.edits\) msg\.edits\.reverses = hit\.id;/.
 ok(/c\.corrects \? \[\{ k: 'reverses', l: 'Signed change order this takes out'[\s\S]{0,400}select:/.test(require('fs').readFileSync(require('path').join(__dirname, '../../entry-confirm.js'), 'utf8')), 'the card the person actually sees (BFConfirm) has the signed change order pick list');
 ok(/if \(c\.corrects\) \{ var amt = [\s\S]{0,500}takes ' \+ money\(amt\) \+ ' off the contract/.test(fs.readFileSync(path.join(__dirname, '../../entry-confirm.js'), 'utf8')), 'the save box on a deduction says it takes the amount off the contract and names the linked change order (no markup talk)');
 ok(/f\.deduct \? 'Type the amount to take out in Client price/.test(fs.readFileSync(path.join(__dirname, '../../entry-confirm.js'), 'utf8')), 'a deduction card does not show the markup hint');
+ok(/Saved as draft ' \+ \(r\.co\.number \|\| 'change order'\) \+ ': takes '/.test(src) && /\.replace\(\/\\\.\$\/, ''\) \+ \(\(photos/.test(src), 'the saved line names what was saved (takes $X off, linked to the CO) and never doubles the period');
 process.exit(bad ? 1 : 0);
