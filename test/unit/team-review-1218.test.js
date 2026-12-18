@@ -2,6 +2,7 @@
 // 1. A deleted schedule item never shows on the phone Schedule, and a phone Remove reloads the list at once.
 // 2. A photo whose words say receipt / invoice / bill goes to the receipt (draft bill) path for every role, not the site-photo filer.
 // 3. An earlier message that never got an answer is not sent as context with the next ask.
+// 4. A To-do says who it is for and who it is from where the person first sees it (phone Home card shows the meta and the first detail lines; a copy shows "for <owner>").
 const fs = require('fs'), path = require('path'); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8'), ps = fs.readFileSync(path.join(__dirname, '../../phoneshell.js'), 'utf8');
@@ -14,4 +15,11 @@ const f = /var msgs = hist(\.filter\(function \(x, i, a\) \{[^}]*\}\))\.filter\(
 if (f) { const drop = eval('(function(a){return a' + f[1] + ';})'); const h = [{ role: 'user', text: 'mark survey done' }, { role: 'assistant', text: 'done' }, { role: 'user', text: 'Glenrose invoice for toilet rental' }, { role: 'user', text: 'Do this to-do for Mary' }];
   ok(drop([{ role: 'user', text: 'draft a CO' }, { role: 'assistant', text: '', card: {} }, { role: 'user', text: 'make it $500' }]).length === 3, 'a message answered by a card only is kept');
   const r = drop(h); ok(r.length === 3 && !r.some((x) => /toilet/.test(x.text)) && r[2].text === 'Do this to-do for Mary', 'the unanswered photo note is left out, the new ask stays last'); }
+ok(!/#psTodoHost \.item \.d,#psTodoHost \.item \.auto\{display:none\}/.test(ps) && /#psTodoHost \.item \.d\{[^}]*-webkit-line-clamp:2/.test(ps), 'phone Home To-do card shows the first lines of the detail (who it is for / from)');
+const cm = /function copyOf\(t\) \{ (var m = .*?); return m \? m\[1\] : ''; \}/.exec(app); ok(!!cm, 'copy rule exists');
+if (cm) { const copyOf = eval('(function(t){' + cm[1] + '; return m ? m[1] : \'\';})'); ok(copyOf({ source: "Copy of Joe's To-do" }) === 'Joe', 'copy by source'); ok(copyOf({ source: 'Assigned by Lee', detail: "Copy for Rae: this is Joe's job, from Lee." }) === 'Joe', 'copy by detail'); ok(copyOf({ source: 'Ask BuildFlow', detail: 'x' }) === '', 'not a copy'); }
+ok(/copyOf\(t\) \? 'for ' \+ copyOf\(t\) : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\)/.test(app), 'To-do meta line shows "for <owner>" then "from <sender>"');
+// 5. Staff never see a platform person in a To-do source tag (the card's "from X" is read from the source).
+ok(/\['title', 'detail', 'note', 'auto', 'source'\]\.forEach\(function \(f\) \{ if \(t\[f\]\) t\[f\] = String\(t\[f\]\)\.replace/.test(app), 'staff view masks the platform name in the To-do source too');
 process.exit(bad ? 1 : 0);
+
