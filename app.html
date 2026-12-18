@@ -1891,7 +1891,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (p === 'notes') return allHead('Site notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
-    if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || isPm() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
+    if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || isPm() || S.ro ? '' : '<div id="dash-reports"></div><div id="dash-co"></div>') + moneyHtml(DATA.money, 'Company money');
     if (p === 'msgs' || p === 'comments') return allHead(PG[p], 'All jobs') + feedHtml(p, ids);
     return allHead(PG[p], 'Pick a job') + needJob(p);
   }
@@ -2064,6 +2064,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (window.teamMount && $('dash-team')) { try { window.teamMount($('dash-team')); } catch (e) { } }
     if (isField() && $('dash-rcpt') && window.BFFinance && window.BFFinance.receiptOnly && !S.ro) { try { window.BFFinance.receiptOnly($('dash-rcpt'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
     // Financial reports (budgeted vs projected, profitability, WIP, CO profit, invoicing): same gate as Job Health, the finance worker decides
+    // Company overhead: expenses that belong to no job (finance-only, office logins). The server says whether this person gets it.
+    if ($('dash-co') && window.BFFinance && !S.ro) { fetch('https://kdb-finance.mekovacs22.workers.dev/api/company/info', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) { var el = $('dash-co'); if (!el || !d || !d.company) return; el.innerHTML = '<h3>' + d.company.name + '</h3><p>Company expenses that belong to no job: meals, office, fuel. Add a receipt in Ask BF, or here.</p><div id="dash-co-bills"></div>'; window.BFFinance.mount($('dash-co-bills'), { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: S.key, job: { id: d.company.id, name: d.company.name }, jobs: [], tab: 'bills' }); }).catch(function () { }); }
     if ($('dash-reports') && window.BFReports && S.view === 'all') { try { window.BFReports.mount($('dash-reports'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
     // Budget health + subs paid vs owed card at the top of a job's home (the finance worker decides who sees numbers or Coming soon)
     if ($('dash-budget') && window.BFBudgetCard && S.view !== 'all' && S.view !== 'list') { var bj = job(S.view); if (bj) { try { window.BFBudgetCard.mount($('dash-budget'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key, job: { id: bj.id, name: bj.name } }); } catch (e) { } } }
@@ -3297,7 +3299,7 @@ window.dashJobMounted = function (el, job) {
         }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
       }
       function choose(reads, g) {
-        var first = reads[0], jobs = first.jobs || [], byId = {}, h = g.hints || {}, last = ''; jobs.forEach(function (j) { byId[j.id] = j; });
+        var first = reads[0], jobs = (first.jobs || []).slice(), byId = {}, h = g.hints || {}, last = '', co = first.company; if (co && co.id) jobs.push({ id: co.id, name: co.name }); jobs.forEach(function (j) { byId[j.id] = j; });   // company overhead: offered by the server only to office logins, for expenses that belong to no job
         if (reads.length && reads.every(function (r) { return r.looks_like_receipt === false; }) && !/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) {
           box.textContent = ''; line('This does not look like a receipt. Save ' + (reads.length === 1 ? 'it' : 'them') + ' as ' + (reads.length === 1 ? 'a site photo' : 'site photos') + '?');
           box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { var dsc = function () { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).then(function (x) { return x.json(); }); }; return dsc().catch(dsc).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
@@ -3307,6 +3309,7 @@ window.dashJobMounted = function (el, job) {
         try { last = localStorage.getItem('bf_rcpt_job') || ''; } catch (e) { }
         var order = [], why = {};
         function add(id, w) { if (id && byId[id] && order.indexOf(id) < 0) { order.push(id); why[id] = w; } }
+        if (co && co.id && /\b(company|overhead|lunch|dinner|meal|team|office)\b/i.test(what)) add(co.id, 'you called it a company expense');
         add(h.named, 'you named it');
         (first.suggestions || []).forEach(function (s) { add(s.id, s.why); });
         (h.schedule || []).forEach(function (id) { add(id, 'on the schedule today'); });
