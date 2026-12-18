@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612172355', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612181900', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612172355";
+(function(){var BUILD="202612181900";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1723,7 +1723,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // Direct schedule saves from the phone (same calls the desktop Schedule uses): /api/move previews or applies a date change with its ripple; /api/item saves other fields.
   window.bfSchedApi = function (path, body) {
     if (!S.key) return Promise.resolve({ error: 'Not signed in.' });
-    return fetch(SCHED_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) { if (r && !r.error && (body.apply || path === '/api/item')) { try { loadLive(); } catch (x) { } try { window.bfSchedRefresh && window.bfSchedRefresh(); } catch (x) { } } return r; }).catch(function () { return { error: 'Could not reach the schedule just now.' }; });
+    return fetch(SCHED_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) { if (r && !r.error && (body.apply || path === '/api/item' || path === '/api/delete')) { try { loadLive(); } catch (x) { } try { window.bfSchedRefresh && window.bfSchedRefresh(); } catch (x) { } } return r; }).catch(function () { return { error: 'Could not reach the schedule just now.' }; });
   };
   // A click inside the embedded schedule never reaches this page, so an open Project Management menu stuck; close it when focus moves into a frame.
   window.addEventListener('blur', function () { setTimeout(function () { if (S.gopen && document.activeElement && document.activeElement.tagName === 'IFRAME') { S.gopen = ''; render(); } }, 0); });
@@ -3277,6 +3277,7 @@ window.dashJobMounted = function (el, job) {
   function receiptRole() { var r = String(window.__bfRole || '').toLowerCase(), pm = window.__bfPerms || {}; return r === 'field' || (r !== 'sub' && pm.see_financials === false); }   // same test as the server's no-money login: field crew, or anyone whose see-money switch is off
   // Choice lists: two buttons must never read the same. Duplicates get the extra detail; if still the same, the later one is dropped (the office sorts it out).
   function distinctChoices(items, label, extra) { var seen = {}, out = []; items.forEach(function (it) { var l = label(it); if (seen[l] && extra) l += ' ' + extra(it); if (seen[l]) return; seen[l] = 1; out.push({ item: it, label: l }); }); return out; }
+  var BILL_PHOTO_RX = /\b(receipts?|invoices?|bills?)\b/i;   // the person's own words say it is a bill: the receipt path (draft bill, kept even if they walk away), for every role
   function receiptFlow(imgs, what, view, ai, siteFlow) {
     var zz = /[?&]zz=1\b/.test(location.search), FIN = 'https://kdb-finance.mekovacs22.workers.dev', box = view.text;
     var H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
@@ -3546,7 +3547,7 @@ window.dashJobMounted = function (el, job) {
     });
   }
   function askBrain(onText) { // streams an answer from the brain + Gemini chat worker
-    var msgs = hist.filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });
+    var msgs = hist.filter(function (x, i, a) { return !(x.role === 'user' && i < a.length - 1 && a[i + 1].role === 'user'); }).filter(function (x) { return x.text; }).slice(-24).map(function (x) { return { role: x.role, text: x.text }; });   // 12/18 Kyle: an earlier message that never got an answer is left out, so the new ask is the one answered
     return fetch(CHAT + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
       body: JSON.stringify((function () { var b = { messages: msgs, extras: true, team: TEAM }; if (window.bfLang) b.lang = window.bfLang; if (window.bfOrig) b.original = String(window.bfOrig).slice(0, 1500); window.bfOrig = ''; try { window.bfLocRefresh && window.bfLocRefresh(); if (window.bfLoc && window.bfLoc.lat != null) { b.lat = window.bfLoc.lat; b.lng = window.bfLoc.lng; } } catch (e) { } try { if (new URLSearchParams(location.search).get('zz') === '1') b.zz = true; } catch (e) { } if (pendingPrep) { b.prep = pendingPrep; pendingPrep = null; } return b; })()) }).then(function (r) {
       if (!r.ok || !r.body) throw new Error('chat ' + r.status);
@@ -4346,7 +4347,7 @@ window.dashJobMounted = function (el, job) {
     var onlyPics = files.length && files.every(function (f) { return /^image\//i.test(f.type || ''); });
     var bankFile = files.filter(function (f) { return /\.(csv|tsv|xlsx)$/i.test(f.name || '') || /csv|spreadsheetml/i.test(f.type || ''); })[0] || (files.length === 1 && /pdf/i.test(files[0].type || '') && /\b(bank|statement|catch.?up|credit card)\b/i.test(what) ? files[0] : null);
     if (bankFile) p = bankFlow(bankFile, what, ai);   // a bank or credit card file: one review list, nothing recorded until Record is tapped
-    else if (onlyPics) { var siteFlow = function () { return photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); }; p = receiptRole() ? receiptFlow(files, what, view, ai, siteFlow) : siteFlow(); } // field crew and PMs: a receipt or a site photo, asked once; everyone else: guess the job, file as Internal
+    else if (onlyPics) { var siteFlow = function () { return photoFlow(files, what, view, ai, function () { return asRequest(what || 'Photos from the app'); }); }; p = (receiptRole() || BILL_PHOTO_RX.test(what)) ? receiptFlow(files, what, view, ai, siteFlow) : siteFlow(); }   // 12/18 Kyle: "Glenrose invoice for deluxe toilet rental" + photo went to the site-photo filer and was lost; bill words mean a bill for every role // field crew and PMs: a receipt or a site photo, asked once; everyone else: guess the job, file as Internal
     else if (files.length && !proofIntent) p = asRequest(what || 'Photos and files from the app'); // other files go in as work
     else p = (proofIntent ? Promise.all(files.map(shrink)).then(function (d) { proofData = d; me.text = what + ' (proof of payment file attached: ' + files.map(function (f) { return f.name || 'file'; }).join(', ') + ')'; }) : Promise.resolve()).then(function () { return askBrain(function (raw) { view.text.textContent = ''; mdText(view.text, split(raw).text); $('msgs').scrollTop = $('msgs').scrollHeight; }); })
       .then(function (raw) {
