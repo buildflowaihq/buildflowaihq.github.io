@@ -140,8 +140,11 @@
     if (!r || !r.link || !r.link.pg) return;
     var L = r.link, job = L.job || r.job, pg = L.pg, item = pg === 'sched' ? (L.item || '') : '';
     if (window.BFTeamFeed.closePage) window.BFTeamFeed.closePage();
-    if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(job, pg, item); } catch (e) { } if (L.needle && window.bfSeeFlash) window.bfSeeFlash(L.needle); return; }
-    try { if (job && window.dashSetJob) window.dashSetJob(job); if (pg === 'todo') { if (window.showTab) window.showTab('todo'); } else { if (window.showTab) window.showTab('dash'); if (window.dashSeeItem) window.dashSeeItem(pg, item); } if (L.needle && window.bfSeeFlash) window.bfSeeFlash(L.needle); } catch (e) { }
+    /* 12/18d: the row scrolls to and flashes its item. A To-do: bfTodoReveal finds it by id (or title), picks the right person chip and keeps it in view under Done recently.
+       A schedule item opens its own edit form (item id); a CO, PO, bill, invoice, photo or document flashes by its words (needle: number, title or file name) with the same "See it" outline. */
+    var flash = function () { if (pg === 'todo' && window.bfTodoReveal) { window.bfTodoReveal(L.item || '', L.needle || ''); return; } if (L.needle && window.bfSeeFlash) window.bfSeeFlash(L.needle); };
+    if (window.bfPhoneShell && window.bfPhoneShell.enabled()) { try { window.bfPhoneShell.see(job, pg, item); } catch (e) { } flash(); return; }
+    try { if (job && window.dashSetJob) window.dashSetJob(job); if (pg === 'todo') { if (window.showTab) window.showTab('todo'); } else { if (window.showTab) window.showTab('dash'); if (window.dashSeeItem) window.dashSeeItem(pg, item); } flash(); } catch (e) { }
   }
   function changed() { if (T.onChange) { try { T.onChange(); } catch (e) { } } }
   document.addEventListener('click', function (e) {
