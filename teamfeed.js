@@ -36,8 +36,15 @@
     var at = a.at || (a.iso && a.iso.length > 10 ? a.iso : a.iso ? a.iso + 'T12:00:00' : '');
     return { legacy: true, group: g, actor: a.actor || (m ? m[1] : ''), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
   }
+  /* Every row opens the item it names: a change order, PO, bill or invoice row is shown only to people whose app has that page (role rules in app.html navGroups, via dashNav). */
+  var GATED = /^(co|fpo|fbills|finv)$/;
+  function canOpen(pg) {
+    if (!pg || !GATED.test(pg) || typeof window.dashNav !== 'function') return true;
+    try { return window.dashNav().some(function (g) { return g.pages.some(function (p) { return p.id === pg; }); }); } catch (e) { return true; }
+  }
+  function groupOpen(g) { var pg = { co: 'co', po: 'fpo', bill: 'fbills', inv: 'finv' }[g]; return !pg || canOpen(pg); }
   function merged(job, legacy) {
-    var rows = T.rows.filter(function (r) { return job === 'all' || r.job === job; });
+    var rows = T.rows.filter(function (r) { return (job === 'all' || r.job === job) && canOpen(r.link && r.link.pg); });
     var sched = rows.filter(function (r) { return r.group === 'sched'; });
     var old = (legacy || []).filter(function (a) { return a && a.text && (job === 'all' || a.job === job); }).map(legacyRow).filter(function (o) {
       if (o.group !== 'sched') return true;   /* a schedule log line the feed already has as a typed row (same job, within 3 minutes) is shown once */
@@ -56,13 +63,13 @@
   }
   function dayOf(r) { var t = Date.parse(r.at); return isNaN(t) ? (r.date || '') : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase(); }
   function timeOf(r) { var t = Date.parse(r.at); return isNaN(t) || r.legacy && !/T\d\d:\d\d/.test(r.at) || /T12:00:00$/.test(r.at) ? '' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
-  function amountPart(r) { if (r.amount != null) return ' · ' + money(r.amount); if (!T.money && !r.legacy && (r.group === 'co' || r.group === 'po')) return ' · <i>amount hidden</i>'; return ''; }
+  function amountPart(r) { if (r.amount != null) return ' · ' + money(r.amount); if (!T.money && !r.legacy && r.group === 'co') return ' · <i>amount hidden</i>'; return ''; }
   function sentence(r) { return r.legacy ? esc(r.text) : '<span class="tf-who">' + esc(r.actor) + '</span> ' + esc(r.action); }
 
   function controls(mode, job, jobs) {
     var sel = function (f, opts, cur, label) { return '<label class="jd-f tf-f"><span>' + esc(label) + '</span><select data-tf-f="' + f + '" aria-label="' + esc(label) + '"' + (mode === 'phone' ? ' class="ps-date"' : '') + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; };
     var ppl = [['', 'Everyone']].concat(T.people.map(function (p) { return [p, p]; }));
-    var grp = T.groups.filter(function (g) { return g; });
+    var grp = T.groups.filter(function (g) { return g && groupOpen(g[0]); });
     if (mode === 'page') {
       var on = function (k) { return !!T.types[k]; }, none = !Object.keys(T.types).some(on);
       return '<aside class="card tf-side"><div class="ch"><h2>Filter</h2></div>' +

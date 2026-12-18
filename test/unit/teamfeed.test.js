@@ -12,7 +12,7 @@ function boot(answer) {
   const ctx = { window: win, document, location: { search: '' }, Date, Math, JSON, String, Number, Object, Array, isNaN, console, setTimeout,
     fetch: (u, o) => { calls.push({ u, o }); return Promise.resolve({ json: () => Promise.resolve(answer) }); } };
   vm.createContext(ctx); vm.runInContext(src, ctx);
-  return { F: win.BFTeamFeed, calls, listeners };
+  return { F: win.BFTeamFeed, calls, listeners, win };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const now = Date.now(), iso = (minAgo) => new Date(now - minAgo * 60000).toISOString();
@@ -68,6 +68,17 @@ const rows = [
   const noMoney = rows.map((r) => { const x = Object.assign({}, r); delete x.amount; return x; });
   b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders']], money: false }); b.F.init({ base: 'https://chat.test', key: 'bf_pm' }); await tick();
   h = b.F.html('phone', 'all', []);
-  assert.ok(!/\$\d/.test(h) && h.includes('amount hidden'), 'See money off: no figure anywhere, "amount hidden" on CO/PO rows');
+  assert.ok(!/\$\d/.test(h) && h.includes('amount hidden'), 'See money off: no figure anywhere, "amount hidden" on change order rows');
+  // every row opens the item it names: a field/PM app has no Change orders or PO page (app.html navGroups), so those rows and type pills are not shown
+  b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['po', 'Purchase orders'], ['sched', 'Schedule']], money: false });
+  b.F.init({ base: 'https://chat.test', key: 'bf_field' }); await tick();
+  b.F.html('phone', 'all', []);
+  const fieldNav = [{ name: 'Jobs', pages: [{ id: 'summary' }] }, { name: 'Project Management', pages: [{ id: 'sched' }, { id: 'logs' }] }];
+  b.win.dashNav = () => fieldNav;
+  h = b.F.html('phone', 'all', []);
+  assert.ok(h.includes('moved a schedule item') && !h.includes('Change Order draft') && !h.includes('Purchase Order') && !/value="co"|value="po"/.test(h), 'a row the person cannot open (no Change orders / PO page for their role) is not shown, nor its type pill');
+  b.win.dashNav = () => fieldNav.concat([{ name: 'Financial', pages: [{ id: 'co' }, { id: 'fpo' }] }]);
+  h = b.F.html('phone', 'all', []);
+  assert.ok(h.includes('Change Order draft') && h.includes('issued a Purchase Order'), 'with those pages in the person\'s app, the rows show and open');
   console.log('ok team feed');
 })().catch((e) => { console.error(e); process.exit(1); });
