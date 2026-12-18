@@ -66,12 +66,12 @@
     var keepM = [].slice.call(el.querySelectorAll('.bf-modal:not([data-editor])'));
     keepM.forEach(function (m) { m.remove(); });
     var d = S.data, h = '<div class="bf-note' + (S.note ? ' show' + (S.noteBad ? ' bad' : '') : '') + '">' + esc(S.note) + '</div>';
-    h += '<div class="ch"><h2>Financial</h2><span class="dk-src" style="margin:0">Live in BuildFlowAI · numbers start from your current software</span></div>';
+    if (!S.billsOnly) h += '<div class="ch"><h2>Financial</h2><span class="dk-src" style="margin:0">Live in BuildFlowAI · numbers start from your current software</span></div>';
     if (S.err) { el.innerHTML = h + '<p class="dk-empty">' + esc(S.err) + '</p>'; return; }
     if (!d) { el.innerHTML = h + '<p class="dk-empty">Loading…</p>'; return; }
     var T = [['overview', 'Overview'], ['est', 'Estimate'], ['jcb', 'Job costing budget'], ['po', 'Purchase orders', d.rollup.pending.pos], ['co', 'Change orders', d.rollup.pending.cos], ['inv', 'Invoices', d.rollup.pending.invoices_draft], ['bills', 'Bills', (d.rollup.pending.bills || 0)], ['pay', 'Payments'], ['cm', 'Credit memos'], ['dep', 'Deposits', (d.rollup.billing.deposits_held > 0 ? 1 : 0)], ['rfi', 'RFIs', (d.rollup.pending.rfis || 0)], ['vendors', 'Vendors']];
     if (!S.single) h += '<div class="dk-tabs bf-tabs" role="tablist">' + T.map(function (t) { return '<button role="tab" data-bf-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? ' <span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    h += '<div class="bf-quick" aria-label="Quick actions"><button class="bf-btn" data-bf-new="co">+ Change order</button><button class="bf-btn" data-bf-new="po">+ PO</button><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-bnew>+ Bill / receipt</button></div>';
+    h += '<div class="bf-quick" aria-label="Quick actions">' + (S.billsOnly ? '' : '<button class="bf-btn" data-bf-new="co">+ Change order</button><button class="bf-btn" data-bf-new="po">+ PO</button><button class="bf-btn" data-bf-new="inv">+ Invoice</button>') + '<button class="bf-btn alt" data-bf-bnew>+ Bill / receipt</button></div>';
     h += S.tab === 'overview' ? overview(d) : S.tab === 'est' ? estTab(d) : S.tab === 'jcb' ? jcbTab(d) : S.tab === 'po' ? poList(d) : S.tab === 'co' ? coList(d) : S.tab === 'vendors' ? vendorTab() : S.tab === 'bills' ? billList(d) : S.tab === 'pay' ? payTab() : S.tab === 'cm' ? cmTab(d) : S.tab === 'dep' ? depTab(d) : S.tab === 'rfi' ? rfiTab(d) : invList(d);
     el.innerHTML = h;
     keepM.forEach(function (m) { el.appendChild(m); });
@@ -976,7 +976,7 @@
     // opts: { api, key, job:{id,name,client}, snap:{f,pos,cos,inv,budget} }
     mount: function (el, opts) {
       var sameJob = !!(S.job && S.job.id === opts.job.id);
-      S.single = !!opts.tab; if (opts.tab) S.tab = opts.tab; if (opts.fresh && !opts.tab) S.tab = 'overview';   /* opening Job Price Summary from the menu starts on Overview, not the last tab used */
+      S.single = !!opts.tab; S.billsOnly = !!opts.billsOnly; if (opts.tab) S.tab = opts.tab; if (opts.fresh && !opts.tab) S.tab = 'overview';   /* opening Job Price Summary from the menu starts on Overview, not the last tab used */
       S.api = String(opts.api || '').replace(/\/$/, ''); S.chat = String(opts.chat || '').replace(/\/$/, ''); S.key = opts.key; S.job = opts.job; S.jobs = opts.jobs || []; S.snap = opts.snap || null; S.el = el; bind(el);
       if (sameJob && S.data) { draw(); if (!S.ed) load(); return; }   // same job re-opened: show what we have now, then fetch the latest (a change order saved from Ask BF would otherwise be missing)
       if (!sameJob) { S.tab = opts.tab || 'overview'; S.ed = null; S.data = null; S.note = ''; }
