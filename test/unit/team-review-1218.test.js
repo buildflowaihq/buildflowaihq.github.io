@@ -21,5 +21,11 @@ if (cm) { const copyOf = eval('(function(t){' + cm[1] + '; return m ? m[1] : \'\
 ok(/copyOf\(t\) \? 'for ' \+ copyOf\(t\) : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\)/.test(app), 'To-do meta line shows "for <owner>" then "from <sender>"');
 // 5. Staff never see a platform person in a To-do source tag (the card's "from X" is read from the source).
 ok(/\['title', 'detail', 'note', 'auto', 'source'\]\.forEach\(function \(f\) \{ if \(t\[f\]\) t\[f\] = String\(t\[f\]\)\.replace/.test(app), 'staff view masks the platform name in the To-do source too');
+// 6. Coordinator review 12/18: a Do it answer is never a printable "Prepared by BuildFlowAI" sheet (only Help me is), the receipt/photo job picker is styled, a tap while a card waits says why.
+ok((app.match(/msg\.onTodo && msg\.prep && !msg\.dcard && msg\.role !== 'user'/g) || []).length === 2, 'prep sheet and Print button only for a Help me answer with no question card');
+ok(/pendingOn = t\.id; pendingTitle = t\.title; pendingIsPrep = true; show\('chat'\);\n    var k = prepKind\(t\);/.test(app), 'only Help me marks the answer as a prep sheet');
+ok(/ai\.prep = pendingIsPrep;/.test(app) && /if \(ai\.onTodo && ai\.prep && \(ai\.text \|\| ''\)\.length > 150\) prepSave/.test(app), 'the prep flag is carried and only preps are kept as sheets');
+ok(/\.bf-pick\{[^}]*background:var\(--card\);color:var\(--ink\);border:1\.5px solid var\(--line\)/.test(app), 'receipt and photo job pickers use the app styling, not a plain white select');
+ok(/if \(busy && what\) \{ var bh = \$\('hint'\);[^}]*Answer the question above first/.test(app), 'a tap while a card waits says why in one line and keeps the words');
 process.exit(bad ? 1 : 0);
 
