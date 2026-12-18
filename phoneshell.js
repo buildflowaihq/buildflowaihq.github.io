@@ -72,6 +72,7 @@
     ws.forEach(function (w) {
       var base = wj[w], jc = base.color || '';
       wcache[w].items.forEach(function (i) {
+        if (i.status === 'deleted') return;   /* 12/18 Kyle: a removed item kept showing on the phone, so he removed it three more times */
         var rel = []; (i.links || []).forEach(function (l) { var q = g[l.from]; if (q) rel.push({ k: 'Starts after', title: q.titleClean || q.title }); });
         Object.keys(g).forEach(function (id) { ((g[id] && g[id].links) || []).forEach(function (l) { if (l.from === i.id && g[id].job === i.job) rel.push({ k: 'Then', title: g[id].titleClean || g[id].title }); }); });
         var c = String(i.color || i.displayColor || ''), sd = String(i.start || '').slice(0, 10), ed = String(i.end || sd).slice(0, 10), as = i.assignees || [];

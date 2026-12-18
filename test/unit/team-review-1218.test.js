@@ -1,0 +1,17 @@
+// node test/unit/team-review-1218.test.js : fixes from the 12/18 review of the team's real actions.
+// 1. A deleted schedule item never shows on the phone Schedule, and a phone Remove reloads the list at once.
+// 2. A photo whose words say receipt / invoice / bill goes to the receipt (draft bill) path for every role, not the site-photo filer.
+// 3. An earlier message that never got an answer is not sent as context with the next ask.
+const fs = require('fs'), path = require('path'); let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8'), ps = fs.readFileSync(path.join(__dirname, '../../phoneshell.js'), 'utf8');
+ok(/wcache\[w\]\.items\.forEach\(function \(i\) \{\s*if \(i\.status === 'deleted'\) return;/.test(ps), 'phone Schedule skips deleted items');
+ok(/path === '\/api\/item' \|\| path === '\/api\/delete'\)\) \{ try \{ loadLive\(\); \}/.test(app), 'a Remove reloads the schedule');
+const m = /var BILL_PHOTO_RX = (\/.*?\/i);/.exec(app); ok(!!m, 'bill-words rule exists');
+if (m) { const rx = eval(m[1]); ['Glenrose invoice for deluxe toilet rental', 'receipt for lumber', 'Home Depot bill'].forEach((t) => ok(rx.test(t), 'bill words: ' + t)); ['framing progress', 'Billy on site', 'kitchen photos'].forEach((t) => ok(!rx.test(t), 'not bill words: ' + t)); }
+ok(/\(receiptRole\(\) \|\| BILL_PHOTO_RX\.test\(what\)\) \? receiptFlow\(/.test(app), 'bill words route photos to the receipt flow for every role');
+const f = /var msgs = hist(\.filter\(function \(x, i, a\) \{[^}]*\}\))\.filter\(function \(x\) \{ return x\.text; \}\)\.slice\(-24\)/.exec(app); ok(!!f, 'unanswered earlier messages are dropped from context');
+if (f) { const drop = eval('(function(a){return a' + f[1] + ';})'); const h = [{ role: 'user', text: 'mark survey done' }, { role: 'assistant', text: 'done' }, { role: 'user', text: 'Glenrose invoice for toilet rental' }, { role: 'user', text: 'Do this to-do for Mary' }];
+  ok(drop([{ role: 'user', text: 'draft a CO' }, { role: 'assistant', text: '', card: {} }, { role: 'user', text: 'make it $500' }]).length === 3, 'a message answered by a card only is kept');
+  const r = drop(h); ok(r.length === 3 && !r.some((x) => /toilet/.test(x.text)) && r[2].text === 'Do this to-do for Mary', 'the unanswered photo note is left out, the new ask stays last'); }
+process.exit(bad ? 1 : 0);
