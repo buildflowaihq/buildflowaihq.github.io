@@ -19,4 +19,7 @@ ok(!/#psTodoHost \.item \.d,#psTodoHost \.item \.auto\{display:none\}/.test(ps) 
 const cm = /function copyOf\(t\) \{ (var m = .*?); return m \? m\[1\] : ''; \}/.exec(app); ok(!!cm, 'copy rule exists');
 if (cm) { const copyOf = eval('(function(t){' + cm[1] + '; return m ? m[1] : \'\';})'); ok(copyOf({ source: "Copy of Joe's To-do" }) === 'Joe', 'copy by source'); ok(copyOf({ source: 'Assigned by Lee', detail: "Copy for Rae: this is Joe's job, from Lee." }) === 'Joe', 'copy by detail'); ok(copyOf({ source: 'Ask BuildFlow', detail: 'x' }) === '', 'not a copy'); }
 ok(/copyOf\(t\) \? 'for ' \+ copyOf\(t\) : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\)/.test(app), 'To-do meta line shows "for <owner>" then "from <sender>"');
+// 5. Staff never see a platform person in a To-do source tag (the card's "from X" is read from the source).
+ok(/\['title', 'detail', 'note', 'auto', 'source'\]\.forEach\(function \(f\) \{ if \(t\[f\]\) t\[f\] = String\(t\[f\]\)\.replace/.test(app), 'staff view masks the platform name in the To-do source too');
 process.exit(bad ? 1 : 0);
+
