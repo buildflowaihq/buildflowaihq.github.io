@@ -3977,6 +3977,21 @@ window.dashJobMounted = function (el, job) {
         }, function () { return viaRequest(); });
     }
   };
+  // Phone forms save straight away (no second card in Ask BF). A log or To-do goes through the SAME senders the Ask BF cards use (ACT.dailylog, ACT.todo).
+  // Pictures on a log are filed with /api/photo/file (internal only; "client can see" still goes through the Ask BF card and its approval).
+  window.bfPhoneSave = function (type, v, c, files) {
+    c = c || {}; files = files || [];
+    if (type === 'todo') return ACT.todo.send(v, c);
+    if (type !== 'dailylog') return Promise.reject(new Error('Unknown form.'));
+    if (!files.length) return ACT.dailylog.send(v, c);
+    var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
+    return Promise.all(files.map(shrink)).then(function (data) {
+      return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: c.job, caption: String(v.notes || '').trim(), caption_client: false, zz: zz, photos: data }) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
+      if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t add photos on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
+      return 'Saved to ' + (c.jobName || c.job) + ': the log and ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' (team only).';
+    });
+  };
   // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
   function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }
   function bankFlow(f, what, ai) {
