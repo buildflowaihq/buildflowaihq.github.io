@@ -3688,6 +3688,10 @@ window.dashJobMounted = function (el, job) {
   ACT.invitesent = { send: function (v, c) { return invPost('/cancel', { id: c.id }).then(function (r) { if (r.error) throw new Error(r.error); return 'Canceled. A cancel notice went to everyone.'; }); } };
   ACT.cosend = {   // send a change order to the client (Ask BF): only after Send; finance refuses a second send, so one tap by Kyle, Mary or Sam is the only send.
     send: function (v, c) {
+      if (c.resend) return finPost('co/act', { job: c.job, id: c.id, action: 'resend' }).then(function (r) {   // already out and unsigned: the SAME signing link is emailed again, no second document
+        if (!r.ok) throw new Error(r.error || 'Nothing was resent.');
+        return r.duplicate ? 'It was just resent. Nothing new was sent.' : 'Sent again: ' + ((c.to || []).join(', ') || 'the client') + ' got the same signing link for ' + c.number + '.';
+      });
       return finPost('co/act', { job: c.job, id: c.id, action: 'send' }).then(function (r) {
         if (!r.ok) throw new Error(r.error || 'The change order was NOT sent.');
         return 'Change order ' + c.number + ' sent to ' + ((c.to || []).join(', ') || 'the client') + '.';
