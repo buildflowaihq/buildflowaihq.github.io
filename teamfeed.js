@@ -15,7 +15,10 @@
   var GROUP_PHONE = { co: 'COs', po: 'POs', bill: 'Bills', inv: 'Invoices', sched: 'Schedule', todo: 'To-dos', files: 'Files', log: 'Daily logs' };
   /* A person's name on the phone pill: whole when short, else "Kyle S.", else the first word cut (the value stays the full name, so the filter is exact). */
   function shortName(n) { n = String(n || ''); if (n.length <= 9) return n; var w = n.split(/\s+/).filter(Boolean), f = w[0] || n; if (w.length > 1 && (f + ' ' + w[w.length - 1][0] + '.').length <= 9) return f + ' ' + w[w.length - 1][0] + '.'; return f.length <= 9 ? f : f.slice(0, 8) + '…'; }
-  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '' };
+  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '', platform: '' };
+  /* Who did it (Michael 12/18): the system and the platform's own people show as the company's platform name, which the server answers (GET /api/feed "platform",
+     from the client setting platform_name). Never the word "System" and never a name written into this file; the avatar initials come from the same name. */
+  function shownWho(a) { var t = String(a == null ? '' : a).trim(); return (!t || /^system$/i.test(t)) && T.platform ? T.platform : t; }
 
   function zz() { return /[?&]zz=1\b/.test(location.search); }
   function load(force) {
@@ -28,7 +31,9 @@
       .then(function (d) {
         T.busy = false;
         if (!d || d.ok !== true) { T.err = (d && d.error) || 'unavailable'; return; }
-        T.off = !!d.off; T.ok = !d.off; T.err = ''; T.rows = d.rows || []; T.people = d.people || []; T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
+        T.off = !!d.off; T.ok = !d.off; T.err = ''; T.platform = typeof d.platform === 'string' ? d.platform.trim() : '';
+        T.rows = (d.rows || []).map(function (r) { r.actor = shownWho(r.actor); return r; });
+        T.people = (d.people || []).map(shownWho).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
         if (T.onChange) { try { T.onChange(); } catch (e) { } }
       }).catch(function (e) { T.busy = false; T.err = String(e); });
   }
@@ -36,11 +41,11 @@
   /* Older rows the app already had (daily log / site note / message added, schedule log lines, Buildertrend-synced): kept, shown with the new ones. */
   function initials(n) { var w = String(n || '').split(/\s+/).filter(Boolean); return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase() : ''; }
   function legacyRow(a) {
-    var t = String(a.text || ''), m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/);
+    var t = String(a.text || '').replace(/\(System\)\s*$/, function (x) { return T.platform ? '(' + T.platform + ')' : x; }), m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/);
     var g = a.kind === 'log' || a.kind === 'note' || /^(Daily log|Site note) added/.test(t) ? 'log' : /^Schedule/.test(t) ? 'sched' : 'other';
     var pg = a.kind === 'note' || /^Site note/.test(t) ? 'notes' : a.kind === 'msg' || /^Message sent/.test(t) ? 'msgs' : g === 'log' ? 'logs' : g === 'sched' ? 'sched' : '';
     var at = a.at || (a.iso && a.iso.length > 10 ? a.iso : a.iso ? a.iso + 'T12:00:00' : '');
-    return { legacy: true, group: g, actor: a.actor || (m ? m[1] : ''), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
+    return { legacy: true, group: g, actor: shownWho(a.actor || (m ? m[1] : '')), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
   }
   /* Every row opens the item it names. A change order, PO, bill or invoice row needs BOTH rights: the server's (money:true = the finance pages let this login in, the same
      test the finance worker's route gate uses: login role field or "See money" off is refused) and the page in this person's app menu (navGroups, via dashNav). 12/18b */

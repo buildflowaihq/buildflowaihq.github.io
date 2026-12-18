@@ -119,5 +119,21 @@ const rows = [
   b = boot({ ok: true, rows: [], people: [], groups: [['log', 'Daily logs']], money: false, tz: 'America/Los_Angeles' }); b.F.init({ base: 'https://chat.test', key: 'bf_log' }); await tick();
   h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Daily log added: ZZ footing inspection (ZZ Field)', kind: 'log', actor: 'ZZ Field', at }]);
   assert.ok(h.includes('Daily log added: ZZ footing inspection (ZZ Field)') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
+  // 12/18c (Michael 12/18): the system and the platform's own people show as the company's PLATFORM NAME (server "platform", client setting platform_name),
+  // never the word "System" and never a name written into this file. The avatar initials come from that name.
+  b = boot({ ok: true, rows: [
+    { id: 's1', type: 'todo.created', group: 'todo', actor: 'ZZ Platform Co', action: 'added a To-do', detail: 'Draw 2 ready to bill', job: 'zz-a', at, link: { pg: 'todo', job: 'zz-a' } },
+    { id: 's2', type: 'todo.done', group: 'todo', actor: 'System', action: 'completed a To-do', detail: 'Old-server row', job: 'zz-a', at, link: { pg: 'todo', job: 'zz-a' } },
+    { id: 's3', type: 'todo.done', group: 'todo', actor: '', action: 'completed a To-do', detail: 'Blank actor', job: 'zz-a', at, link: { pg: 'todo', job: 'zz-a' } }],
+    people: ['ZZ Platform Co', 'System'], groups: [['todo', 'To-dos']], money: false, tz: 'America/Los_Angeles', platform: 'ZZ Platform Co' });
+  b.F.init({ base: 'https://chat.test', key: 'bf_plat' }); await tick();
+  h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Schedule synced (System)', kind: 'sched', at }]);
+  assert.ok(!/>System</.test(h) && !/\bSystem\b/.test(h.replace(/<[^>]*>/g, ' ')), 'no row shows the word System: ' + h.replace(/<[^>]*>/g, ' ').slice(0, 400));
+  assert.strictEqual((h.match(/<span class="tf-who">ZZ Platform Co<\/span>/g) || []).length, 3, 'system, old "System" and blank actors all show the platform name');
+  assert.ok(h.includes('Schedule synced (ZZ Platform Co)') && (h.match(/>ZP<\/i>|>ZC<\/i>/g) || []).length >= 4, 'older rows too; avatar initials come from the platform name');
+  assert.ok(!/<option[^>]*>System</.test(h) && /<option value="ZZ Platform Co">/.test(h), 'Performed by lists the platform name, never System');
+  // static: no hard-coded actor word or platform name in the app's feed file
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.ok(!/['"`]System['"`]/.test(code) && !/['"`]\(System\)['"`]/.test(code) && !/BuildFlowAI/.test(code), 'teamfeed.js has no literal "System" label and no hard-coded platform name');
   console.log('ok team feed');
 })().catch((e) => { console.error(e); process.exit(1); });
