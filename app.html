@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612192355', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612192358', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -981,7 +981,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612192355";
+(function(){var BUILD="202612192358";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1162,10 +1162,10 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       mine.forEach(function (x) { var dv = String(x.due || '').slice(0, 10); if (dv && dv < DATA.today) over++; else if (dv === DATA.today) tdy++; });
       var c3 = function (title, rows, empty) { return '<div class="dk-tc"><h3>' + title + '</h3>' + (rows.length ? '<ul>' + rows.map(function (r) { return '<li><button class="link" data-pg="' + r[1] + '">' + esc(r[0]) + '</button> <b>' + r[2] + '</b></li>'; }).join('') + '</ul>' : '<p class="dk-ok">✓</p><p class="dk-src">' + empty + '</p>') + '</div>'; };
       var you = [], team = [], tod = [];
-      if (T.loaded && !T.locked && T.seeInv) you.push(['Invoices', 'finv', T.inv]); if (over) you.push(['To-dos', 'todo', over]);
+      if (T.loaded && !T.locked && T.seeInv) you.push(['Invoices', 'finv', T.inv]);
       if (T.loaded && !T.locked) team.push(['Bills', 'fbills', T.bills]);
-      if (tdy) tod.push(['To-dos', 'todo', tdy]); var ti = T.today.filter(function (x) { return x.kind === 'inv'; }).length, tb = T.today.length - ti; if (ti) tod.push(['Invoices', 'finv', ti]); if (tb) tod.push(['Bills', 'fbills', tb]);
-      return '<section class="card dk-trip">' + (T.locked || !T.loaded && !T.locked && false ? '' : c3('Past due for you', you, 'Nothing is past due.') + c3('Past due for your team', team, 'Nothing is past due.')) + c3('Due today', tod, 'You have nothing due today.') + c3('Action items for you', mine.length ? [['To-dos', 'todo', mine.length]] : [], 'Nothing requires your attention at the moment.') + '</section>';
+      var ti = T.today.filter(function (x) { return x.kind === 'inv'; }).length, tb = T.today.length - ti; if (ti) tod.push(['Invoices', 'finv', ti]); if (tb) tod.push(['Bills', 'fbills', tb]);
+      return '<section class="card dk-trip">' + (T.locked || !T.loaded && !T.locked && false ? '' : c3('Past due for you', you, 'Nothing is past due.') + c3('Past due for your team', team, 'Nothing is past due.')) + c3('Due today', tod, 'You have nothing due today.') + c3('Action items for you', [], 'Nothing requires your attention at the moment.') + '</section>';
     }
     return '<section class="card dk-trip">' + col('Past due for your team', by('over'), 'Nothing is past due.') + col('Due today', by('today'), 'You have nothing due today.') + col('Action items', [], 'Nothing requires your attention at the moment.') + '</section>';
   }
@@ -2922,22 +2922,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612192355">
+<link rel="stylesheet" href="finance.css?v=202612192358">
 <script src="askmd.js?v=202612102330"></script>
 <script src="chathist.js?v=202612190500"></script>
-<script src="auth.js?v=202612192355"></script>
-<script src="bell.js?v=202612192355"></script>
-<script src="whatsnew.js?v=202612192355"></script>
+<script src="auth.js?v=202612192358"></script>
+<script src="bell.js?v=202612192358"></script>
+<script src="whatsnew.js?v=202612192358"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
 <script src="teamfeed.js?v=202612181300"></script>
 <script src="summary.js?v=202612191000"></script>
-<script src="phoneshell.js?v=202612192355"></script>
+<script src="phoneshell.js?v=202612192358"></script>
 <script src="phonemoney.js?v=202612172355"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612192355"></script>
-<script src="finance.js?v=202612192355"></script>
+<script src="entry-confirm.js?v=202612192358"></script>
+<script src="finance.js?v=202612192358"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
