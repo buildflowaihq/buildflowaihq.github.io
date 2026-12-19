@@ -13,3 +13,5 @@ console.log('ok po approve choice');
 assert.ok(/\.bf-bpm\{/.test(fs.readFileSync(path.join(__dirname, '../../finance.css'), 'utf8')), 'the Mark paid picker uses the app select styling, not the plain browser one');
 assert.ok(/\(k === 'co' \|\| k === 'inv' \|\| k === 'po'\)/.test(fin) && /a purchase order/.test(fin), 'the PO screen has the same "Ask BF" button the credit memo, change order and invoice screens have, and it starts "Create a purchase order ..."');
 console.log('ok po ask bf button');
+assert.ok(/Mark as a Variance PO/.test(fin) && /data-f="variance\.code"/.test(fin) && /:variance_code/.test(fin) && /\['Variance', function \(r\)/.test(fin), 'the PO form has the BT Variance PO tick, a code for the PO and a code per line, and the PO list has a Variance column');
+console.log('ok po variance');
