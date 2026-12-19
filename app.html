@@ -4691,7 +4691,9 @@ window.dashJobMounted = function (el, job) {
   }
   function drawTodos() {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
-    if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto', 'source'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); if (/^Michael( Kovacs)?$/.test(String(t.person || ''))) t.person = 'BuildFlowAI'; }); // Kyle, Mary and Sam never see Michael's name (12/19: not in the person chips or the card either)
+    // 12/19: the To-do service calls owners "admin" too, so the mask keys on WHO is looking: only the platform person (TEAM role BuildFlowAI) sees the real name
+    var platformMe = TEAM.some(function (m) { return /^BuildFlowAI/.test(m.role || '') && String(m.name).split(' ')[0] === me; });
+    if (!platformMe) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto', 'source'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); if (/^Michael( Kovacs)?$/.test(String(t.person || ''))) t.person = 'BuildFlowAI'; }); // Kyle, Mary and Sam never see Michael's name (12/19: not in the person chips or the card either)
     var people = []; TEAM.forEach(function (m) { var n = String(m.name).split(' ')[0]; if (/^BuildFlowAI/.test(m.role || '') && n !== me) return; if (people.indexOf(n) < 0) people.push(n); }); todos.forEach(function (t) { if (people.indexOf(t.person) < 0) people.push(t.person); }); // everyone on the team is in the toggle, including people with nothing assigned yet
     var fl = $('filters'); fl.hidden = !(admin || team); fl.innerHTML = '';
     if (admin || team) ['all'].concat(people).forEach(function (p) {

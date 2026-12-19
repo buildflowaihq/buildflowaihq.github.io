@@ -39,5 +39,6 @@ ok(/esc\(\[todoJobName\(t\.job\), st\]/.test(app), 'Assigned out rows use the jo
 ok(!/\(t\.job \? ' \(' \+ t\.job \+ '\)' : ''\)/.test(app), 'Do it / Help me text uses the job name, not the id');
 ok(/\{ id: '', name: todoJobName\(t\.job\) \}/.test(app), 'phone My Tasks falls back to the job name');
 ok(/if \(\/\^Michael\( Kovacs\)\?\$\/\.test\(String\(t\.person \|\| ''\)\)\) t\.person = 'BuildFlowAI';/.test(app), 'staff never see the platform owner as a To-do person or filter chip');
+ok(/var platformMe = TEAM\.some\(/.test(app) && /if \(!platformMe\) todos\.forEach/.test(app) && !/if \(!admin\) todos\.forEach\(function \(t\) \{ \['title'/.test(app), 'owners marked admin by the To-do service are masked too (only the platform person sees the name)');
 process.exit(bad ? 1 : 0);
 
