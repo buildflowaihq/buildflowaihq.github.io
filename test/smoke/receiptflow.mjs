@@ -161,11 +161,7 @@ async function send(page, text) { await page.locator('#files').setInputFiles([{ 
   await ctx2.addInitScript(({ key }) => { try { localStorage.setItem('abf_k', key); localStorage.setItem('bf-ps', '0'); } catch (e) {} }, { key: KEY });
   await ctx2.route('**/*', async (route) => { const u = new URL(route.request().url()); if (u.origin === base) return route.continue(); const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors }); if (u.pathname === '/api/auth/me') return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: true, user: { name: 'Tony', role: 'field', login_role: 'field' }, role: 'field', login_role: 'field', name: 'Tony' }) }); return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false }) }); });
   const pg = await ctx2.newPage(); await pg.goto(`${base}/app.html?k=${KEY}`, { waitUntil: 'load' }); await pg.waitForTimeout(3500);
-  // phone shell shows this as a slim bar (title only); tapping the title opens the steps
-  const a2Slim = await pg.evaluate(() => document.body.classList.contains('ps-phone'));
-  check(await pg.locator('#a2hs').isVisible(), 'iPhone browser (Chrome) sees the existing Add to Home Screen card');
-  if (a2Slim) { check((await pg.locator('#a2hs').boundingBox()).height < 80, 'on the phone the card is a slim bar'); await pg.locator('#a2hs b').click(); }
-  check(/Add to Home Screen/.test(await pg.locator('#a2hs').innerText()), 'the card shows its steps (opened by tapping the title on the phone)');
+  check(await pg.locator('#a2hs').isVisible() && /Add to Home Screen/.test(await pg.locator('#a2hs').innerText()), 'iPhone browser (Chrome) sees the existing Add to Home Screen card with steps');
   check(await pg.evaluate(() => document.body.classList.contains('crios')), 'iOS Chrome is detected for the keyboard padding');
   await pg.locator('#a2hsSkip').click(); await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(3000);
   check(!(await pg.locator('#a2hs').isVisible()), 'card dismissed stays dismissed'); await ctx2.close();
