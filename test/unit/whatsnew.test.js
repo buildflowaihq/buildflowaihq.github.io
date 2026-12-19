@@ -17,6 +17,7 @@ const src = fs.readFileSync(path.join(__dirname, '../../whatsnew.js'), 'utf8');
 assert.ok(/getElementById\('bellBtn'\)/.test(src) && /bf-chk|button/.test(src), 'sits next to the bell');
 assert.ok(/role unknown = hide/.test(src), 'role unknown fails closed');
 assert.ok(!/portal/i.test(src), 'staff app only');
+assert.ok(/body\.ps-form #wnBtn/.test(src), 'hidden under the phone flow ps-form class too');
 assert.ok(/html\.bf-lock body\.ps-on #bellBtn[^']*#wnBtn[^']*visibility:hidden/.test(src) && /#dash \.dk-mc/.test(src) && /#psSheet\.open/.test(src), 'phone: bell and megaphone step away while a form or sheet is open (real iPhone 12/19)');
 new Function(src);   // must parse
 const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
