@@ -40,4 +40,8 @@ ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / titl
   ok(/confirm: 'Publish'/.test(ec) && /l: 'Client can see'/.test(ec) && !/Post log|Who sees it/.test(ec), 'desktop Daily Log card says Publish + Client can see, like the phone');
   ok(!/say\('Daily log'/.test(app) && />\+ Daily Log</.test(app) && !/>\+ Log</.test(app), 'desktop chips say Daily Log, not Log or Note');
   ok(!/\/api\/dash\/notes/.test(app), 'the app no longer posts a site note'); }
+
+// 12/19 desktop = phone fields: same heading, Title, photos, date format, Notes prompt.
+{ const ec = fs.readFileSync(__dirname + '/../../entry-confirm.js', 'utf8'), i = ec.indexOf('    dailylog: {'), blk = ec.slice(i, ec.indexOf('effects:', i));
+  ok(/title: 'Add Daily Log'/.test(blk) && /photos: 1/.test(blk) && /Title \(optional\)/.test(blk) && /fmt: 1/.test(blk) && /Progress:\\nIssues:\\nMaterials Delivered:/.test(blk) && /check: \['client', 'internal'\]/.test(blk), 'desktop Daily Log card carries the same heading and fields as the phone form'); }
 process.exit(bad ? 1 : 0);
