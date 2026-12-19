@@ -359,17 +359,26 @@
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
     var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
     var one = d.jobName ? d.jobName : '';
-    if (d.jinfo) h += card('Current Job', '<div style="font-size:16px;font-weight:600;margin-top:6px">' + esc(one) + '</div>' + (d.jinfo.address ? '<div class="psp-muted" style="display:block">' + esc(d.jinfo.address) + '</div>' : '') + (d.jinfo.pm ? '<div class="psp-muted" style="display:block">Project manager: ' + esc(d.jinfo.pm) + '</div>' : '') + (d.jinfo.client ? '<div class="psp-chips-row">' + String(d.jinfo.client).split(/\s*(?:,| & | and )\s*/).filter(Boolean).map(function (c) { return '<span class="psp-chip">' + esc(c) + '</span>'; }).join('') + '</div>' : ''), 'Job details', 'pg:det');
-    else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
-    var nT = window.bfMyTodoItems ? window.bfMyTodoItems(curJob()).slice(0, 3).length : 0;
-    var sec2 = function (title, body, link, act) { return '<div class="psp-h2">' + esc(title) + '</div>' + body + (link ? '<button type="button" class="psp-lnk psp-lnk2" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : ''); };
-    h += sec2('My To-dos', nT ? '<div id="psTodoHost"></div>' : '<div class="psp-muted" style="margin:0 2px 10px">No to-dos assigned to you. To-dos assigned to you will appear here.</div>', 'View To-dos', 'todo');
-    var up = d.sched.filter(function (e) { return (e.end || e.date) >= d.today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
-    h += sec2('Upcoming Schedule', up.length ? up.map(function (e) { return '<div class="item"><div class="t">' + esc(e.title) + '</div><div class="meta">' + esc(fmt(e.date < d.today ? d.today : e.date, { month: 'short', day: 'numeric' }) + ' · ' + (e.who || 'Unassigned')) + '</div></div>'; }).join('') : '<div class="psp-muted" style="margin:0 2px 10px">Nothing coming up.</div>', 'View Schedule', 'view:sched');
-    if (pg.docs) h += card('Documents', (d.files && d.files.length) ? d.files.map(function (f) { return '<div class="psp-ev"><span class="t">' + esc(f.date ? fmt(f.date, { month: 'short', day: 'numeric' }) : '') + '</span><span>' + esc(f.name) + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No documents yet.</div>', 'View Documents', 'pg:docs');
-    h += card('Daily Logs', '<div class="psp-muted" style="display:block;margin-top:2px">What happened on site. Instructions go in To-dos.</div>' + (d.logs.length ? d.logs.slice(0, 2).map(function (l) { return '<div class="psp-ev"><span class="t">' + esc(/^\d{4}-\d\d-\d\d$/.test(String(l.date || '')) ? fmt(l.date, { month: 'short', day: 'numeric' }) : String(l.date || '').replace(/^\w+, /, '').replace(/, \d{4}$/, '')) + '</span><span>' + esc(l.title || l.text || '') + '</span></div>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No recent daily logs.</div>'), 'View Daily Logs', 'view:logs');
-    if (pg.photos) h += card('Photos', '<div class="psp-muted" style="margin-top:6px">' + (c.photos ? esc(c.photos) + ' photos' : 'No recent photos.') + '</div>', 'View Photos', 'pg:photos');
-    if (pg.msgs) { msgRows = d.msgs || []; h += card('Messages', msgRows.length ? msgRows.map(function (m, i) { return '<button type="button" class="psp-msg' + (m.isNew ? ' unr' : '') + '" data-ps-act="msg:' + i + '"><span class="psp-m1">' + (m.isNew ? '<i class="psp-ud" aria-label="New"></i>' : '') + '<b>' + esc(m.from) + '</b><span class="psp-muted">' + esc(m.date) + '</span></span>' + (m.title ? '<span class="psp-m2">' + esc(m.title) + (m.n > 1 ? ' <span class="psp-mn">' + m.n + '</span>' : '') + (m.tag ? ' <span class="psp-st psp-st-' + esc(m.tag) + '">' + esc(m.tagText) + '</span>' : '') + '</span>' : '') + '<span class="psp-muted psp-clamp">' + esc(m.text) + '</span></button>'; }).join('') : '<div class="psp-muted" style="margin-top:6px">No messages.</div>', 'View Messages', 'pg:msgs'); }
+    var SM = window.BFSummary, av = function (n) { var w = String(n || '').split(/\s+/).filter(Boolean); return '<i class="sm-av" title="' + esc(n) + '">' + esc(((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()) + '</i>'; };
+    /* The old system's Summary, copied in its own order and nothing added (Michael 12/19): job header, past due / due today / action items, updates shared with clients,
+       this week's agenda, Recent Activity. Time clock is left out on purpose. */
+    if (d.jinfo) {
+      var cl = String(d.jinfo.client || '').replace(/\s*\(to confirm\)/, '').split(/\s*(?:,| & | and )\s*/).filter(Boolean);
+      h += '<div class="psp-sec"><div class="sm-hd"><b>' + esc(one) + '</b><span class="sm-chip">Open</span></div>' + (d.jinfo.address ? '<div class="sm-addr">' + esc(d.jinfo.address) + '</div>' : '') + '<div class="sm-ppl"><div><h3>Clients</h3>' + (cl.map(av).join('') || '<span class="psp-muted">None yet</span>') + '</div><div><h3>Project Managers</h3>' + (d.jinfo.pm ? av(d.jinfo.pm) : '<span class="psp-muted">None yet</span>') + '</div></div></div>';
+    } else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
+    if (SM) {
+      SM.load(d.jobIds || []);
+      h += SM.dueHtml(d.jobIds || [], null, { inv: 'pg:finv', bills: 'pg:fbills' });
+      h += SM.updatesHtml(SM.clientUpdates(d.logs, d.today), { logs: 'view:logs' });
+    }
+    var DAY = 864e5, t0 = new Date(d.today + 'T12:00:00'), ag = '';
+    for (var k = 0; k < 7; k++) {
+      var dd = new Date(t0.getTime() + k * DAY), di = iso(dd), wk = dd.getDay() === 0 || dd.getDay() === 6;
+      var its = d.sched.filter(function (e) { return e.date <= di && (e.end || e.date) >= di; });
+      ag += '<div class="sm-day' + (k === 0 ? ' now' : '') + '"><div class="sm-dn"><b>' + dd.getDate() + '</b><span>' + esc(dd.toLocaleDateString('en-US', { weekday: 'long' })) + '<small>' + esc(dd.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })) + '</small></span></div>' + (its.length ? its.map(function (e) { return '<div class="sm-ev">' + esc(e.title) + '<small>' + esc(e.time || 'all day') + '</small></div>'; }).join('') : (wk ? '<div class="sm-ev sm-wk">Non-workday</div>' : '')) + '</div>';
+    }
+    h += '<div class="psp-sec"><div class="sm-ah"><b>THIS WEEK\u2019S AGENDA</b><button type="button" class="psp-lnk" style="width:auto;margin:0" data-ps-act="view:sched">View schedule</button></div>' + ag + '</div>';
+    h += '<div class="psp-h2">Recent Activity</div>' + (window.BFTeamFeed && window.BFTeamFeed.ready() ? window.BFTeamFeed.html('phone', d.jobId && d.jobId !== 'all' ? d.jobId : 'all', d.feedRaw || []) : (d.activity.length ? d.activity.map(function (a) { return '<div class="psp-log"><span>' + esc(a.text) + '</span></div>'; }).join('') : '<div class="psp-card psp-muted">No recent activity.</div>')) + '<div class="psp-muted" style="text-align:center;margin:10px 0">END OF RECENT ACTIVITY</div>';
     return h;
   }
   function inkFor(c) { var m = /^#([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return '#0E1012'; var n = parseInt(m[1], 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); return l > 150 ? '#0E1012' : '#fff'; }
