@@ -1302,6 +1302,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     }
     return [];
   }
+  window.bfTeamNames = function () { return cmTeamNames(); };   /* the schedule item's Assignees picker reuses the company team list */
   function sendToHtml() {
     if (DATA.me && DATA.me.trade) return '';
     var me = String((DATA.me && DATA.me.name) || ''), seen = {}, base = (S.views && S.views.length) ? S.views.map(function (v) { return v.name; }) : cmTeamNames();
