@@ -30,6 +30,6 @@ test('rights: locked draws no money columns; no invoice right draws no Invoices 
   const h = (ids) => S.dueHtml(ids, { over: 0, today: 0, open: 0 }, {});
   let x = h(['a']); assert.ok(/Past due for you/.test(x) && />2</.test(x) && /Bills/.test(x) && />3</.test(x));
   x = h(['b']); assert.ok(!/Invoices/.test(x) && /Bills/.test(x));
-  x = h(['c']); assert.ok(!/Past due for/.test(x) && !/Invoices|Bills/.test(x) && /nothing due today/.test(x), 'locked: no money at all');
+  x = h(['c']); assert.ok(!/Past due for/.test(x) && !/Invoices|Bills/.test(x) && !/Due today|nothing due today/.test(x), 'locked: no money at all, and no false nothing-due line');
 });
 test('no client names in the file', () => { assert.ok(!/kovacs|kdb|glenrose|loma|alameda|julio|kyle/i.test(src.replace(/Kyle log/g, ''))); });
