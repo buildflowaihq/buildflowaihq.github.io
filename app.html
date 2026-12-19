@@ -1799,7 +1799,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     return parts.filter(function (x) { return x.indexOf(want) >= 0; }).map(function (x) { return '<section ' + x; }).join('');
   }
   function needJob(p) {
-    return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>';
+    return '<section class="card"><div class="ch"><h2>' + PG[p] + '</h2></div><p class="dk-src">Pick a job to see its ' + PG[p].toLowerCase() + '.</p><div class="dk-jcards">' + DATA.jobs.filter(function (j) { return shown(j) && !j.closed; }).map(function (j) { return '<button type="button" class="dk-jc" data-pickjob="' + j.id + '"><i class="dk-dot" style="background:' + j.color + '"></i><span><b>' + esc(j.name) + '</b><small>' + esc(j.client || '') + '</small></span><em>›</em></button>'; }).join('') + '</div></section>' + (p === 'fbills' ? '<section class="card" id="dash-co"></section>' : '');
   }
   function schedLink(id) {
     var al = { glenrose: '3501-glenrose-ave', loma: '320-w-loma-alta-rd', harriet: '422-w-harriet', alameda700: '700-alameda-st', palm1026: '1026-e-palm' }, vw = S.sview || 'month';
@@ -2064,6 +2064,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (window.teamMount && $('dash-team')) { try { window.teamMount($('dash-team')); } catch (e) { } }
     if (isField() && $('dash-rcpt') && window.BFFinance && window.BFFinance.receiptOnly && !S.ro) { try { window.BFFinance.receiptOnly($('dash-rcpt'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
     // Financial reports (budgeted vs projected, profitability, WIP, CO profit, invoicing): same gate as Job Health, the finance worker decides
+    // Company overhead: expenses that belong to no job (finance-only, office logins). The server says whether this person gets it.
+    if ($('dash-co') && window.BFFinance && !S.ro) { fetch('https://kdb-finance.mekovacs22.workers.dev/api/company/info', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) { var el = $('dash-co'); if (!el || !d || !d.company) return; el.innerHTML = '<div class="ch"><h2>' + d.company.name + '</h2></div><p class="dk-src">Company expenses that belong to no job: meals, office, fuel. Send the receipt photo to Ask BF and say it is a company expense.</p><div id="dash-co-bills"></div>'; window.BFFinance.mount($('dash-co-bills'), { api: 'https://kdb-finance.mekovacs22.workers.dev', chat: 'https://buildflowai-chat.mekovacs22.workers.dev', key: S.key, job: { id: d.company.id, name: d.company.name }, jobs: [], tab: 'bills', billsOnly: true }); }).catch(function () { }); }
     if ($('dash-reports') && window.BFReports && S.view === 'all') { try { window.BFReports.mount($('dash-reports'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key }); } catch (e) { } }
     // Budget health + subs paid vs owed card at the top of a job's home (the finance worker decides who sees numbers or Coming soon)
     if ($('dash-budget') && window.BFBudgetCard && S.view !== 'all' && S.view !== 'list') { var bj = job(S.view); if (bj) { try { window.BFBudgetCard.mount($('dash-budget'), { api: 'https://kdb-finance.mekovacs22.workers.dev', key: S.key, job: { id: bj.id, name: bj.name } }); } catch (e) { } } }
@@ -2857,7 +2859,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 <script src="phonemoney.js?v=202612172355"></script>
 <script src="phonebills.js?v=202612080800"></script>
 <script src="entry-confirm.js?v=202612172355"></script>
-<script src="finance.js?v=202612172355"></script>
+<script src="finance.js?v=202612182330"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3281,7 +3283,7 @@ window.dashJobMounted = function (el, job) {
   function receiptRole() { var r = String(window.__bfRole || '').toLowerCase(), pm = window.__bfPerms || {}; return r === 'field' || (r !== 'sub' && pm.see_financials === false); }   // same test as the server's no-money login: field crew, or anyone whose see-money switch is off
   // Choice lists: two buttons must never read the same. Duplicates get the extra detail; if still the same, the later one is dropped (the office sorts it out).
   function distinctChoices(items, label, extra) { var seen = {}, out = []; items.forEach(function (it) { var l = label(it); if (seen[l] && extra) l += ' ' + extra(it); if (seen[l]) return; seen[l] = 1; out.push({ item: it, label: l }); }); return out; }
-  var BILL_PHOTO_RX = /\b(receipts?|invoices?|bills?)\b/i;   // the person's own words say it is a bill: the receipt path (draft bill, kept even if they walk away), for every role
+  var BILL_PHOTO_RX = /\b(receipts?|invoices?|bills?|lunch|dinner|meals?|company expense|overhead)\b/i;   // the person's own words say it is a bill: the receipt path (draft bill, kept even if they walk away), for every role
   function receiptFlow(imgs, what, view, ai, siteFlow) {
     var zz = /[?&]zz=1\b/.test(location.search), FIN = 'https://kdb-finance.mekovacs22.workers.dev', box = view.text;
     var H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
@@ -3302,7 +3304,7 @@ window.dashJobMounted = function (el, job) {
         }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
       }
       function choose(reads, g) {
-        var first = reads[0], jobs = first.jobs || [], byId = {}, h = g.hints || {}, last = ''; jobs.forEach(function (j) { byId[j.id] = j; });
+        var first = reads[0], jobs = (first.jobs || []).slice(), byId = {}, h = g.hints || {}, last = '', co = first.company; if (co && co.id) jobs.push({ id: co.id, name: co.name }); jobs.forEach(function (j) { byId[j.id] = j; });   // company overhead: offered by the server only to office logins, for expenses that belong to no job
         if (reads.length && reads.every(function (r) { return r.looks_like_receipt === false; }) && !/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) {
           box.textContent = ''; line('This does not look like a receipt. Save ' + (reads.length === 1 ? 'it' : 'them') + ' as ' + (reads.length === 1 ? 'a site photo' : 'site photos') + '?');
           box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { var dsc = function () { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).then(function (x) { return x.json(); }); }; return dsc().catch(dsc).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
@@ -3312,6 +3314,8 @@ window.dashJobMounted = function (el, job) {
         try { last = localStorage.getItem('bf_rcpt_job') || ''; } catch (e) { }
         var order = [], why = {};
         function add(id, w) { if (id && byId[id] && order.indexOf(id) < 0) { order.push(id); why[id] = w; } }
+        var clearCo = !!(co && co.id && reads.length === 1 && /\b(lunch|dinner|meal|company expense|overhead)\b/i.test(what));
+        if (co && co.id && (clearCo || /\b(company|team|office)\b/i.test(what))) add(co.id, '');
         add(h.named, 'you named it');
         (first.suggestions || []).forEach(function (s) { add(s.id, s.why); });
         (h.schedule || []).forEach(function (id) { add(id, 'on the schedule today'); });
@@ -3333,10 +3337,15 @@ window.dashJobMounted = function (el, job) {
           wrap.appendChild(sel); box.appendChild(wrap);
         }
         function pick(id) { file(id, []); }   // no question about existing bills (Michael 12/14): the photo becomes the bill; the office only sees it when BF could not read it
+        function savedCard(jobId, bill, paid) {   // Saved right away: the answer carries a card (vendor, amount, where) with Undo and Change job; it is drawn by the message renderer so it survives a redraw
+          ai.card = { type: 'rcptsaved', job: jobId, jobName: (byId[jobId] || {}).name || jobId, id: bill.id, vendor: (bill.vendor && bill.vendor.name) || '', amount: bill.amount, paid: !!paid, jobs: jobs.map(function (j) { return { id: j.id, name: j.name }; }) };
+          ai.text = 'Saved the receipt on ' + ai.card.jobName + '.'; resolve();
+        }
         function file(id, chosen) {
-          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false, added = 0, paidN = 0;
-          reads.reduce(function (c, rd, i) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: chosen[i] || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; else if (j.paid) paidN++; } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
+          box.textContent = 'Saving…'; var okN = 0, dup = 0, gone = false, added = 0, paidN = 0, made = [];
+          reads.reduce(function (c, rd, i) { return c.then(function () { return fetch(FIN + '/api/receipt/upload', { method: 'POST', headers: H, body: JSON.stringify({ job: id, pending_id: rd.pending_id, bill_id: chosen[i] || undefined }) }).then(function (x) { return x.json(); }).then(function (j) { if (j && j.ok) { okN++; if (j.already) dup++; else { if (j.paid) paidN++; if (j.bill && j.bill.id) made.push(j.bill); } } else if (j && /expired/i.test(j.error || '')) gone = true; }).catch(function () { }); }); }, Promise.resolve()).then(function () {
             if (okN) { try { localStorage.setItem('bf_rcpt_job', id); } catch (e) { } }
+            if (okN === reads.length && n === 1 && made.length === 1 && !dup) { savedCard(id, made[0], paidN === 1); return; }   // an office login gets the Saved card (Undo, Change job); crew keep the plain line
             if (okN === reads.length && dup === reads.length) done(n === 1 ? 'That receipt was already saved. The office will check it.' : 'Those receipts were already saved. The office will check them.');
             else if (okN === reads.length) done('Saved ' + (n === 1 ? 'the receipt' : n + ' receipts') + ' on ' + byId[id].name + '. ' + (paidN === n ? (n === 1 ? 'It is recorded as paid.' : 'They are recorded as paid.') : paidN ? paidN + ' recorded as paid, the rest need the office to check them.' : 'The office will check ' + (n === 1 ? 'it' : 'them') + '.'));
             else if (okN) done('Saved ' + okN + ' of ' + n + ' receipts on ' + byId[id].name + '. ' + (n - okN) + ' did not go through, take ' + (n - okN === 1 ? 'it' : 'them') + ' again.');
@@ -3344,6 +3353,7 @@ window.dashJobMounted = function (el, job) {
             else { box.textContent = ''; line('That did not save. Tap the job again to retry.'); paint(); }
           });
         }
+        if (clearCo) { file(co.id, []); return; }   // the words say lunch or company expense: no question, file it on Company overhead and show the Saved card
         paint();
       }
       start();
@@ -4252,6 +4262,20 @@ window.bfPhoneSave = function (type, v, c, files) {
         }).catch(function () { pnote.textContent = 'No answer from finance. Try again.'; });
       };
       return;
+    }
+    if (c.type === 'rcptsaved') {   // a receipt filed by photo: what and where, with Undo and Change job (the finance worker only allows it for the same person, within a day, while nothing else touched it)
+      var FINR = 'https://kdb-finance.mekovacs22.workers.dev', mon = function (v) { return '$' + Number(v || 0).toFixed(2); };
+      var rh = document.createElement('div'); rh.className = 'h'; rh.textContent = '\u2713 Saved'; cbox.appendChild(rh);
+      var rt = document.createElement('div'); rt.style.cssText = 'font-weight:600;margin-top:6px'; rt.textContent = (c.vendor ? c.vendor + ' \u00b7 ' : '') + mon(c.amount) + ' \u00b7 ' + c.jobName; cbox.appendChild(rt);
+      var rs = document.createElement('div'); rs.className = 'fine'; rs.textContent = c.gone ? 'Undone. That receipt was removed.' : (c.note || (c.paid ? 'Recorded as paid on the company card.' : 'The office will check it.')); cbox.appendChild(rs);
+      if (c.gone) { rt.style.textDecoration = 'line-through'; return; }
+      var rb = document.createElement('div'); rb.className = 'acts'; rb.style.marginTop = '6px'; cbox.appendChild(rb);
+      var rpost = function (body, cb) { fetch(FINR + '/api/bill/act', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (x) { return x.json(); }).then(cb).catch(function () { cb({ ok: false, error: 'No connection. Nothing changed.' }); }); };
+      var rchg = document.createElement('button'); rchg.type = 'button'; rchg.textContent = 'Change job'; rchg.style.cssText = 'min-height:44px;padding:0 16px';
+      var rund = document.createElement('button'); rund.type = 'button'; rund.textContent = 'Undo'; rund.style.cssText = 'min-height:44px;padding:0 16px';
+      rund.onclick = function () { if (rund.disabled) return; rund.disabled = true; rund.textContent = 'Undoing\u2026'; rpost({ job: c.job, id: c.id, action: 'receipt_undo' }, function (r) { if (r && r.ok) { c.gone = true; save(); rt.style.textDecoration = 'line-through'; rs.textContent = 'Undone. That receipt was removed.'; rb.remove(); } else { rund.disabled = false; rund.textContent = 'Undo'; rs.textContent = (r && r.error) || 'Could not undo that.'; } }); };
+      rchg.onclick = function () { rb.textContent = ''; var sel = document.createElement('select'); sel.className = 'bf-pick'; var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a job'; sel.appendChild(o0); (c.jobs || []).forEach(function (j) { if (j.id !== c.job) { var o = document.createElement('option'); o.value = j.id; o.textContent = j.name; sel.appendChild(o); } }); sel.onchange = function () { if (!sel.value) return; var to = sel.value; sel.disabled = true; rpost({ job: c.job, id: c.id, action: 'move_job', to_job: to }, function (r) { if (r && r.ok && r.bill) { var tj = (c.jobs || []).filter(function (j) { return j.id === to; })[0]; c.job = to; c.id = r.bill.id; c.jobName = tj ? tj.name : to; c.note = 'Moved. Pick its cost code on that job if it needs one.'; save(); rt.textContent = (c.vendor ? c.vendor + ' \u00b7 ' : '') + mon(c.amount) + ' \u00b7 ' + c.jobName; rs.textContent = c.note; rb.textContent = ''; rb.appendChild(rchg); rb.appendChild(rund); } else { sel.disabled = false; rs.textContent = (r && r.error) || 'Could not move it.'; } }); }; rb.appendChild(sel); };
+      rb.appendChild(rchg); rb.appendChild(rund); return;
     }
     if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
       var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
