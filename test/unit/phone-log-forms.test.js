@@ -47,4 +47,14 @@ ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / titl
 
 // 12/19 coordinator: photos on a half-typed log survive a reload (IndexedDB), and are cleared after Publish.
 ok(/indexedDB\.open\('bf-logdraft'/.test(ps) && /idbFiles\.save\(logFiles\)/.test(ps) && /idbFiles\.save\(\[\]\)/.test(ps) && /idbFiles\.load\(/.test(ps), 'log photos are kept in the walk-away draft and cleared on Publish');
+
+// 12/19 round 5: links in a To-do title/note are tappable; the app's own link becomes Open; a photo-only desktop log is allowed.
+ok(/function linkify\(/.test(app) && /linkify\(esc\(scrubKeys\(t\.title\)\)\)/.test(app), 'To-do titles make web addresses tappable');
+ok(/pictures alone are a log/.test(app), 'desktop Daily Log card accepts photos with no notes, like the phone');
+
+// 12/19 feed thread: one Publish with photos = ONE log (the photo route writes the log). Never a log call plus a photo call.
+{ const i = app.indexOf('ACT.dailylog = {'), blk = app.slice(i, app.indexOf('sendLog: function', i));
+  ok(/\/api\/photo\/file/.test(blk) && !/sendLog\(v, c\)\.then/.test(blk) && !/\/api\/dash\/log/.test(blk), 'desktop Daily Log with photos makes one log, not a log plus a photo upload');
+  const j = ps.indexOf("window.bfPhoneSave('dailylog'"), pb = app.slice(app.indexOf('window.bfPhoneSave = function'), app.indexOf('Bank catch-up'));
+  ok(/if \(!files\.length\) return ACT\.dailylog\.send\(v, c\);[\s\S]*\/api\/photo\/file/.test(pb) && !/dash\/log[\s\S]*photo\/file/.test(pb.replace(/[\s\S]*if \(!files\.length\)[^\n]*\n/, '')), 'phone Publish with photos is one photo/file call'); }
 process.exit(bad ? 1 : 0);
