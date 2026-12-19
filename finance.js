@@ -603,6 +603,7 @@
   function syncField(t) {
     var ed = S.ed; if (!ed) return;
     if (t.dataset.f === 'materials_only') ed.rec._mo_set = true;   // a person chose: from then on the lines no longer decide it
+    if (t.dataset.f === 'variance.code' && ed.rec.variance) { var oldv = ed.rec.variance.code || ''; (ed.rec.lines || []).forEach(function (l) { if (l.variance_code === oldv) delete l.variance_code; }); }   // the PO code is the code for every line that still follows it
     if (t.dataset.f) setPath(ed.rec, t.dataset.f, t.type === 'checkbox' ? t.checked : t.value);
     else if (t.dataset.l) { var p = t.dataset.l.split(':'); if (p[1] === 'cost_code' && t.value === '__new__') { ed.rec.lines[+p[0]]._newcode = true; ed.rec.lines[+p[0]].cost_code = ''; drawEditor(); return; } ed.rec.lines[+p[0]][p[1]] = t.value; if (ed.kind === 'po' && p[1] === 'cost_type' && !ed.rec._mo_set) { var ls = ed.rec.lines.filter(function (l) { return l.desc || n2(l.unit_cost); }), allMat = ls.length > 0 && ls.every(function (l) { return l.cost_type === 'Materials'; }); if (!!ed.rec.materials_only !== allMat) { ed.rec.materials_only = allMat; var mo = document.querySelector('[data-f="materials_only"]'); if (mo) mo.checked = allMat; } } }
     else if (t.hasAttribute('data-subs')) ed.rec.subs = t.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
