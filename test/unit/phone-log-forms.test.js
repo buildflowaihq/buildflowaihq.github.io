@@ -21,4 +21,6 @@ ok(/co: function \(\) \{ return \(pgs\.co && !rcptRole\)/.test(ps) && /po: funct
 ok(/cfg\.plus/.test(ps) && JSON.parse(fs.readFileSync(__dirname + '/../../phone-shell.json', 'utf8')).plus.length === 8, '+ order lives in phone-shell.json (per client)');
 ok(/\.bf-modal textarea[\s\S]{0,200}\.dk-mc textarea/.test(app) && /bfDictate\(b, f, h\)/.test(app), 'pop-up forms (message, CO, PO, bill) get the same in-field mic');
 ok(/bf-logdraft/.test(ps), 'a half-typed log survives leaving the form and restarting the app');
+ok(/Newest across every job/.test(app) && /Date\.parse\(String\(b\.at/.test(app), 'All jobs Home lists the newest daily logs across jobs, by saved time, with the job name');
+ok(/title: String\(v\.title/.test(app) && /title: tt/.test(ps), 'photo log sends the typed title');
 process.exit(bad ? 1 : 0);

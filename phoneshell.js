@@ -675,7 +675,7 @@
         }
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
-        window.bfPhoneSave('dailylog', { notes: body, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
+        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
           logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           try { var tz = document.getElementById('dash-toast'); if (tz) { tz.textContent = msg; tz.hidden = false; setTimeout(function () { tz.hidden = true; }, 3500); } } catch (e) { }
