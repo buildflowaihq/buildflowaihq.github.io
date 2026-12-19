@@ -24,7 +24,8 @@
       '#wnPanel .wt{font-weight:600;margin:4px 0 2px}#wnPanel p{margin:0 0 6px}' +
       '#wnPanel button{font:inherit;font-size:14px;min-height:40px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.3));background:none;color:inherit;padding:6px 12px;cursor:pointer}' +
       '@media (max-width:420px){.top{gap:5px!important}.top .tabs button{padding:8px 8px!important}.top .call{padding-left:8px!important;padding-right:8px!important}#bellBtn,#wnBtn{min-width:42px!important;width:42px;padding-left:0!important;padding-right:0!important;justify-content:center}}' +
-      'body.ps-on .top>#wnBtn{display:inline-flex!important}body.ps-on .app>.top #wnBtn{pointer-events:auto;width:40px;min-width:40px!important;min-height:40px}body.ps-on:not(.ps-ask) #psTop{padding-left:100px!important}' +   // phone home layout: the job header keeps only the bell in the top row; the megaphone sits next to it and the job pill steps right
+      'body.ps-on .top>#wnBtn{display:inline-flex!important}body.ps-on .app>.top #wnBtn{pointer-events:auto;width:40px;min-width:40px!important;min-height:40px}body.ps-on:not(.ps-ask) #psTop{padding-left:100px!important}' +
+      'html.bf-lock body.ps-on #bellBtn,html.bf-lock body.ps-on #wnBtn,body.ps-on:has(#dash .dk-mc) #bellBtn,body.ps-on:has(#dash .dk-mc) #wnBtn,body.ps-on:has(#psSheet.open) #bellBtn,body.ps-on:has(#psSheet.open) #wnBtn{visibility:hidden!important;pointer-events:none!important}' +   // phone: while a form or sheet is open the bell and megaphone step away, so they never sit over a field or a Close button when the page scrolls   // phone home layout: the job header keeps only the bell in the top row; the megaphone sits next to it and the job pill steps right
       '#wnPanel .wg{white-space:nowrap;width:auto;height:auto;flex:none;background:var(--accent,#c9a96b);color:var(--bg,#0e1511);border-color:transparent;font-weight:600}';
     document.head.appendChild(s);
   }
