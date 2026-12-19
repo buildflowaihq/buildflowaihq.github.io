@@ -128,3 +128,5 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 .bf-lines .q{width:104px}
 .bf-form .bf-chk input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;margin:0}
 body.ps-on #dash .bf-chk input[type=checkbox]{min-height:0;height:22px;padding:0}
+
+.bf-lines td.vc select{min-width:11.5em}

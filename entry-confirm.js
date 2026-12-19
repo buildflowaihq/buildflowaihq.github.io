@@ -146,15 +146,15 @@
     },
     // ---- types the voice step files today as drafts; same screen, same confirm rule
     dailylog: {
-      review: 'quick', area: 'Daily Logs', noun: 'Daily Log', verb: 'New', confirm: 'Post log',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }, { k: 'share', l: 'Who sees it', v: c.share || 'internal', select: [['internal', 'Internal (team only)'], ['client', 'Client and team']] }]; },
+      review: 'quick', area: 'Daily Logs', noun: 'Daily Log', title: 'Add Daily Log', verb: 'New', confirm: 'Publish', photos: 1,
+      fields: function (c) { return [{ k: 'title', l: 'Title (optional)', v: c.title || '', ph: 'Title (optional)' }, { k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', fmt: 1, half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1, ph: 'Progress:\nIssues:\nMaterials Delivered:' }, { k: 'share', l: 'Client can see', hint: 'shows on their portal', v: c.share || 'internal', check: ['client', 'internal'] }]; },
       effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
     },
-    sitenote: {
-      review: 'quick', area: 'Site Notes', noun: 'Site Note', verb: 'New', confirm: 'Add site note',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'trade', l: 'Trade (optional)', v: c.trade || '', half: 1 }, { k: 'text', l: 'Note', v: c.text }, { k: 'detail', l: 'Detail (optional)', v: c.detail || '', area: 1 }, { k: 'audience', l: 'For', v: c.audience || 'internal', select: [['internal', 'Team only'], ['sub', 'A sub or trade']] }]; },
-      effects: function (c, v) { return ['Adds the site note \u201c' + esc(v.text) + '\u201d on ' + esc(c.jobName || c.job) + (v.trade ? ' (' + esc(v.trade) + ')' : '') + '. It shows on the job\u2019s Site Notes page and anyone on the team can tick it done.', v.audience === 'sub' ? 'Marked for a sub or trade. Nothing is sent to them.' : 'Team only. The client does not see it.']; },
-      valid: function (v) { return !String(v.text || '').trim() ? 'Write the note.' : ''; }
+    sitenote: {   // legacy: site notes are gone, an old card shows as the Daily Log it will become
+      review: 'quick', area: 'Daily Logs', noun: 'Daily Log', verb: 'New', confirm: 'Publish',
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job || '', ro: 1, half: 1 }, { k: 'text', l: 'Notes', v: c.text, area: 1 }]; },
+      effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + '.', 'Team only. The client does not see it.', 'Shows in the activity feed.']; },
+      valid: function (v) { return !String(v.text || '').trim() ? 'Write what happened on site.' : ''; }
     },
     todo: {
       review: 'quick', area: 'To-do', noun: 'To-do', verb: 'New', confirm: 'Add To-do',
@@ -216,9 +216,10 @@
           f.push({ k: 'linesView', l: 'Total (change the amounts on the PO after saving)', v: money(tot) + ' in ' + c.lines.length + ' lines', ro: 1 });
           c.lines.forEach(function (l, i) { var opts = [['', (c.codes && c.codes.length) ? 'Choose a budget line' : 'Pick the job first']].concat(c.codes || []); f.push({ k: 'lc' + i, l: l.desc + ' (' + money(l.amount) + ') belongs to', v: l.costcode || '', half: 1, select: opts }); });
         } else { f.push({ k: 'amount', l: 'Cost', v: c.amount, type: 'number', half: 1 }, codeFld('costcode', c)); }
+        if (c.varianceCodes && c.varianceCodes.length) f.push({ k: 'variance', l: 'Variance PO (extra cost outside the estimate)', v: c.variance || '', half: 1, select: [['', 'Not a variance PO']].concat(c.varianceCodes.map(function (x) { return [x.code, x.code + (x.client ? ' (client pays)' : ' (you pay)')]; })) });
         return f.concat([{ k: 'materials', l: 'What it covers', v: c.materialsOnly ? 'yes' : 'no', select: [['no', 'Labor, services or both'], ['yes', 'Materials only']], half: 1 }, ].concat(c.canApprovePo === false ? [] : [{ k: 'approve', l: 'After saving', v: 'no', select: [['no', 'Keep as a draft'], ['yes', 'Approve it (owner only)']] }]));
       },
-      effects: function (c, v) { var tot = (c.lines && c.lines.length) ? c.lines.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0) : v.amount; return v.approve === 'yes' ? ['Saves the purchase order to ' + esc(v.vendor) + ' for ' + money(tot) + ' and approves it.', 'Approved means it counts as a committed cost on the budget. Only an owner can approve.', 'It is NOT emailed to the vendor. Sending it is a separate step on the Purchase Orders page.'].concat(noCode(c, v)) : ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(tot) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the vendor until you approve and send it.'].concat(noCode(c, v)); },
+      effects: function (c, v) { var tot = (c.lines && c.lines.length) ? c.lines.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0) : v.amount; return v.approve === 'yes' ? ['Saves the purchase order to ' + esc(v.vendor) + ' for ' + money(tot) + ' and approves it.', 'Approved means it counts as a committed cost on the budget. Only an owner can approve.', 'It is NOT emailed to the vendor. Sending it is a separate step on the Purchase Orders page.'].concat(noCode(c, v)).concat(v.variance ? ['Marked as a Variance PO: ' + esc(v.variance) + '.'] : []) : ['Saves a DRAFT purchase order to ' + esc(v.vendor) + ' for ' + money(tot) + '.', 'A draft shows as Pending cost on the budget. It is not sent to the vendor until you approve and send it.'].concat(noCode(c, v)).concat(v.variance ? ['Marked as a Variance PO: ' + esc(v.variance) + '.'] : []); },
       valid: function (v, c) { return !String(v.vendor || '').trim() || !String(v.title || '').trim() ? 'Add the vendor and a title.' : !(c && c.lines && c.lines.length) && !(Number(v.amount) > 0) ? 'Add the cost.' : String(v.vendorEmail || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v.vendorEmail || '').trim()) ? 'That email does not look right. Fix it or clear the box (it is only needed to send the PO later).' : ''; }
     },
     budget: {
@@ -278,7 +279,7 @@
       var hi = holdInfo(), ed = fields.filter(function (f) { return edited(f.k); }).length; label = hi.hold ? 'Save draft' : baseLabel;
       if (compact && !hi.block) { var q0 = T.effects ? T.effects(card, vals, cfg)[0] : ''; el.innerHTML = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> \u203a ' + esc(area) + '</div><div class="bfc-body"><b>' + esc(noun) + ':</b> ' + q0 + (hi.hold ? '<div class="bfc-note" style="margin:6px 0 0">' + esc(hi.hold) + '</div>' : '') + '</div><div class="bfc-bad" data-er hidden></div><div class="bfc-ft"><button type="button" data-edit>Edit details</button><span class="sp"></span><button type="button" data-go class="pri">' + esc(label) + '</button></div>'; el.querySelector('[data-edit]').onclick = function () { compact = false; draw(); }; el.querySelector('[data-go]').onclick = confirmNow; return; }
       var h = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › <span>' + esc(area) + '</span></div>' +
-        '<div class="bfc-ttl"><h3>' + esc((T.titleFor && T.titleFor(card)) || tc.title || (T.verb === 'Move' ? 'Move ' : T.verb === 'Record' ? '' : 'New ') + noun) + '</h3><span class="bfc-pill' + (hi.hold ? ' hold' : '') + '">' + (hi.hold ? 'Draft · not sent' : (T.pillFor && T.pillFor(card)) || 'Draft · nothing saved yet') + '</span>' + (ed ? '<span class="edm">' + ed + ' edited</span>' : '') + '</div>';
+        '<div class="bfc-ttl"><h3>' + esc((T.titleFor && T.titleFor(card)) || tc.title || T.title || (T.verb === 'Move' ? 'Move ' : T.verb === 'Record' ? '' : 'New ') + noun) + '</h3><span class="bfc-pill' + (hi.hold ? ' hold' : '') + '">' + (hi.hold ? 'Draft · not sent' : (T.pillFor && T.pillFor(card)) || 'Draft · nothing saved yet') + '</span>' + (ed ? '<span class="edm">' + ed + ' edited</span>' : '') + '</div>';
       if (T.clientTab) h += '<div class="bfc-tabs"><button data-t="details" class="' + (tab === 'details' ? 'on' : '') + '">Details</button><button data-t="client" class="' + (tab === 'client' ? 'on' : '') + '">' + (card.type === 'email' || card.type === 'message' ? 'Email preview' : 'What they see') + '</button></div>';
       h += '<div class="bfc-body">';
       if (tab === 'client' && T.clientRaw) {
@@ -290,6 +291,7 @@
         h += '<div class="bfc-grid">';
         fields.forEach(function (f) {
           var w = f.half ? '' : ' class="w"', v = vals[f.k], id = 'bfc-' + f.k;
+          if (f.check) { h += '<div class="w"><label class="bf-chk"><input type="checkbox" id="' + id + '" data-k="' + f.k + '" data-chk data-on="' + esc(f.check[0]) + '" data-off="' + esc(f.check[1]) + '"' + (v === f.check[0] ? ' checked' : '') + '> ' + esc(f.l) + (f.hint ? ' <small>(' + esc(f.hint) + ')</small>' : '') + '</label></div>'; return; }
           h += '<div' + w + '><label for="' + id + '">' + esc(f.l) + (edited(f.k) ? '<span class="edm">edited</span>' : '') + '</label>';
           if (f.costlines) {
             var rws = String(v || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x) { var p = x.split('|'); return { d: (p[0] || '').trim(), p: (p[1] || '').trim(), c: (p[2] || '').trim() }; }); if (!rws.length) rws = [{ d: '', p: '', c: '' }];
@@ -297,15 +299,16 @@
           } else if (f.rawhtml) h += f.rawhtml;
           else if (f.ro) h += '<div class="ro">' + esc(f.date ? fmtDate(v) : v) + '</div>';
           else if (f.select) h += '<select id="' + id + '" data-k="' + f.k + '"' + (edited(f.k) ? ' class="ed"' : '') + '>' + f.select.map(function (s) { return '<option value="' + esc(s[0]) + '"' + (s[0] === v ? ' selected' : '') + '>' + esc(s[1]) + '</option>'; }).join('') + '</select>';
-          else if (f.area) h += '<textarea id="' + id + '" data-k="' + f.k + '"' + (edited(f.k) ? ' class="ed"' : '') + '>' + esc(v) + '</textarea>';
-          else h += '<input id="' + id + '" data-k="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + (f.type === 'number' ? ' inputmode="decimal" step="any"' : '') + (edited(f.k) ? ' class="ed"' : '') + '>';
+          else if (f.area) h += '<textarea id="' + id + '" data-k="' + f.k + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (edited(f.k) ? ' class="ed"' : '') + '>' + esc(v) + '</textarea>';
+          else if (f.fmt && f.type === 'date') h += '<div style="position:relative"><div class="ro" style="min-height:44px;border:1.5px solid var(--ln);border-radius:10px;padding:10px;background:var(--bgc)">' + esc(fmtDate(v)) + ' <span style="float:right;opacity:.6">&#9662;</span></div><input id="' + id + '" data-k="' + f.k + '" type="date" data-fmtd value="' + esc(v) + '" aria-label="' + esc(f.l) + '" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></div>';
+          else h += '<input id="' + id + '" data-k="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (f.type === 'number' ? ' inputmode="decimal" step="any"' : '') + (edited(f.k) ? ' class="ed"' : '') + '>';
           h += '</div>';
         });
         h += '</div>';
         var rp = T.ripple && T.ripple(card, vals);
         if (rp && rp.rows.length) h += '<div class="bfc-rip"><h5>' + esc(rp.head) + '</h5><div class="sc"><table><tr>' + rp.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' + rp.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
         if ((card.attachments || []).length) h += '<div class="bfc-fx" style="background:none;border-style:solid"><h5>Attached (untick to leave one out)</h5>' + card.attachments.map(function (f, i) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--ink)"><input type="checkbox" data-att="' + i + '" style="width:auto"' + (f.off ? '' : ' checked') + '> ' + esc(f.title) + '</label>'; }).join('') + '</div>';
-        if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">' + (card.type === 'bill' ? 'Add proof of payment' : 'Add photos') + '</button><input type="file" accept="image/*,application/pdf" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
+        if (T.photos) h += '<div style="margin-top:10px"><button type="button" data-photos style="padding:8px 14px;border-radius:12px;border:1.5px solid var(--ln);background:none;color:var(--ink);font:inherit;min-height:40px">' + (card.type === 'bill' ? 'Add proof of payment' : card.type === 'dailylog' ? 'Camera or library' : 'Add photos') + '</button><input type="file" accept="image/*,application/pdf" multiple hidden data-pf> <span class="edm" data-pl style="margin:0"></span></div>';
         var fx = T.effects ? T.effects(fxCard(), vals, cfg) : [];
         if (card.type !== 'email' || hi.hold || hi.note) h += '<div class="bfc-fx' + (hi.hold ? ' hold' : '') + '"><h5>' + esc((T.confirmFor ? '' : T.effectsHead) || 'When you press ' + label) + '</h5><ul>' + fx.map(function (x) { return '<li>' + x + '</li>'; }).join('') + (hi.hold ? '<li><b>' + esc(hi.hold) + '</b></li>' : '') + (hi.note ? '<li><b>' + esc(hi.note) + '</b></li>' : '') + '</ul></div>';
       }
@@ -321,6 +324,8 @@
       el.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
       el.querySelectorAll('[data-k]').forEach(function (n) {
         var k = n.getAttribute('data-k'), wasEd = edited(k);
+        if (n.hasAttribute('data-fmtd')) n.addEventListener('change', function () { vals[k] = n.value; draw(); });
+        if (n.hasAttribute('data-chk')) { n.onchange = function () { vals[k] = n.checked ? n.getAttribute('data-on') : n.getAttribute('data-off'); armed = 0; draw(); }; return; }
         n.oninput = function () { vals[k] = n.value; armed = 0; if (k === 'job' && needJob && n.value && o.onJob) { var pj0 = card.jobs.filter(function (j) { return j.id === n.value; })[0]; if (pj0) { var jp = o.onJob(card, pj0); if (jp) { card.job = pj0.id; card.jobName = pj0.name || pj0.id; if (o.onEdit) o.onEdit(vals); jp.then(function () { if (o.onRedraw) o.onRedraw(); }); return; } } } if (o.onEdit) o.onEdit(vals); if (k === 'start' && card.type === 'schedmove' && o.recalc && /^\d{4}-\d\d-\d\d$/.test(n.value)) { card.checking = true; clearTimeout(rt); var want = n.value; rt = setTimeout(function () { Promise.resolve(o.recalc(card, want)).then(function (r) { if (vals.start !== want) return; card.changes = r.changes || []; card.needsApproval = !!r.needsApproval; card.held = r.held || null; card.cycle = !!r.cycle; card.checking = false; draw(); }, function (e) { card.checking = false; draw(); bad((e && e.message) || 'Could not check that date.'); }); }, 500); draw(); return; } if (n.tagName === 'SELECT' || edited(k) !== wasEd || k === 'lines' || k === 'to' || k === 'start' || k === 'days' || k === 'amount' || k === 'audience') { n.dispatchEvent(new Event('bfc-redraw')); } };
         n.addEventListener('bfc-redraw', function () { clearTimeout(timer); timer = setTimeout(draw, n.tagName === 'SELECT' ? 0 : 450); });
       });

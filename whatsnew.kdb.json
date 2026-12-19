@@ -1,0 +1,78 @@
+{
+  "note": "Per-client list for the What's new panel (megaphone in the top bar). Major new features only, never fixes. Plain words for the team: no testing, error or vendor-internal wording. Newest first. roles = who sees it (omit for everyone). go = optional {label, form} to open that blank form in place (po, changeorder, invoice...), or {label, tab} to open a tab. Never send people to Ask BF from here.",
+  "entries": [
+    {
+      "id": "po-send-print",
+      "date": "2026-12-18",
+      "tags": [
+        "Money"
+      ],
+      "roles": [
+        "owner",
+        "admin",
+        "operator",
+        "office",
+        "coordinator"
+      ],
+      "title": "Purchase orders: send, print and resend",
+      "text": "Make a purchase order, email it to the vendor from the app, print it as a PDF, and resend it if the vendor asks. The PO number reads the same in every list and card.",
+      "go": {
+        "label": "Start a PO",
+        "form": "po"
+      }
+    },
+    {
+      "id": "negative-co",
+      "date": "2026-12-18",
+      "tags": [
+        "Money"
+      ],
+      "roles": [
+        "owner",
+        "admin",
+        "operator",
+        "office",
+        "coordinator"
+      ],
+      "title": "Change orders that lower the price",
+      "text": "When work is taken out, record it as a change order with a negative amount. It goes through the same steps and signing as any other change order.",
+      "go": {
+        "label": "Start a change order",
+        "form": "changeorder"
+      }
+    },
+    {
+      "id": "standalone-invoice",
+      "date": "2026-12-18",
+      "tags": [
+        "Money"
+      ],
+      "roles": [
+        "owner",
+        "admin",
+        "operator",
+        "office",
+        "coordinator"
+      ],
+      "title": "Invoices that stand on their own",
+      "text": "Make an invoice that isn't tied to a draw, send it, print it, and resend it later if the client asks.",
+      "go": {
+        "label": "Start an invoice",
+        "form": "invoice"
+      }
+    },
+    {
+      "id": "todo-for-from",
+      "date": "2026-12-18",
+      "tags": [
+        "To-do"
+      ],
+      "title": "To-dos show who they're for and from",
+      "text": "Every to-do now shows who it is for and who it came from, so nothing gets lost between people.",
+      "go": {
+        "label": "Open To-do",
+        "tab": "tabTodo"
+      }
+    }
+  ]
+}
