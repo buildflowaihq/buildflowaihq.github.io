@@ -42,6 +42,7 @@ await page.evaluate(() => window.bfPhoneShell && window.bfPhoneShell.apply && wi
 await page.evaluate(() => window.bfPhoneShell.see('zz-s', 'sched', 'zz-s:1')); await page.waitForSelector('#psPn #psEt', { timeout: 10000 });
 const text = async () => page.$eval('#psPn', (n) => n.innerText);
 check((await page.$$eval('#psPn input:not([disabled]),#psPn select:not([disabled]),#psPn textarea:not([disabled])', (n) => n.map((x) => x.id))).every((id) => id === 'psEp' || id === 'psEpr'), 'only Progress is editable for field');
+check(+(await page.$eval('#psEt', (n) => getComputedStyle(n).opacity)) < 0.8, 'locked fields look greyed out');
 check(await page.$('[data-ps-act="emenu:m"]', { state: 'attached' }).then((h) => h.isVisible()).then((v) => !v), 'no ... menu (Copy/Delete) for field');
 check(/mark this item complete/.test(await text()), 'screen says what the field person can do');
 await page.click('[data-ps-act="ecomp"]'); await page.click('[data-ps-act="esave"]'); await page.waitForTimeout(500);
