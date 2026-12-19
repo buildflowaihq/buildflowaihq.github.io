@@ -23,7 +23,7 @@
       '#bellBtn .bd{position:absolute;top:-5px;right:-5px;background:#d04a3a;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}' +
       '#bellPanel{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:calc(56px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));overflow:auto}' +
       '#bellPanel .bc{width:100%;max-width:520px;background:var(--bg,#0e1511);color:var(--ink,#f2ebdd);border:1px solid var(--line,rgba(255,255,255,.2));border-radius:14px;padding:14px;font:15px/1.4 system-ui,-apple-system,sans-serif}' +
-      '#bellPanel .bh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}#bellPanel h2{font-size:17px;margin:0}' +
+      '#bellPanel .bh{position:sticky;top:0;z-index:2;background:var(--bg,#0e1511);padding:4px 0;display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px}#bellPanel h2{font-size:17px;margin:0;flex:1;min-width:0}#bellPanel .bx{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;font-size:28px;line-height:1;display:inline-flex;align-items:center;justify-content:center}#bellPanel .bm{margin-bottom:6px}#bellPanel button{white-space:nowrap}' +
       '#bellPanel .bi{border-top:1px solid var(--line,rgba(255,255,255,.15));padding:10px 0}#bellPanel .bi.un{border-left:3px solid var(--accent,#c9a96b);padding-left:8px}' +
       '#bellPanel .bi.focus{outline:2px solid var(--accent,#c9a96b);outline-offset:2px}#bellPanel .bi.money{border-left:3px solid #FFC21A;padding-left:8px;background:rgba(255,194,26,.09)}#bellPanel .bi.money b:before,#bellPanel .pc b.mt:before{content:"$";display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:#FFC21A;color:#1A1300;font-size:12px;font-weight:700;margin-right:6px}' +
       '#bellPanel .pw{border:1px solid #FFC21A;background:rgba(255,194,26,.12);border-radius:12px;padding:10px;margin-bottom:10px}#bellPanel .pw h3{margin:0 0 4px;font-size:15px;color:#FFD35C}#bellPanel .pc{border-top:1px solid rgba(255,194,26,.4);padding:8px 0}#bellPanel .fl{color:#FF9F7A;font-size:13px}#bellPanel .gn{background:#FFC21A;color:#1A1300;border-color:transparent;font-weight:600}' +
@@ -53,8 +53,8 @@
   function draw() {
     var el = document.getElementById('bellPanel');
     if (!S.open) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'bellPanel'; document.body.appendChild(el); el.addEventListener('click', onClick); }
-    var h = '<div class="bc"><div class="bh"><h2>Notifications' + (S.unread ? ' (' + S.unread + ' new)' : '') + '</h2><span><button type="button" data-x="all">Mark all read</button><button type="button" data-x="close">Close</button></span></div>';
+    if (!el) { el = document.createElement('div'); el.id = 'bellPanel'; document.body.appendChild(el); el.addEventListener('click', onClick); if (!S.pushed) { S.pushed = true; try { history.pushState({ bellOpen: 1 }, ''); } catch (e) { S.pushed = false; } } }
+    var h = '<div class="bc"><div class="bh"><h2>Notifications' + (S.unread ? ' (' + S.unread + ' new)' : '') + '</h2><button type="button" class="bx" data-x="close" aria-label="Close notifications">&times;</button></div><div class="bm"><button type="button" data-x="all">Mark all read</button></div>';
     if (S.pend.length) {
       h += '<div class="pw"><h3>Waiting for your OK (' + S.pend.length + ')</h3>';
       S.pend.forEach(function (p, i) {
@@ -97,11 +97,15 @@
     S.unread = S.items.filter(function (i) { return !i.read; }).length; badge(); draw();
     return call(NOTIFY, '/api/notify/read', 'POST', all ? { all: true } : { ids: ids });
   }
+  /* The way out (Michael 12/19): an X top right, a tap outside, Escape, and the phone's back or swipe all close it. */
+  function closeBell() { S.open = false; draw(); if (S.pushed) { S.pushed = false; try { if (history.state && history.state.bellOpen) history.back(); } catch (e) { } } }
+  window.addEventListener('popstate', function () { if (S.open) { S.pushed = false; S.open = false; draw(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open) closeBell(); });
   function onClick(e) {
     var b = e.target.closest ? e.target.closest('[data-x]') : null;
-    if (!b) { if (e.target.id === 'bellPanel') { S.open = false; draw(); } return; }
+    if (!b) { if (e.target.id === 'bellPanel') closeBell(); return; }
     var x = b.getAttribute('data-x'), it = S.items[Number(b.getAttribute('data-i'))];
-    if (x === 'close') { S.open = false; return draw(); }
+    if (x === 'close') return closeBell();
     if (x === 'showtest') { S.showTest = true; return refresh(); }
     if (x === 'cq') {
       var cp = S.pend[Number(b.getAttribute('data-i'))], op = cp && (cp.options || [])[Number(b.getAttribute('data-o'))]; if (!cp || !op) return;

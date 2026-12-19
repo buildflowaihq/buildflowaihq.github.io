@@ -360,6 +360,10 @@
   .recsheet .bfv-round i { background:var(--coral); width:40px; height:40px; }
   .recsheet .bfv-round.sq i { width:24px; height:24px; }
   .recsheet .bfv-mic { background:var(--coral); }
+  .dk-sh { font-size:12px; font-weight:600; font-style:normal; margin-left:8px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .dk-sh:empty { display:none; }
+  .dk-sh.on { color:var(--accent); border-color:var(--accent); }
+  .recA[hidden] { display:none !important; }   /* not shown on the Ask BF screen (Michael 12/19: + already has Record a meeting); kept in the page because the + sheet's Record a meeting row taps it */
   .recA { display:flex; align-items:center; gap:14px; padding:12px 14px; margin:0 0 14px; background:var(--card); border:1.5px solid var(--line); border-radius:16px; color:inherit; text-decoration:none; }
   .recA .dot { flex:none; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid rgba(180,238,58,.45); }
   .recA .dot i { width:16px; height:16px; border-radius:50%; background:var(--coral); }
@@ -884,7 +888,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
     <div class="hello">
       <img src="icons/logo.png" alt="BuildFlowAI, AI Business Builder">
       <h1>Ask BuildFlowAI</h1>
-      <a class="recA" href="#record" data-rec><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
+      <a class="recA" href="#record" data-rec hidden aria-hidden="true" tabindex="-1"><span class="dot"><i></i></span><span><b>Record a meeting</b><small>Saved to the job folder</small></span></a>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="dock">
@@ -1623,10 +1627,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       pord.sort(function (a, b) { return pnew(b) - pnew(a); });
       pord.forEach(function (a) { pa[a].sort(function (x, y) { return tsOf(y.date) - tsOf(x.date); }); });
       h += '<section class="card" id="dk-c-photos"><div class="ch"><h2>Photos</h2><span class="dk-src" style="margin:0">' + H.photos.length + '</span>' + (isSub() ? '' : '<button type="button" class="chip" data-hidphotos="' + esc(id) + '" style="margin-left:auto">Not shown to client yet</button><button type="button" class="chip" data-addphotos="' + esc(id) + '" style="margin-left:8px">Add photos</button>') + '</div><div class="dk-hidp" data-hidbox="' + esc(id) + '" hidden></div>' + (H.photos.length ? '' : '<p class="empty">No photos yet.</p>') + '<div class="dk-fh"><span>Name</span><span>Modified</span><span>Contents</span></div>' + pord.map(function (a) {
-        return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b></span><span>' + esc(fmtDT(newestOf(pa[a], function (x) { return x.date; }))) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
+        return '<details class="dk-pf"' + (pord.length === 1 ? ' open' : '') + '><summary class="dk-fr"><span>📁 <b>' + esc(a) + '</b>' + (isSub() ? '' : ' <em class="dk-sh" data-sh-album="' + esc(a) + '" data-sh-n="' + pa[a].length + '">' + (/bill|receipt|invoice/i.test(a) ? 'Team only' : '') + '</em>') + '</span><span>' + esc(fmtDT(newestOf(pa[a], function (x) { return x.date; }))) + '</span><span>' + pa[a].length + ' photo' + (pa[a].length === 1 ? '' : 's') + '</span></summary><div class="dk-pg">' + pa[a].map(function (x) {
           return photoTile(x);
         }).join('') + '</div></details>';
       }).join('') + '</section>';
+      if (!isSub()) setTimeout(function () { albumShares(id); }, 0);
     }
 
     return h;
@@ -1635,6 +1640,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 
   // ---- Navigation: one page per function, old-system order and names ----
   // One photo tile. A picture kept in the company Drive (loaded from Buildertrend) shows a small copy fetched through the app's own sign-in (/api/photo/drive): drive.google.com/thumbnail needs Google cookies, which iPhone Safari blocks, so those tiles were blank. On a phone a tap opens the screen-size copy the same way; the desktop keeps opening the original in Drive.
+  /* Each album row says who sees it (Michael 12/19: the album list read as client-visible): "Client sees N" or "Team only". Bills and receipts are always Team only; the rest come from the portal's own list of photos the client cannot see yet. Nothing is claimed until that list has loaded. */
+  var HIDP = {};
+  function albumShares(jid) {
+    var paint = function (items) {
+      Array.prototype.forEach.call(document.querySelectorAll('.dk-sh[data-sh-album]'), function (el) {
+        var al = el.getAttribute('data-sh-album'), tot = +el.getAttribute('data-sh-n') || 0;
+        if (/bill|receipt|invoice/i.test(al)) { el.textContent = 'Team only'; el.className = 'dk-sh'; return; }
+        var hid = items.filter(function (x) { return String(x.album || '').toLowerCase() === al.toLowerCase(); }).length, shown = Math.max(tot - hid, 0);
+        el.textContent = shown > 0 ? 'Client sees ' + shown : 'Team only'; el.className = 'dk-sh' + (shown > 0 ? ' on' : '');
+      });
+    };
+    if (HIDP[jid] && Date.now() - HIDP[jid].t < 60000) { paint(HIDP[jid].items); return; }
+    fetch(S.base + '/api/photo/hidden?job=' + encodeURIComponent(jid) + (/[?&]zz=1\b/.test(location.search) ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok && Array.isArray(d.items)) { HIDP[jid] = { t: Date.now(), items: d.items }; paint(d.items); }
+    }).catch(function () { });
+  }
   function photoTile(x) {
     var u = String(x.url || ''), did = (u.match(/\/d\/([\w-]+)/) || [])[1] || '', phone = window.innerWidth <= 720 || (window.bfIsIOS && window.bfIsIOS()), dsrc = did ? S.base + '/api/photo/drive?id=' + encodeURIComponent(did) : '';
     var sz = function (q) { return u + (u.indexOf('?') < 0 ? '?' : '&') + 'size=' + q; }, href = (did && phone) ? dsrc + '&w=1600' : (x.pid && u && phone ? sz('screen') : (u || '#')), view = (x.pid || (did && phone)) ? ' data-pview="1"' : '';
@@ -4014,6 +4035,7 @@ window.dashJobMounted = function (el, job) {
   try { redraw(); } catch (e) {}
   var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
+  window.bfEntryFlag = function (t, k) { try { return !!((BFC_CFG.types || {})[t] || {})[k]; } catch (e) { return false; } };   /* per-client switches in entry-types.<client>.json, e.g. types.dailylog.client_default */
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'creditmemo', 'creditapply', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
