@@ -95,7 +95,7 @@
       '.tm .pc small{opacity:.7;font-size:12.5px;grid-column:1/2}.tm .pc .tag{grid-row:1/3;grid-column:2;font-size:12px;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:999px;padding:3px 10px;white-space:nowrap}' +
       '.tm .off{opacity:.55}.tm form{display:grid;gap:10px;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:14px;padding:14px;margin:0 0 12px}' +
       '.tm label{display:grid;gap:4px;font-size:13px;opacity:.9}.tm input[type=text],.tm input[type=email],.tm select{width:100%;box-sizing:border-box;background:transparent;border:1px solid var(--line2,rgba(255,255,255,.3));border-radius:10px;padding:10px;color:inherit;font:inherit;font-size:16px}' +
-      '.tm select option{color:#000}.tm .ck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;opacity:1}.tm .ck input{width:20px;height:20px;flex:none}' +
+      '.tm select option{color:#000}.tm .ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;opacity:1}.tm .ck input{width:20px;height:20px;flex:none}' +
       '.tm fieldset{border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;padding:8px 12px;margin:0}.tm legend{font-size:12px;opacity:.75;padding:0 6px}.tm .note{font-size:12.5px;opacity:.7}' +
       '.tm .jb{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 12px}.tm .bar{display:flex;gap:8px;flex-wrap:wrap}.tm .msg{font-size:13.5px;min-height:18px}.tm .msg.bad{color:#f0a0a0}.tm .msg.ok{color:#9fd8a8}' +
       '.tm hr{border:0;border-top:1px solid var(--line,rgba(255,255,255,.14));margin:14px 0}';
