@@ -155,6 +155,21 @@ const rows = [
   assert.strictEqual((h.match(/<span class="tf-who">ZZ Platform Co<\/span>/g) || []).length, 3, 'system, old "System" and blank actors all show the platform name');
   assert.ok(h.includes('Schedule synced (ZZ Platform Co)') && (h.match(/>ZP<\/i>|>ZC<\/i>/g) || []).length >= 4, 'older rows too; avatar initials come from the platform name');
   assert.ok(!/<option[^>]*>System</.test(h) && /<option value="ZZ Platform Co">/.test(h), 'Performed by lists the platform name, never System');
+  // 12/19: where the server built a job's daily-log / schedule rows from the records themselves (answer.covered), the older line of the same kind is not shown a second time
+  b = boot({ ok: true, rows: [{ id: 'l1', type: 'log.added', group: 'log', actor: 'Pat Owner', action: 'added a daily log', detail: 'Framing check', job: 'zz-a', job_name: 'ZZ Job A', at: iso(5), link: { pg: 'logs', job: 'zz-a' } }], people: ['Pat Owner'], groups: [['log', 'Daily logs']], money: false, covered: { logs: ['zz-a'], schedule: ['zz-b'] } });
+  b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
+  h = b.F.html('phone', 'all', legacy);
+  assert.strictEqual((h.match(/Framing check/g) || []).length, 1, 'covered job: the daily log shows once (the record row), not again from the older line');
+  assert.ok(!h.includes('Rough plumbing to 2026-12-28 (Sam)') && h.includes('Message sent: Hello (Mary Kovacs)') && h.includes('Note added: Check the beam (Framing)'), 'covered schedule line dropped; messages and older notes stay');
+  // 12/19: photo rows show small pictures, loaded through the app's own picture loader with the person's sign-in (no URL from the server)
+  b = boot({ ok: true, rows: [{ id: 'p1', type: 'log.files', group: 'log', actor: 'Pat Owner', action: 'added 2 photos to a daily log', detail: 'Framing check', job: 'zz-a', job_name: 'ZZ Job A', at: iso(5), link: { pg: 'logs', job: 'zz-a' }, thumbs: [{ id: 'ph1', name: 'a.jpg' }, { id: '../bad', name: 'x' }] }], people: ['Pat Owner'], groups: [['log', 'Daily logs']], money: false });
+  b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
+  for (const mode of ['phone', 'page']) { h = b.F.html(mode, 'all', []); assert.ok(h.includes('data-tsrc="https://chat.test/api/photo/view?job=zz-a&amp;id=ph1&amp;size=thumb"') && !h.includes('bad'), mode + ': a picture per photo id, an odd id is dropped'); }
+  // 12/19: a picked job is asked for by itself, so one busy job can never push another job's rows out of the newest-300 of an all-jobs fetch
+  { const b = boot({ ok: true, rows: [], people: [], groups: [], money: false }); b.F.init({ base: 'https://chat.test', key: 'k' }); await tick(); const n0 = b.calls.length;
+    b.F.html('phone', 'zz-a', []); await tick(); const last = b.calls[b.calls.length - 1];
+    assert.ok(b.calls.length > n0 && /[?&]job=zz-a(&|$)/.test(last.u), 'picking a job fetches /api/feed with job=<that job>');
+    b.F.html('phone', 'all', []); await tick(); assert.ok(!/job=/.test(b.calls[b.calls.length - 1].u), 'all jobs fetches without a job filter'); }
   // static: no hard-coded actor word or platform name in the app's feed file
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(!/['"`]System['"`]/.test(code) && !/['"`]\(System\)['"`]/.test(code) && !/BuildFlowAI/.test(code), 'teamfeed.js has no literal "System" label and no hard-coded platform name');
