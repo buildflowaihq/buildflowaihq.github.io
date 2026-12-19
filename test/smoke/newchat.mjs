@@ -14,18 +14,9 @@ for (const w of [320, 390, 430]) {
     if (u.includes('workers.dev') || u.includes('script.google')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: '{}' }); return r.abort(); });
   try {
     await p.goto(base + '/' + file); await p.waitForTimeout(1500); await p.evaluate(() => { const b = document.querySelector('#psBar [data-ps="ask"]'); if (b) b.click(); }); await p.waitForTimeout(500);
-    // Phone Ask BF screen (12/19 redesign): Clear chat lives in the top-left menu; elsewhere it stays the small link under the box. Either way it must be reachable and must clear.
-    const phoneAsk = await p.evaluate(() => document.body.classList.contains('ps-ask') && document.body.classList.contains('ps-phone'));
-    if (phoneAsk) {
-      await p.click('#abfMenuBtn'); await p.waitForTimeout(200);
-      const m = await p.evaluate(() => { const e = document.querySelector('#abfMenu [data-t="newchat"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { shown: r.width > 40 && r.left >= 0 && r.right <= innerWidth, text: e.textContent.trim() }; });
-      check(m && m.shown && m.text === 'Clear chat', `Clear chat is in the phone menu at ${w}px wide once a chat has started`);
-      await p.click('#abfMenu [data-t="newchat"]'); await p.waitForTimeout(300);
-    } else {
-      const v = await p.evaluate(() => { const e = document.getElementById('newchat'), r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { shown: cs.display !== 'none' && r.width > 40 && r.left >= 0 && r.right <= innerWidth, text: e.textContent.trim() }; });
-      check(v.shown && v.text === 'Clear chat', `Clear chat is visible at ${w}px wide once a chat has started`);
-      await p.click('#newchat'); await p.waitForTimeout(300);
-    }
+    const v = await p.evaluate(() => { const e = document.getElementById('newchat'), r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { shown: cs.display !== 'none' && r.width > 40 && r.left >= 0 && r.right <= innerWidth, text: e.textContent.trim() }; });
+    check(v.shown && v.text === 'Clear chat', `Clear chat is visible at ${w}px wide once a chat has started`);
+    await p.click('#newchat'); await p.waitForTimeout(300);
     check(!(await p.evaluate(() => document.getElementById('chat').classList.contains('talking'))), `Clear chat clears the conversation at ${w}px`);
   } catch (e) { fails.push('FAIL crashed: ' + e.message); }
 }
