@@ -66,7 +66,7 @@
     if (wcache[w] || wbusy[w]) return; wbusy[w] = 1;
     var k = ''; try { k = localStorage.getItem('abf_k') || ''; } catch (x) { }
     fetch(SCHED_URL + '/api/items?job=' + encodeURIComponent(w), { headers: { Authorization: 'Bearer ' + k } }).then(function (r) { return r.json(); })
-      .then(function (j) { wcache[w] = { at: Date.now(), items: j.items || [] }; }).catch(function () { wcache[w] = { at: Date.now(), items: null }; })
+      .then(function (j) { wcache[w] = { at: Date.now(), items: j.items || [], base: j.baseline || null }; }).catch(function () { wcache[w] = { at: Date.now(), items: null }; })
       .then(function () { wbusy[w] = 0; lastHtml = ''; paint(); if (window.bfSummaryRefresh && !wload.seen[w]) { wload.seen[w] = 1; setTimeout(function () { try { window.bfSummaryRefresh(); } catch (e) { } }, 50); } });
   }
   window.bfSchedRefresh = function () { wcache = {}; wbusy = {}; lastHtml = ''; paint(); };
@@ -84,7 +84,7 @@
         var rel = []; (i.links || []).forEach(function (l) { var q = g[l.from]; if (q) rel.push({ k: 'Starts after', title: q.titleClean || q.title }); });
         Object.keys(g).forEach(function (id) { ((g[id] && g[id].links) || []).forEach(function (l) { if (l.from === i.id && g[id].job === i.job) rel.push({ k: 'Then', title: g[id].titleClean || g[id].title }); }); });
         var c = String(i.color || i.displayColor || ''), sd = String(i.start || '').slice(0, 10), ed = String(i.end || sd).slice(0, 10), as = i.assignees || [];
-        out.push({ date: sd, end: ed < sd ? sd : ed, job: w, jobName: base.jobName, title: i.titleClean || i.title, time: i.timeLabel || '', note: i.note || '', who: as.map(function (a) { return a && a.name ? a.name : a; }).join(', '), done: !!(i.progress >= 100 || i.status === 'complete' || i.status === 'done'), id: i.id, lf: (i.links || []).map(function (l) { return l.from; }), wd: i.workDays || 0, prog: i.progress || 0, as: as.slice(0, 8), rel: rel.slice(0, 12), color: /^#[0-9a-f]{3,8}$/i.test(c) ? c : jc });
+        out.push({ date: sd, end: ed < sd ? sd : ed, job: w, jobName: base.jobName, title: i.titleClean || i.title, time: i.timeLabel || '', note: i.note || '', who: as.map(function (a) { return a && a.name ? a.name : a; }).join(', '), done: !!(i.progress >= 100 || i.status === 'complete' || i.status === 'done'), id: i.id, lf: (i.links || []).map(function (l) { return l.from; }), wd: i.workDays || 0, prog: i.progress || 0, as: as.slice(0, 8), rel: rel.slice(0, 12), color: /^#[0-9a-f]{3,8}$/i.test(c) ? c : jc, raw: i, base: ((wcache[w].base || {}).items || {})[i.id] || null, baseAt: (wcache[w].base || {}).at || '' });
       });
     });
     var r = {}; for (var kk in d) r[kk] = d[kk]; r.sched = out; r.full = true; return r;
@@ -296,6 +296,14 @@
     '#psSheet .ps-sw input{width:28px;height:28px}' +
     '#psSheet .ps-date{width:100%;box-sizing:border-box;min-height:52px;border-radius:14px;border:1px solid #33373D;background:#262A2F;color:#F1EEE6;font:inherit;font-size:16px;padding:0 14px;color-scheme:dark}' +
     '#psSheet.keepbar{z-index:55}#psSheet.keepbar .ps-pn{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}#psSheet.keepbar .ps-pn>button[data-ps=close]:last-child{bottom:calc(-1 * (80px + env(safe-area-inset-bottom,0px)))}' +
+    '#psSheet .bt-card{background:#262A2F;border:1px solid #33373D;border-radius:14px;padding:12px 14px;margin:12px 0}#psSheet .bt-card h4{margin:0 0 10px;font-size:16px}#psSheet .bt-card h4+.ps-f,#psSheet .bt-card .ps-f+h4{margin-top:12px}' +
+    '#psSheet .bt-tabs{display:flex;gap:0;border-bottom:1px solid #33373D;margin:10px 0}#psSheet .bt-tabs button{flex:1;min-height:44px;background:none;border:0;border-bottom:2px solid transparent;color:#A9A79F;font:inherit;font-size:14px;font-weight:600}#psSheet .bt-tabs button.on{color:#B4EE3A;border-bottom-color:#B4EE3A}' +
+    '#psSheet .bt-stp{display:flex;gap:8px;align-items:center}#psSheet .bt-stp button,#psSheet .bt-btn,#psSheet .bt-i{min-height:44px;min-width:44px;border-radius:12px;border:1px solid #33373D;background:#1F2226;color:#F1EEE6;font:inherit;font-size:16px;font-weight:600;padding:0 14px}#psSheet .bt-stp input{flex:1;min-width:0}#psSheet .bt-stp span{color:#A9A79F}#psSheet .bt-fs{flex:1;color:#A9A79F}' +
+    '#psSheet .bt-rng{accent-color:#B4EE3A;flex:1;min-height:44px}#psSheet .bt-dot{position:relative}#psSheet .bt-dot i{position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;pointer-events:none}' +
+    '#psSheet .bt-lnk{background:none;border:0;color:#B4EE3A;font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0}#psSheet .bt-h2{display:flex;justify-content:space-between;align-items:center;margin:6px 0}' +
+    '#psSheet .bt-bar{position:sticky;bottom:calc(-1 * (14px + env(safe-area-inset-bottom,0px)));z-index:5;display:flex;align-items:center;gap:10px;background:#1F2226;border-top:1px solid #33373D;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));margin-top:12px}#psSheet .bt-mw{position:relative}' +
+    '#psSheet .bt-sv{display:inline-flex}#psSheet .bt-go{min-height:44px;background:#B4EE3A;color:#15180F;border:0;border-radius:12px 0 0 12px;font:inherit;font-size:16px;font-weight:700;padding:0 20px}#psSheet .bt-go.bt-dd{border-radius:0 12px 12px 0;border-left:1px solid #15180F33;padding:0 12px}' +
+    '#psSheet .bt-pop{position:absolute;bottom:52px;left:0;min-width:170px;background:#262A2F;border:1px solid #33373D;border-radius:12px;padding:4px;display:flex;flex-direction:column;z-index:6}#psSheet .bt-popr{left:auto;right:0}#psSheet .bt-pop button{min-height:44px;background:none;border:0;color:#F1EEE6;text-align:left;font:inherit;font-size:16px;padding:0 12px}#psSheet .bt-red{color:#FF6B5E!important}' +
     '#psSheet.full .ps-pn{top:0;max-height:none;border-radius:0;padding-top:calc(14px + env(safe-area-inset-top,0px))}' +
     'body.ps-on [data-bf-vdel]{min-width:44px;min-height:44px;font-size:22px;line-height:1}' +
     '#psSheet .ps-pn>button[data-ps=close]:last-child{position:sticky;bottom:calc(-1 * (24px + env(safe-area-inset-bottom,0px)));background:#1F2226;box-shadow:0 -8px 8px #1F2226;z-index:2}';
@@ -339,7 +347,7 @@
     setInterval(sync, 1000);
   }
   function toast(msg) { try { var tz = document.getElementById('psToast'); if (!tz) { tz = document.createElement('div'); tz.id = 'psToast'; tz.setAttribute('role', 'status'); document.body.appendChild(tz); } tz.textContent = msg; tz.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(function () { tz.className = ''; }, 4500); } catch (e) { } }
-  function closeAll() { sheet = ''; more = ''; pending = null; mv = null; var s = $('psSheet'); if (s) { s.classList.remove('open'); s.classList.remove('full'); s.classList.remove('keepbar'); } }
+  function closeAll() { sheet = ''; more = ''; pending = null; mv = null; ed = null; var s = $('psSheet'); if (s) { s.classList.remove('open'); s.classList.remove('full'); s.classList.remove('keepbar'); } }
   function ensureDash() { if (jobs().length || !window.showTab) return; var ask = document.body.classList.contains('ps-ask'); window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (jobs().length || n > 30) { clearInterval(t); if (ask && window.showTab) window.showTab('chat'); if (jobs().length) openSheet('job'); } }, 200); }   /* the job list only exists once the Dash has started, so start it quietly */
   function openSheet(kind, full) { if (kind === 'job') ensureDash(); sheet = kind; var s = $('psSheet'); render(); s.classList.toggle('full', !!full); s.classList.toggle('keepbar', kind === 'more'); s.classList.add('open'); }
   var sayChip = function (act) { return '<button type="button" class="ps-say" data-ps-act="' + esc(act) + '" aria-label="Say it instead">' + svg('mic') + '<span>Say it instead</span></button>'; };   /* the one shared "Say it instead" chip: top right of every form's title row, opens Ask BF on this item */
@@ -534,6 +542,84 @@
   function rngTxt(st, wd) { var en = endOf(st, wd); return fmt(st, { weekday: 'short', month: 'short', day: 'numeric' }) + (en !== st ? ' - ' + fmt(en, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ', ' + fmt(st, { year: 'numeric' })) + ' (' + wd + ' work day' + (wd === 1 ? '' : 's') + ')'; }
   function stepRow(label, key) { return '<div class="psp-st"><span>' + label + '</span><button type="button" data-ps-act="estep:' + key + ':-1">&minus;1 day</button><button type="button" data-ps-act="estep:' + key + ':1">+1 day</button></div>'; }
   // ---------- sheets ----------
+  /* ---- Schedule Item screen: a copy of Buildertrend's Schedule Item (Michael 12/19): same fields, same order, same sections, bottom bar with info, "...", Save + menu ---- */
+  var edHK = 'all', ed = null, edTab = 'd', edNote = 'all', edHist = null, edMenu = '', edAsk = false, edInfo = false, edMsg = '';
+  var ED_PAL = [['Green', '#2f8f4e'], ['Gold', '#e0b030'], ['Cream', '#efe4c8'], ['Purple', '#8a5fbf'], ['Blue', '#3b78c4'], ['Teal', '#2aa5a0'], ['Red', '#c8453b'], ['Orange', '#e08a3c'], ['Pink', '#d672a8'], ['Brown', '#7a4a24'], ['Gray', '#8a8f94'], ['Tan', '#d9a070']];
+  var ED_REM = ['None', '1 Day Before', '2 Days Before', '1 Week Before'];
+  function edInit(m) {
+    var r = m.raw || {}, hasT = /^\d\d:\d\d$/.test(String(r.time || ''));
+    return { id: m.id, job: m.job, title: m.title, start: m.date, wd: m.wd || Math.max(1, Math.round((parse(m.end || m.date) - parse(m.date)) / 864e5) + 1), as: (m.as || []).map(function (a) { return a && a.name ? a.name : a; }).join(', '), prog: m.done ? 100 : (m.prog || 0), color: /^#[0-9a-f]{6}$/i.test(String(r.color || '')) ? r.color : '', hourly: hasT, t1: hasT ? r.time : '09:00', t2: r.endTime || '', rem: r.reminder || '', links: (r.links || []).map(function (l) { return { from: l.from, lag: l.lag || 0 }; }), phase: r.phase || '', tags: (r.tags || []).join(', '), gantt: r.showOnGantt !== false, cv: !!r.clientVisible, vend: (r.vendors || []).join(', '), nInt: r.notes || '', nSub: r.subNotes || '' };
+  }
+  function edPayload() {
+    var f = ed, it = { id: f.id, title: (f.title || '').trim() || (mv && mv.title) || '', assignees: String(f.as || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), workDays: Math.max(0, parseInt(f.wd, 10) || 0), progress: Math.max(0, Math.min(100, parseInt(f.prog, 10) || 0)), color: f.color || '', reminder: f.rem || '', phase: f.phase || '', tags: String(f.tags || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), showOnGantt: !!f.gantt, clientVisible: !!f.cv, vendors: String(f.vend || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), notes: f.nInt || '', subNotes: f.nSub || '', links: (f.links || []).filter(function (l) { return l.from; }) };
+    if (f.hourly && f.t1) { it.time = f.t1; if (f.t2) it.endTime = f.t2; } else if (mv && mv.raw && mv.raw.time) it.time = '';
+    return it;
+  }
+  function edSave(then) {   /* then: '' stay, 'close', 'new' */
+    if (!mv || !mv.id || !ed) return; var it = mv, f = edPayload(), moved = ed.start && ed.start !== it.date;
+    cdBusy = 'save'; edMenu = ''; render();
+    window.bfSchedApi('/api/item', { job: it.job, item: f }).then(function (r) {
+      if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; }
+      cdBusy = ''; if (window.bfSchedRefresh) setTimeout(window.bfSchedRefresh, 700);
+      if (moved) { cdDate = ed.start; act('cdrev'); return; }   /* a changed start date still shows what shifts before anything moves */
+      if (then === 'close') { closeAll(); lastHtml = ''; paint(); }
+      else if (then === 'new') { closeAll(); lastHtml = ''; paint(); openSheet('newitem'); }
+      else { edMsg = 'Saved'; render(); }
+    });
+  }
+  function itemForm() {
+    var f = ed, it = mv, r = it.raw || {}, e1 = endOf(f.start || it.date, Math.max(1, parseInt(f.wd, 10) || 1)), h = '';
+    var back = cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>';
+    h += '<div class="ps-eh">' + back + '<h3>Schedule Item</h3>' + (cdProp ? '' : sayChip('sayit')) + '</div><p class="ps-note">' + esc(it.jobName || '') + '</p>';
+    h += '<div class="bt-tabs"><button type="button" class="' + (edTab === 'd' ? 'on' : '') + '" data-ps-act="etab:d">Schedule Item Details</button><button type="button" class="' + (edTab === 'r' ? 'on' : '') + '" data-ps-act="etab:r">Related Items</button></div>';
+    if (edTab === 'r') {
+      var by = {}; (wcache[it.job] && wcache[it.job].items || []).forEach(function (x) { by[x.id] = x; });
+      var fol = (wcache[it.job] && wcache[it.job].items || []).filter(function (x) { return x.status !== 'deleted' && (x.links || []).some(function (l) { return l.from === it.id; }); });
+      h += '<div class="bt-card"><h4>Related Items</h4><div class="bt-h2"><span>Tasks</span></div><p class="ps-note">No tasks linked to this item.</p>' + (fol.length ? '<div class="bt-h2"><span>Links that follow this item</span></div>' + fol.map(function (x) { return '<div class="ps-note">' + esc(x.titleClean || x.title) + '</div>'; }).join('') : '') + '</div>';
+      return h + edBar();
+    }
+    var pcol = f.color || '#7a4a24';
+    h += '<div class="bt-card"><h4>Schedule Item Details</h4>' +
+      '<button type="button" class="psp-cmp" data-ps-act="ecomp"><i class="' + (f.prog >= 100 ? 'on' : '') + '">' + (f.prog >= 100 ? '&#10003;' : '') + '</i>Complete</button>' +
+      '<div class="ps-f"><label for="psEt">Title *</label><input type="text" id="psEt" class="psp-ti" value="' + esc(f.title) + '"></div>' +
+      '<div class="ps-f"><label for="psEc">Display Color</label><div class="bt-dot"><i style="background:' + esc(pcol) + '"></i><select id="psEc" class="ps-date" style="padding-left:40px"><option value="">Default</option>' + ED_PAL.map(function (c) { return '<option value="' + c[1] + '"' + (String(f.color).toLowerCase() === c[1] ? ' selected' : '') + '>' + c[0] + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="ps-f"><label for="psEa">Assignees</label><input type="text" id="psEa" class="psp-ti" placeholder="Names, separated by commas" value="' + esc(f.as) + '"></div>' +
+      '<div class="ps-f"><label for="psEs">Start Date *</label><input type="date" id="psEs" class="ps-date" value="' + esc(f.start) + '"></div>' +
+      '<div class="ps-f"><label for="psEw">Work Days *</label><div class="bt-stp"><button type="button" data-ps-act="ewd:-1" aria-label="One less day">&minus;</button><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + esc(f.wd) + '"><span>day</span><button type="button" data-ps-act="ewd:1" aria-label="One more day">+</button></div></div>' +
+      '<div class="ps-f"><label>End Date *</label><div class="ps-note" style="font-size:15px;color:#F1EEE6" id="psEe">' + esc(fmt(e1, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</div></div>' +
+      '<label class="ps-sw">Hourly<input type="checkbox" id="psEh"' + (f.hourly ? ' checked' : '') + '></label>' +
+      (f.hourly ? '<div class="ps-f" style="margin-top:12px"><label for="psEt1">Start Time *</label><input type="time" id="psEt1" class="ps-date" value="' + esc(f.t1) + '"></div><div class="ps-f"><label for="psEt2">End Time</label><input type="time" id="psEt2" class="ps-date" value="' + esc(f.t2) + '"></div>' : '') +
+      '<div class="ps-f" style="margin-top:12px"><label for="psEp">Progress</label><div class="bt-stp"><input type="range" min="0" max="100" id="psEpr" class="bt-rng" value="' + esc(f.prog) + '"><input type="number" inputmode="numeric" min="0" max="100" id="psEp" class="psp-ti" value="' + esc(f.prog) + '" style="width:80px;flex:none"><span>%</span></div></div>' +
+      '<div class="ps-f"><label for="psErm">Reminder</label><select id="psErm" class="ps-date">' + (ED_REM.concat(f.rem && ED_REM.indexOf(f.rem) < 0 ? [f.rem] : [])).map(function (x) { var v = x === 'None' ? '' : x; return '<option value="' + esc(v) + '"' + (f.rem === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div></div>';
+    var opts = (wcache[it.job] && wcache[it.job].items || []).filter(function (x) { return x.status !== 'deleted' && x.id !== it.id; });
+    h += '<div class="bt-card"><h4>Predecessors</h4>' + (f.links.length ? f.links.map(function (l, n) { return '<div class="ps-f"><select class="ps-date" data-pf="' + n + '"><option value="">Choose item</option>' + opts.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === l.from ? ' selected' : '') + '>' + esc(x.titleClean || x.title) + '</option>'; }).join('') + '</select><div class="bt-stp" style="margin-top:8px"><span class="bt-fs">Finish-to-Start</span><input type="number" inputmode="numeric" class="psp-ti" data-pl="' + n + '" value="' + esc(l.lag) + '" style="width:80px;flex:none"><span>days</span><button type="button" data-ps-act="epd:' + n + '" aria-label="Remove predecessor">&#128465;</button></div></div>'; }).join('') : '<p class="ps-note">None.</p>') + '<button type="button" class="bt-lnk" data-ps-act="epadd">+ Add Predecessor</button></div>';
+    h += '<div class="bt-card"><h4>Schedule Item Phase</h4><div class="ps-f"><label for="psEph">Phase</label><input type="text" id="psEph" class="psp-ti" placeholder="Unassigned" value="' + esc(f.phase) + '"></div><h4>Schedule Item Tags</h4><div class="ps-f"><label for="psEtg">Tags</label><input type="text" id="psEtg" class="psp-ti" placeholder="Separate tags with commas" value="' + esc(f.tags) + '"></div></div>';
+    h += '<div class="bt-card"><h4>Schedule Viewing</h4><label class="ps-sw">Show on Gantt<input type="checkbox" id="psEg"' + (f.gantt ? ' checked' : '') + '></label><label class="ps-sw" style="margin-top:8px">Show Client (1 month ahead)<input type="checkbox" id="psEcv"' + (f.cv ? ' checked' : '') + '></label><div class="ps-f" style="margin-top:12px"><label for="psEv">Subs/Vendors</label><input type="text" id="psEv" class="psp-ti" placeholder="Names, separated by commas" value="' + esc(f.vend) + '"></div><p class="ps-note">All Assigned Subs/Vendors have been granted viewing access and will receive notifications on this schedule item.</p></div>';
+    h += '<div class="bt-card"><div class="bt-tabs"><button type="button" class="' + (edNote === 'all' ? 'on' : '') + '" data-ps-act="enote:all">All Notes</button><button type="button" class="' + (edNote === 'int' ? 'on' : '') + '" data-ps-act="enote:int">Internal Notes</button><button type="button" class="' + (edNote === 'sub' ? 'on' : '') + '" data-ps-act="enote:sub">Sub Notes</button></div>' +
+      (edNote === 'all' ? '<p class="ps-note"><b>Internal</b></p><p>' + (esc(f.nInt) || '<span class="ps-note">None</span>') + '</p><p class="ps-note"><b>Sub</b></p><p>' + (esc(f.nSub) || '<span class="ps-note">None</span>') + '</p>' : '<textarea id="psEnt" class="psp-ta" rows="4">' + esc(edNote === 'int' ? f.nInt : f.nSub) + '</textarea>') + '</div>';
+    var b0 = it.base, dd1 = function (a, b) { return Math.round((parse(a) - parse(b)) / 864e5); };
+    h += '<div class="bt-card"><h4>Baseline</h4>' + (b0 ? '<p class="ps-note">Set on ' + esc(String(it.baseAt || '').slice(0, 10)) + '</p><div class="psp-fr"><span>Baseline</span><b>' + esc(fmt(b0.start, { month: 'short', day: 'numeric', year: 'numeric' })) + ' &ndash; ' + esc(fmt(b0.end || b0.start, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b></div><div class="psp-fr"><span>Current</span><b>' + esc(fmt(it.date, { month: 'short', day: 'numeric', year: 'numeric' })) + ' &ndash; ' + esc(fmt(it.end || it.date, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b></div>' + (dd1(it.date, b0.start) ? '<p class="ps-note">' + (dd1(it.date, b0.start) > 0 ? '+' : '') + dd1(it.date, b0.start) + ' days from baseline</p>' : '') : '<p class="ps-note">No baseline set.</p>') + '</div>';
+    var hs = edHist || [], hk = edHK;
+    h += '<div class="bt-card"><h4>Shift History</h4><div class="bt-tabs"><button type="button" class="' + (hk === 'all' ? 'on' : '') + '" data-ps-act="ehk:all">All</button><button type="button" class="' + (hk === 'direct' ? 'on' : '') + '" data-ps-act="ehk:direct">Direct</button><button type="button" class="' + (hk === 'indirect' ? 'on' : '') + '" data-ps-act="ehk:indirect">Indirect</button></div>' +
+      (edHist === null ? '<p class="ps-note">Loading&hellip;</p>' : (function () { var rows = hs.filter(function (x) { return hk === 'all' || x.kind === hk; }); return rows.length ? rows.map(function (x) { return '<div class="psp-fr"><span>' + esc(String(x.at || '').slice(0, 10)) + ' &middot; ' + (x.kind === 'direct' ? 'Direct' : 'Indirect') + '</span><b>' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</b></div>'; }).join('') : '<p class="ps-note">There are no shifts on this Schedule</p>'; })()) + '</div>';
+    h += '<div class="bt-card"><h4>Attachments</h4><div class="bt-stp"><button type="button" class="bt-btn" data-ps-act="eatt">Add</button><button type="button" class="bt-btn" data-ps-act="eatt">Browse Buildertrend</button></div></div>';
+    h += '<div class="bt-card"><div class="bt-h2"><h4 style="margin:0">RFIs</h4><button type="button" class="bt-btn" data-ps-act="erfi">Create RFI</button></div></div>';
+    return h + edBar();
+  }
+  function edBar() {
+    var h = '';
+    if (cdBusy === 'err') h += '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>';
+    if (cdProp) {
+      var ch = cdProp.changes || [];
+      h += '<div class="bt-card"><h4>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + '</h4>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') + ((cdProp.needsApproval || []).length ? '<p class="ps-note">A weekend date from the system needs owner approval.</p>' : '') + '</div>' + row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') + row('dot', 'Back to edit', 'Change the form or cancel the move', 'cdback');
+      return h;
+    }
+    if (edAsk) h += '<div class="bt-card"><h4>Delete this item?</h4><p class="ps-note">&ldquo;' + esc(mv.title) + '&rdquo; will be removed from the schedule.</p><div class="bt-stp"><button type="button" class="bt-btn bt-red" data-ps-act="edel">Delete</button><button type="button" class="bt-btn" data-ps-act="edelno">Cancel</button></div></div>';
+    if (edInfo) h += '<p class="ps-note">Schedule Item: fill in the details, then Save. Copy and Delete are under the three dots.</p>';
+    if (edMsg) h += '<p class="ps-note" role="status">' + esc(edMsg) + '</p>';
+    h += '<div class="bt-bar"><button type="button" class="bt-i" data-ps-act="einfo" aria-label="Info">&#9432;</button><span style="flex:1"></span><div class="bt-mw"><button type="button" class="bt-i" data-ps-act="emenu:m" aria-label="More actions">&hellip;</button>' + (edMenu === 'm' ? '<div class="bt-pop"><button type="button" data-ps-act="ecopy">Copy</button><button type="button" class="bt-red" data-ps-act="edelask">Delete</button></div>' : '') + '</div><div class="bt-mw"><span class="bt-sv"><button type="button" class="bt-go" data-ps-act="esave">' + (cdBusy === 'save' ? 'Saving&hellip;' : 'Save') + '</button><button type="button" class="bt-go bt-dd" data-ps-act="emenu:s" aria-label="Save options">&#9662;</button></span>' + (edMenu === 's' ? '<div class="bt-pop bt-popr"><button type="button" data-ps-act="esavec">Save and close</button><button type="button" data-ps-act="esaven">Save and new</button></div>' : '') + '</div></div>';
+    return h;
+  }
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
@@ -579,22 +665,8 @@
         '<div class="psp-muted" style="margin:10px 2px 6px">All</div>' + all.map(jr).join('') +
         (pending ? '' : '<button type="button" class="ps-row" data-ps-act="job:all"><span class="ps-t">All Listed<small>Every job together</small></span>' + (cj === 'all' ? '<span class="ps-ch" aria-label="Selected">&#10003;</span>' : '') + '</button>');
     } else if (sheet === 'item' && mv) {
-      /* same Edit item form as the desktop Schedule, full screen */
-      var n0 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1), rel = mv.rel || [];
-      h = '<div class="ps-eh">' + (cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>') + '<h3>Edit item</h3>' + (cdProp ? '' : sayChip('sayit')) + '</div><p class="ps-note">' + esc(mv.jobName || '') + '</p>' +
-        '<button type="button" class="psp-cmp" data-ps-act="ecomp"><i class="' + (mv.done ? 'on' : '') + '">' + (mv.done ? '&#10003;' : '') + '</i>Complete</button>' +
-        '<div class="ps-f"><label for="psEt">Title</label><input type="text" id="psEt" class="psp-ti" value="' + esc(mv.title) + '"></div>' +
-        '<div class="ps-f"><label for="psEs">Start date</label><input type="date" id="psEs" class="ps-date" value="' + esc(cdDate || mv.date) + '"></div>' +
-        '<div class="ps-f"><label for="psEw">Work days</label><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + n0 + '"></div>' +
-        '<div class="ps-f"><label>End date</label><div class="ps-note" style="font-size:15px;color:#F1EEE6">' + esc(fmt(endOf(cdDate || mv.date, n0), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</div></div>' +
-        '<div class="ps-f"><label for="psEa">Assigned to</label><input type="text" id="psEa" class="psp-ti" placeholder="Names, separated by commas" value="' + esc((mv.as || []).join(', ') || mv.who || '') + '"></div>' +
-        '<div class="ps-f"><label for="psEp">Progress %</label><input type="number" inputmode="numeric" min="0" max="100" id="psEp" class="psp-ti" value="' + (mv.done ? 100 : (mv.prog || 0)) + '"></div>' +
-        '<div class="ps-f"><label>Predecessors &amp; Links</label>' + (rel.length ? rel.map(function (r) { return '<div class="ps-note">' + esc(r.k) + ': <b>' + esc(r.title) + '</b></div>'; }).join('') : '<div class="ps-note">None linked.</div>') + '</div>' +
-        (cdProp ? (function () { var ch = cdProp.changes || []; return '<div class="ps-f"><label>Moving to ' + esc(fmt(cdDate, { weekday: 'short', month: 'short', day: 'numeric' })) + ' shifts ' + ch.length + ' item' + (ch.length === 1 ? '' : 's') + '</label>' + ch.slice(0, 12).map(function (x) { return '<div class="ps-note">' + esc(x.title) + ': ' + esc(fmt(x.from, { month: 'short', day: 'numeric' })) + ' &rarr; ' + esc(fmt(x.to, { month: 'short', day: 'numeric' })) + '</div>'; }).join('') + (ch.length > 12 ? '<div class="ps-note">and ' + (ch.length - 12) + ' more</div>' : '') + ((cdProp.needsApproval || []).length ? '<div class="ps-note">A weekend date from the system needs owner approval.</div>' : '') + '</div>'; })() : '') +
-        (cdBusy === 'err' ? '<p class="ps-note">' + esc(window.__psErr || 'Could not save.') + '</p>' : '') +
-        (cdProp ? row('sched', cdBusy === 'apply' ? 'Saving…' : 'Apply move', 'Saves the new date and the shifted items', 'cdapply') + row('dot', 'Back to edit', 'Change the form or cancel the move', 'cdback') : row('sched', cdBusy === 'save' ? 'Saving…' : 'Save', '', 'esave') + row('sched', cdBusy === 'rev' ? 'Checking…' : 'Preview move to start date', 'See what shifts before it changes', 'cdrev')) +
-        '<button type="button" class="ps-row" data-ps="close"><span class="ps-t">Cancel</span></button>' +
-        row('todo', 'Remove', '', 'edel');
+      if (!ed || ed.id !== mv.id) { ed = edInit(mv); edTab = 'd'; edNote = 'all'; edHK = 'all'; edMenu = ''; edAsk = false; edInfo = false; edMsg = ''; edHist = null; (function (m) { window.bfSchedApi('/api/item-history', { job: m.job, id: m.id }).then(function (r) { if (mv && mv.id === m.id) { edHist = r.history || []; render(); } }).catch(function () { edHist = []; }); })(mv); }
+      h = itemForm();
     } else if (sheet === 'itemmenu' && mv) {
       h = '<div class="ps-eh"><h3 style="padding:0;text-align:center">' + esc(mv.title) + '</h3><button type="button" class="psp-x" data-ps="close" aria-label="Close">&times;</button></div>' +
         row('sched', 'Edit date', '', 'edate') + row('todo', 'View details', '', 'edetails');
@@ -643,6 +715,8 @@
         h = '<h3>' + esc(more) + '</h3>' + (g ? lastFirst(g.pages).map(function (p) { return nav(p.label, p.id === lastFin() ? 'Last opened' : '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
       }
     }
+    var pn0 = $('psPn'), sc0 = pn0.scrollTop;   /* the Schedule Item form re-draws on each toggle: keep the place and use its own bottom bar instead of Close */
+    if (sheet === 'item') { pn0.innerHTML = h; pn0.scrollTop = sc0; return; }
     $('psPn').innerHTML = h + '<button type="button" class="ps-row" data-ps="close" style="justify-content:center;font-weight:700">' + (sheet === 'rcpt' ? 'Done' : 'Close') + '</button>';   /* the receipt screen has ONE closing button in its body: Done */
   }
 
@@ -700,14 +774,29 @@
     else if (a === 'sayit') { if (!mv) return; var t6 = mv.title, j6 = mv.jobName, ch6 = [], g6 = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; }, n6 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1);
       if (g6('psEt') && g6('psEt') !== mv.title) ch6.push('title to ' + g6('psEt')); if (g6('psEs') && g6('psEs') !== mv.date) ch6.push('start date to ' + g6('psEs')); if (g6('psEw') && +g6('psEw') !== n6) ch6.push('work days to ' + g6('psEw')); if ($('psEa') && g6('psEa') !== ((mv.as || []).join(', ') || mv.who || '')) ch6.push('assigned to ' + g6('psEa')); if (g6('psEp') !== '' && +g6('psEp') !== (mv.done ? 100 : (mv.prog || 0))) ch6.push('progress to ' + g6('psEp') + '%');
       say('Change ' + t6 + (j6 ? ' on ' + j6 : '') + ': ' + (ch6.length ? ch6.join(', ') : '')); }   /* carries what was typed in the form but not saved yet */
-    else if (a === 'esave') { if (!mv || !mv.id) return; var t5 = ($('psEt') && $('psEt').value || '').trim(), st5 = $('psEs') && $('psEs').value, wd5 = parseInt($('psEw') && $('psEw').value, 10), as5 = ($('psEa') && $('psEa').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), pr5 = parseInt($('psEp') && $('psEp').value, 10); var it5 = mv, f5 = { id: it5.id, title: t5 || it5.title, assignees: as5 }; if (wd5 >= 0) f5.workDays = wd5; if (pr5 >= 0 && pr5 <= 100) f5.progress = pr5; if (st5 && st5 !== it5.date) { cdDate = st5; act('cdrev'); return; } cdBusy = 'save'; render(); window.bfSchedApi('/api/item', { job: it5.job, item: f5 }).then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
-    else if (a === 'edel') { if (!mv || !mv.id) return; var it6 = mv; closeAll(); window.bfSchedApi('/api/delete', { job: it6.job, id: it6.id }).then(function () { lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'esave') edSave('');
+    else if (a === 'esavec') edSave('close');
+    else if (a === 'esaven') edSave('new');
+    else if (a === 'emenu:m' || a === 'emenu:s') { var mk = a.slice(-1); edMenu = edMenu === mk ? '' : mk; render(); }
+    else if (a === 'einfo') { edInfo = !edInfo; render(); }
+    else if (a === 'etab:d' || a === 'etab:r') { edTab = a.slice(-1); render(); }
+    else if (a.indexOf('enote:') === 0) { edNote = a.slice(6); render(); }
+    else if (a.indexOf('ehk:') === 0) { edHK = a.slice(4); render(); }
+    else if (a === 'ewd:1' || a === 'ewd:-1') { ed.wd = Math.max(0, (parseInt(ed.wd, 10) || 0) + (a === 'ewd:1' ? 1 : -1)); render(); }
+    else if (a === 'epadd') { ed.links.push({ from: '', lag: 0 }); render(); }
+    else if (a.indexOf('epd:') === 0) { ed.links.splice(+a.slice(4), 1); render(); }
+    else if (a === 'eatt') { edMsg = 'Files are added from the job Files page for now.'; render(); }
+    else if (a === 'erfi') { edMsg = 'RFIs are not set up yet.'; render(); }
+    else if (a === 'ecopy') { if (!mv) return; var cm = mv; closeAll(); lastHtml = ''; mv = null; window.bfSchedApi('/api/item', { job: cm.job, item: { title: cm.title + ' (copy)', start: cm.date, workDays: cm.wd || 1, assignees: (cm.as || []).map(function (x) { return x && x.name ? x.name : x; }) } }).then(function () { if (window.bfSchedRefresh) window.bfSchedRefresh(); toast('Copied'); }); }
+    else if (a === 'edelask') { edMenu = ''; edAsk = true; render(); }
+    else if (a === 'edelno') { edAsk = false; render(); }
+    else if (a === 'edel') { if (!mv || !mv.id || !edAsk) return; var it6 = mv; closeAll(); window.bfSchedApi('/api/delete', { job: it6.job, id: it6.id }).then(function () { lastHtml = ''; if (window.bfSchedRefresh) window.bfSchedRefresh(); setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }   /* only after the "Delete this item?" question; never a bare button next to Save (Kyle removed an item 4 times, 12/18) */
     else if (a === 'idet') { var keep = mv; closeAll(); mv = keep; view = 'itemd'; lastHtml = ''; if (window.showTab) window.showTab('dash'); paint(); sync(); }
     else if (a === 'edate') { if (!mv) return; cdProp = null; cdBusy = ''; edS0 = edS = mv.date; edW0 = edW = mv.wd || wdBetween(mv.date, mv.end || mv.date); var kq = mv; closeAll(); mv = kq; openSheet('edate'); }
     else if (a === 'edetails') { var kd = mv; closeAll(); mv = kd; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); }
     else if ((m = a.match(/^estep:(mv|st|en):(-?1)$/))) { var dl = +m[2]; if (m[1] === 'mv') edS = addDay(edS, dl); else if (m[1] === 'st') { var en0 = endOf(edS, edW), ns0 = addDay(edS, dl); edS = ns0; edW = wdBetween(ns0, en0); } else edW = Math.max(1, edW + dl); render(); }
     else if (a === 'edsave') { if (!mv || !mv.id) return; var it7 = mv; if (edW === edW0) { cdDate = edS; sheet = 'cdate'; cdProp = null; render(); act('cdrev'); return; } cdBusy = 'save'; render(); var fin = function () { return window.bfSchedApi('/api/item', { job: it7.job, item: { id: it7.id, workDays: edW } }); }; var chain = edS !== edS0 ? window.bfSchedApi('/api/move', { job: it7.job, id: it7.id, start: edS, apply: true }).then(function (r) { if (r.error) return r; return fin(); }) : fin(); chain.then(function (r) { if (r.error) { window.__psErr = r.error; cdBusy = 'err'; render(); return; } cdBusy = ''; closeAll(); lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
-    else if (a === 'ecomp') { if (!mv || !mv.id) return; var it8 = mv, pv = it8.done ? 0 : 100; closeAll(); window.bfSchedApi('/api/item', { job: it8.job, item: { id: it8.id, progress: pv } }).then(function () { lastHtml = ''; setTimeout(function () { lastHtml = ''; paint(); }, 700); paint(); }); }
+    else if (a === 'ecomp') { if (!ed) return; ed.prog = ed.prog >= 100 ? 0 : 100; render(); }
     else if (a === 'cdate') { cdProp = null; cdBusy = ''; cdDate = mv ? mv.date : ''; var kp = mv; closeAll(); mv = kp; openSheet('cdate'); }
     else if (a === 'cdback') { cdProp = null; cdBusy = ''; render(); }
     else if (a === 'cdrev') { var dv2 = ($('psEs') && $('psEs').value) || ($('psCdDate') && $('psCdDate').value) || cdDate; if (!mv || !/^\d{4}-\d\d-\d\d$/.test(dv2 || '')) return; cdDate = dv2; cdBusy = 'rev'; render(); window.bfSchedApi('/api/move', { job: mv.job, id: mv.id, start: dv2 }).then(function (r) { if (r.error || !r.proposal) { window.__psErr = r.error || 'Could not check that date.'; cdBusy = 'err'; } else { cdProp = r.proposal; cdBusy = ''; } render(); }); }
@@ -738,6 +827,14 @@
     else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; pushRecent(m[1]); closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); setTimeout(function () { lastHtml = ''; sync(); }, 400); if (run3) setTimeout(run3, 200); }
   }
+  document.addEventListener('input', function (e) { var t = e.target; if (!t || !ed || sheet !== 'item') return; var id = t.id, m = { psEt: 'title', psEa: 'as', psEs: 'start', psEw: 'wd', psEp: 'prog', psEpr: 'prog', psEc: 'color', psErm: 'rem', psEt1: 't1', psEt2: 't2', psEph: 'phase', psEtg: 'tags', psEv: 'vend' };
+    if (id === 'psEh') { ed.hourly = t.checked; render(); return; } if (id === 'psEg') { ed.gantt = t.checked; return; } if (id === 'psEcv') { ed.cv = t.checked; return; } if (id === 'psEnt') { ed[edNote === 'int' ? 'nInt' : 'nSub'] = t.value; return; }
+    if (t.dataset && t.dataset.pf != null) { ed.links[+t.dataset.pf].from = t.value; return; } if (t.dataset && t.dataset.pl != null) { ed.links[+t.dataset.pl].lag = parseInt(t.value, 10) || 0; return; }
+    if (!m[id]) return; ed[m[id]] = t.value; edMsg = '';
+    if (id === 'psEpr' && $('psEp')) $('psEp').value = t.value; if (id === 'psEp' && $('psEpr')) $('psEpr').value = t.value;
+    if ((id === 'psEs' || id === 'psEw') && $('psEe')) $('psEe').textContent = fmt(endOf(ed.start || mv.date, Math.max(1, parseInt(ed.wd, 10) || 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  });
+  document.addEventListener('change', function (e) { var t = e.target; if (t && ed && sheet === 'item' && (t.id === 'psEc')) render(); if (t && ed && sheet === 'item' && (t.id === 'psEpr' || t.id === 'psEp')) { ed.prog = parseInt(t.value, 10) || 0; render(); } });
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
