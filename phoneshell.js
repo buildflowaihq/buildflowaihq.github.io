@@ -542,7 +542,7 @@
       /* ONE fixed order for everyone (Michael 12/18); per-client override in phone-shell.json "plus". Items a person's rights don't allow are hidden, never greyed. */
       var rcptRole = !!(window.bfReceiptRole && window.bfReceiptRole()), ITEMS = {
         log: function () { return row('logs', 'Daily Log', 'What happened today on site', 'compose'); },
-        receipt: function () { return row('bill', 'Receipt', 'Take a photo; BuildFlowAI reads it and files it', 'rcptcam'); },   /* the field's way in for everyone (Michael 12/19); the full Bill form stays on the desktop and the bill list */
+        receipt: function () { return row('bill', 'Bill or Receipt', 'Take a photo; BuildFlowAI reads it and files it', 'rcptcam'); },   /* the field's way in for everyone (Michael 12/19); the full Bill form stays on the desktop and the bill list */
         photos: function () { return row('cam', 'Photos or files', 'Filed to this job', 'pfsheet'); },
         todo: function () { return row('todo', 'To-do', 'Something someone needs to do', 'todonew'); },
         co: function () { return (pgs.co && !rcptRole) ? row('co', 'Change order', '', 'form:co') : ''; },

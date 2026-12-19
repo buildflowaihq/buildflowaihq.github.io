@@ -3,7 +3,7 @@ const fs = require('fs'); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const ps = fs.readFileSync(__dirname + '/../../phoneshell.js', 'utf8'), app = fs.readFileSync(__dirname + '/../../app.html', 'utf8');
 const add = ps.slice(ps.indexOf("if (sheet === 'add')"), ps.indexOf("if (sheet === 'add')") + 2500).replace(/\/\*[\s\S]*?\*\//g, '');
-const order = ['Daily Log', 'Receipt', 'Photos or files', 'To-do', 'Change order'].map(t => add.indexOf("'" + t));
+const order = ['Daily Log', 'Bill or Receipt', 'Photos or files', 'To-do', 'Change order'].map(t => add.indexOf("'" + t));
 ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '+ sheet is BT Quick add order');
 ok(!/'Site note'|Site Note|site note/i.test(add), '+ sheet has no Site note row');
 ok(/id="psLogCam"[^>]*capture="environment"/.test(ps) || /id="psLogCam" accept="image\/\*" capture="environment"/.test(ps), 'camera input stays on the log form');
@@ -93,7 +93,7 @@ ok(/a\[data-rec\]/.test(ps) && /rec: function|'rec'\)/.test(ps), 'the + sheet Re
 // 12/19 Michael: every album row says who sees it.
 ok(/data-sh-album=/.test(app) && /Client sees ' \+ shown|'Client sees '/.test(app) && /bill\|receipt\|invoice/.test(app) && /'Team only'/.test(app), 'album rows say Client sees N or Team only (bills and receipts always Team only)');
 // 12/19 Michael: + Receipt is photo first for everyone (no office Bill form on the phone +); Library and Files have their own icons.
-ok(/row\('bill', 'Receipt', [^)]*'rcptcam'\)/.test(ps) && !/form:bill'\) *;? *\}/.test(ps.slice(ps.indexOf('receipt: function'), ps.indexOf('receipt: function') + 300)), 'phone + Receipt opens the camera for every login');
+ok(/row\('bill', 'Bill or Receipt', [^)]*'rcptcam'\)/.test(ps) && !/form:bill'\) *;? *\}/.test(ps.slice(ps.indexOf('receipt: function'), ps.indexOf('receipt: function') + 300)), 'phone + Bill or Receipt opens the camera for every login');
 ok(/row\('img', 'Library'/.test(ps) && /row\('doc', 'Files'/.test(ps), 'Library and Files have their own icons');
 ok(/toast\('Type or say the to-do first\.'\)/.test(ps), 'Add on an empty to-do says why instead of doing nothing');
 // 12/19 coordinator: the receipt flow names the job the way the app's job list does (finance names differ: ZZ Test Sched vs ZZ Practice Job); one closing button on the saved screen.
