@@ -583,7 +583,7 @@
   function itemForm() {
     var f = ed, it = mv, r = it.raw || {}, e1 = endOf(f.start || it.date, Math.max(1, parseInt(f.wd, 10) || 1)), h = '';
     var back = cdProp ? '<button type="button" class="psp-back" data-ps-act="cdback">&lsaquo; Back</button>' : '<button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button>';
-    h += '<div class="ps-eh">' + back + '<h3>Schedule Item</h3>' + (cdProp ? '' : sayChip('sayit')) + '</div><p class="ps-note">' + esc(it.jobName || '') + '</p>';
+    h += '<div class="ps-eh">' + back + '<h3>Schedule Item</h3>' + (cdProp ? '' : sayChip('sayit')) + '</div><p class="ps-note bt-job">' + esc(it.jobName || jobName() || '') + '</p>';
     h += '<div class="bt-tabs"><button type="button" class="' + (edTab === 'd' ? 'on' : '') + '" data-ps-act="etab:d">Schedule Item Details</button><button type="button" class="' + (edTab === 'r' ? 'on' : '') + '" data-ps-act="etab:r">Related Items</button></div>';
     if (edTab === 'r') {
       var by = {}; (wcache[it.job] && wcache[it.job].items || []).forEach(function (x) { by[x.id] = x; });
@@ -599,7 +599,7 @@
       '<div class="ps-f"><label>Assignees</label>' + edPick('as', f.as, edAssignOpts()) + '</div>' +
       '<div class="ps-f"><label for="psEs">Start Date *</label><input type="date" id="psEs" class="ps-date" value="' + esc(f.start) + '"></div>' +
       '<div class="ps-f"><label for="psEw">Work Days *</label><div class="bt-stp"><button type="button" data-ps-act="ewd:-1" aria-label="One less day">&minus;</button><input type="number" inputmode="numeric" min="0" id="psEw" class="psp-ti" value="' + esc(f.wd) + '"><span>day</span><button type="button" data-ps-act="ewd:1" aria-label="One more day">+</button></div></div>' +
-      '<div class="ps-f"><label>End Date *</label><div class="ps-note" style="font-size:15px;color:#F1EEE6" id="psEe">' + esc(fmt(e1, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</div></div>' +
+      '<div class="ps-f"><label for="psEe">End Date *</label><input type="date" id="psEe" class="ps-date" value="' + esc(e1) + '"></div>' +
       '<label class="ps-sw bf-chk">Hourly<input type="checkbox" id="psEh"' + (f.hourly ? ' checked' : '') + '></label>' +
       (f.hourly ? '<div class="ps-f" style="margin-top:12px"><label for="psEt1">Start Time *</label><input type="time" id="psEt1" class="ps-date" value="' + esc(f.t1) + '"></div><div class="ps-f"><label for="psEt2">End Time</label><input type="time" id="psEt2" class="ps-date" value="' + esc(f.t2) + '"></div>' : '') +
       '<div class="ps-f" style="margin-top:12px"><label for="psEp">Progress</label><div class="bt-stp"><input type="range" min="0" max="100" id="psEpr" class="bt-rng" value="' + esc(f.prog) + '"><input type="number" inputmode="numeric" min="0" max="100" id="psEp" class="psp-ti" value="' + esc(f.prog) + '" style="width:80px;flex:none"><span>%</span></div></div>' +
@@ -839,12 +839,13 @@
     else if ((m = a.match(/^grp:(.+)$/))) { moreOpen[m[1]] = !moreOpen[m[1]]; render(); }
     else if ((m = a.match(/^job:(.+)$/))) { var run3 = pending; pending = null; pushRecent(m[1]); closeAll(); if (window.dashSetJob) window.dashSetJob(m[1] === 'all' ? '' : m[1]); lastHtml = ''; sync(); setTimeout(function () { lastHtml = ''; sync(); }, 400); if (run3) setTimeout(run3, 200); }
   }
-  document.addEventListener('input', function (e) { var t = e.target; if (!t || !ed || sheet !== 'item') return; var id = t.id, m = { psEt: 'title', psEs: 'start', psEw: 'wd', psEp: 'prog', psEpr: 'prog', psEc: 'color', psErm: 'rem', psEt1: 't1', psEt2: 't2', psEph: 'phase', psEtg: 'tags' };
+  document.addEventListener('input', function (e) { var t = e.target; if (!t || !ed || sheet !== 'item') return; var id = t.id, m = { psEt: 'title', psEs: 'start', psEw: 'wd', psEe: 'end', psEp: 'prog', psEpr: 'prog', psEc: 'color', psErm: 'rem', psEt1: 't1', psEt2: 't2', psEph: 'phase', psEtg: 'tags' };
     if (id === 'psEh') { ed.hourly = t.checked; render(); return; } if (id === 'psEg') { ed.gantt = t.checked; return; } if (id === 'psEcv') { ed.cv = t.checked; return; } if (id === 'psEnt') { ed[edNote === 'int' ? 'nInt' : 'nSub'] = t.value; return; }
     if (t.dataset && t.dataset.pf != null) { ed.links[+t.dataset.pf].from = t.value; return; } if (t.dataset && t.dataset.pl != null) { ed.links[+t.dataset.pl].lag = parseInt(t.value, 10) || 0; return; }
     if (!m[id]) return; ed[m[id]] = t.value; edMsg = '';
     if (id === 'psEpr' && $('psEp')) $('psEp').value = t.value; if (id === 'psEp' && $('psEpr')) $('psEpr').value = t.value;
-    if ((id === 'psEs' || id === 'psEw') && $('psEe')) $('psEe').textContent = fmt(endOf(ed.start || mv.date, Math.max(1, parseInt(ed.wd, 10) || 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    if (id === 'psEe') { if (t.value) { ed.wd = wdBetween(ed.start || mv.date, t.value); if ($('psEw')) $('psEw').value = ed.wd; } return; }
+    if ((id === 'psEs' || id === 'psEw') && $('psEe')) $('psEe').value = endOf(ed.start || mv.date, Math.max(1, parseInt(ed.wd, 10) || 1));
   });
   document.addEventListener('change', function (e) { var t = e.target; if (t && ed && sheet === 'item' && t.dataset && t.dataset.pick && t.value) { ed[t.dataset.pick].push(t.value); render(); return; } if (t && ed && sheet === 'item' && (t.id === 'psEc')) render(); if (t && ed && sheet === 'item' && (t.id === 'psEpr' || t.id === 'psEp')) { ed.prog = parseInt(t.value, 10) || 0; render(); } });
   document.addEventListener('input', function (e) { var t = e.target; if (!t || (t.id !== 'psIs' && t.id !== 'psIw')) return; var st = $('psIs').value, n = parseInt($('psIw').value, 10) || 1; if (/^\d{4}-\d\d-\d\d$/.test(st)) $('psIe').textContent = fmt(workday(st, Math.max(0, n - 1)), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); });

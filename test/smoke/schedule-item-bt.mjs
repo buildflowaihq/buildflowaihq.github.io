@@ -55,11 +55,13 @@ await page.selectOption('[data-pick=as]', 'Kyle'); check(/Kyle/.test(await page.
 const bar = await page.$('.bt-bar'); const box = bar && await bar.boundingBox(); check(!!box && box.y + box.height <= 780 + 1 && box.y > 400, 'bottom bar (info, ..., Save) is on screen without scrolling');
 await page.click('[data-ps-act="ecomp"]'); check(posts.length === 0, 'Complete circle only changes the form until Save');
 await page.click('[data-ps-act="ewd:1"]'); check((await page.$eval('#psEw', (n) => n.value)) === '3', 'work-day plus makes it 3');
-check(/Thu, Aug 20/.test(await page.$eval('#psEe', (n) => n.textContent)), 'End date follows work days');
+check((await page.$eval('#psEe', (n) => n.value)) === '2026-08-20' && (await page.$eval('#psEe', (n) => n.type)) === 'date', 'End date is a date field and follows work days');
+await page.fill('#psEe', '2026-08-24'); await page.waitForTimeout(100);
+check((await page.$eval('#psEw', (n) => n.value)) === '5', 'Editing End date sets work days (Aug 18 to Aug 24 = 5)');
 await page.click('#psEh'); await page.waitForSelector('#psEt1'); check(true, 'Hourly shows start and end time');
 await page.fill('#psEt', 'Pour footings v2'); await page.waitForTimeout(100);
 await page.click('[data-ps-act="esave"]'); await page.waitForTimeout(600);
-const sv = posts.find((x) => x.p === '/api/item'); check(!!sv && sv.b.item.title === 'Pour footings v2' && sv.b.item.workDays === 3 && sv.b.item.progress === 100 && sv.b.item.time === '09:00' && sv.b.item.showOnGantt === true && sv.b.item.tags[0] === 'Inspection' && sv.b.item.vendors[0] === 'Paragon Spray Foam' && sv.b.item.notes === 'Bring rebar', 'Save posts every field');
+const sv = posts.find((x) => x.p === '/api/item'); check(!!sv && sv.b.item.title === 'Pour footings v2' && sv.b.item.workDays === 5 && sv.b.item.progress === 100 && sv.b.item.time === '09:00' && sv.b.item.showOnGantt === true && sv.b.item.tags[0] === 'Inspection' && sv.b.item.vendors[0] === 'Paragon Spray Foam' && sv.b.item.notes === 'Bring rebar', 'Save posts every field');
 check(/Saved/.test(await text()), 'Save keeps the screen open and says Saved');
 await page.click('[data-ps-act="emenu:s"]'); await shot('3-save-menu'); t = await text(); check(/Save and close/.test(t) && /Save and new/.test(t), 'Save menu: Save and close / Save and new');
 await page.click('[data-ps-act="emenu:s"]');
