@@ -1296,7 +1296,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var arr = ((((DATA.history || {})[jid] || {}).notes || {}).site) || [], n = null;
     arr.forEach(function (x) { if (String(x.id) === nid) n = x; });
     if (!n) return;
-    var names = ((S.views && S.views.length) ? S.views.map(function (v) { return v.name; }) : (CM_TEAM || [])).filter(Boolean), men = [];
+    var names = ((S.views && S.views.length) ? S.views.map(function (v) { return v.name; }) : (CM_TEAM || [])).filter(Boolean).filter(function (n) { return /[?&]zz=1\b/.test(location.search) || !(window.bfChatHist && window.bfChatHist.isTestPerson(n)); }), men = [];
     names.forEach(function (nm) { var f = String(nm).split(' ')[0]; if (new RegExp('@' + f.replace(/[^\w]/g, '') + '\\b', 'i').test(t)) men.push(nm); });
     var rc = form.r && form.r.value; if (rc && men.indexOf(rc) < 0) men.push(rc);
     var c = { id: 'c' + Date.now(), by: DATA.me.name || '', at: new Date().toISOString(), text: t, audience: a, mentions: men };
@@ -2498,6 +2498,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     (list || []).forEach(function (x) {
       var em = String(x.email || '').trim().toLowerCase(), nm = String(x.name || '').trim();
       if (!em) return;
+      if (!/[?&]zz=1\b/.test(location.search) && window.bfChatHist && window.bfChatHist.isTestPerson(x)) return;   // practice people only in practice mode
       if (em === 'mary@aramyankovacsdesign.com') em = 'mary@kdbla.com';
       if (x.disabled) { seen[em] = 1; return; }   // a turned-off login stays off the list even if the built-in list names them
       if (seen[em]) return; if (/^(mike|michael)(\+|@)/.test(em) || em === 'mike@kdbla.com') return;   // the person scheduling is already in it
@@ -2870,9 +2871,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612172355">
 <script src="askmd.js?v=202612102330"></script>
-<script src="chathist.js?v=202612190400"></script>
+<script src="chathist.js?v=202612190500"></script>
 <script src="auth.js?v=202612172355"></script>
-<script src="bell.js?v=202612190400"></script>
+<script src="bell.js?v=202612191700"></script>
 <script src="whatsnew.js?v=202612191500"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
@@ -4806,7 +4807,7 @@ window.bfPhoneSave = function (type, v, c, files) {
     if (!key) { $('todoList').innerHTML = '<p class="empty">This page needs your personal link.</p>'; return; }
     return fetch(API + '?action=todos&k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error('todos');
-      todos = d.items; me = d.me; window.__bfMe = String(d.me || '').toLowerCase(); if (window.bfPhoneShell) window.bfPhoneShell.apply(); admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg(); loadPkgs();
+      todos = (ZZ || !window.bfChatHist) ? d.items : d.items.filter(function (t) { return !window.bfChatHist.isTestTodo(t); }); me = d.me; window.__bfMe = String(d.me || '').toLowerCase(); if (window.bfPhoneShell) window.bfPhoneShell.apply(); admin = d.admin; team = !!d.team; try { localStorage.setItem('abf_me', JSON.stringify({ k: String(key).slice(-6), me: d.me })); } catch (e) { } $('todoErr').hidden = true; todosState = 'ok'; drawTodos(); loadAsg(); loadPkgs();
     }).catch(function () { if (todosState !== 'ok') { todosState = 'fail'; try { drawTodos(); } catch (e) { } } $('todoErr').hidden = false; $('todoErr').textContent = 'Couldn\'t load the list. Pull down or tap To-do to try again.'; });
   }
   // The signed-in person's open to-dos for one job (or all jobs), for the phone Dash "My Tasks" card.
@@ -4948,7 +4949,7 @@ window.bfPhoneSave = function (type, v, c, files) {
       c.appendChild(a);
       if (asg.open === t.id) {
         var ap = document.createElement('div'); ap.className = 'snz'; ap.setAttribute('aria-label', 'Give this to');
-        var zzOn = /[?&]zz=1\b/.test(location.search), tm = asg.team.filter(function (m) { return zzOn || !/^ZZ\b/i.test(String(m.full || m.name)); }), nc = {}; tm.forEach(function (m) { nc[m.name] = (nc[m.name] || 0) + 1; });   /* test people only show in practice view; two people with the same first name show their full name */
+        var zzOn = /[?&]zz=1\b/.test(location.search), tm = asg.team.filter(function (m) { return zzOn || !(window.bfChatHist ? window.bfChatHist.isTestPerson(m) : /^ZZ\b/i.test(String(m.full || m.name))); }), nc = {}; tm.forEach(function (m) { nc[m.name] = (nc[m.name] || 0) + 1; });   /* test people only show in practice view; two people with the same first name show their full name */
         tm.forEach(function (m) { var b = document.createElement('button'); b.type = 'button'; b.textContent = nc[m.name] > 1 ? (m.full || m.name) : m.name; b.disabled = asg.busy === t.id; b.onclick = function () { assignTo(t, m.full || m.name); }; ap.appendChild(b); });
         c.appendChild(ap);
       }
