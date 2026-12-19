@@ -23,6 +23,16 @@ async function run(role, vp, label) {
   await ctx.close();
 }
 await run('owner', { width: 1280, height: 800 }, 'desktop'); await run('owner', { width: 390, height: 844 }, 'phone'); await run('office', { width: 1280, height: 800 }, 'desktop'); await run('pm', { width: 1280, height: 800 }, 'desktop');
+// the three Start buttons open the blank form in place (never Ask BF text)
+{ const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const pg = await ctx.newPage();
+  await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => r.fulfill({ status: 200, json: /auth\/me/.test(r.request().url()) ? { role: 'owner', perms: {} } : {}, headers: { 'access-control-allow-origin': '*' } }));
+  await pg.addInitScript(() => { try { localStorage.setItem('abf_k', 'bf_testtoken'); } catch (e) {} });
+  for (const [i, want] of [[0, 'Save PO'], [1, 'Save draft'], [2, 'Create draft invoice']]) {
+    await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForSelector('#wnBtn'); await pg.evaluate(() => { window.__bfRole = 'owner'; }); await pg.waitForTimeout(2500);
+    await pg.click('#wnBtn'); await pg.waitForSelector(`#wnPanel .wg[data-i="${i}"]`); await pg.click(`#wnPanel .wg[data-i="${i}"]`); await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(() => ({ t: document.body.innerText, box: (document.querySelector('#f textarea') || {}).value || '' }));
+    const ok = r.t.includes(want) && !r.box; console.log({ start: want, ok }); if (!ok) { console.error('FAIL start button', want); bad++; } }
+  await ctx.close(); }
 // the phone top bar must hold every control (tabs incl. the To-do badge, bell, What's new, view switch) at 375 and 390 wide, nothing clipped
 for (const w of [375, 390]) {
   const ctx = await b.newContext({ viewport: { width: w, height: 800 }, isMobile: true }); const pg = await ctx.newPage();

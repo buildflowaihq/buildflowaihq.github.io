@@ -1,5 +1,5 @@
 {
-  "note": "Per-client list for the What's new panel (megaphone in the top bar). Major new features only, never fixes. Plain words for the team: no testing, error or vendor-internal wording. Newest first. roles = who sees it (omit for everyone). go = optional {label, say} where say is sent to Ask BF, or {label, tab} to open a tab.",
+  "note": "Per-client list for the What's new panel (megaphone in the top bar). Major new features only, never fixes. Plain words for the team: no testing, error or vendor-internal wording. Newest first. roles = who sees it (omit for everyone). go = optional {label, form} to open that blank form in place (po, changeorder, invoice...), or {label, tab} to open a tab. Never send people to Ask BF from here.",
   "entries": [
     {
       "id": "po-send-print",
@@ -18,7 +18,7 @@
       "text": "Make a purchase order, email it to the vendor from the app, print it as a PDF, and resend it if the vendor asks. The PO number reads the same in every list and card.",
       "go": {
         "label": "Start a PO",
-        "say": "Make a purchase order on "
+        "form": "po"
       }
     },
     {
@@ -38,7 +38,7 @@
       "text": "When work is taken out, record it as a change order with a negative amount. It goes through the same steps and signing as any other change order.",
       "go": {
         "label": "Start a change order",
-        "say": "Make a change order on "
+        "form": "changeorder"
       }
     },
     {
@@ -58,7 +58,7 @@
       "text": "Make an invoice that isn't tied to a draw, send it, print it, and resend it later if the client asks.",
       "go": {
         "label": "Start an invoice",
-        "say": "Make an invoice on "
+        "form": "invoice"
       }
     },
     {
