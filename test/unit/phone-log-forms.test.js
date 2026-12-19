@@ -62,4 +62,19 @@ ok(/pictures alone are a log/.test(app), 'desktop Daily Log card accepts photos 
 // 12/19 coordinator: the Client can see tick is the approval; the log is shared and its photos follow it, desktop and phone, one call.
 ok(/caption_client: cli/.test(app) && /client: cli/.test(app) && !/Photos are team only for now/.test(app), 'client-visible log with photos: tick shares the log and its photos (one photo/file call)');
 ok(!/bfOpenForm\('dailylog', cj2/.test(ps), 'phone Publish with Client can see no longer detours through Ask BF');
+
+// Dead taps (nightly QA 12/18): the whole "ready" row opens its record, buttons keep their own action.
+(function () {
+  var fs = require('fs'), path = require('path');
+  var fin = fs.readFileSync(path.join(__dirname, '../../finance.js'), 'utf8');
+  var css = fs.readFileSync(path.join(__dirname, '../../finance.css'), 'utf8');
+  if (!/data-bf-rowopen="co:/.test(fin) || !/data-bf-rowopen="inv:/.test(fin)) throw new Error('bf-ready-row must open its record');
+  if (!/\[data-bf-rowopen\]\{cursor:pointer/.test(css)) throw new Error('ready row needs pointer cursor');
+})();
+
+// Dead taps 12/19: Home action rows open the task, the whole Schedule card opens the item, Team checkboxes are 44px.
+ok(/class="dk-bt-r" role="button" tabindex="0" data-actopen=/.test(app), 'Home action rows open the task');
+ok(/psp-sc[^']*' \+ \(e\.done \? ' done' : ''\) \+ '" data-ps-act="item:'/.test(ps), 'whole Schedule card is tappable');
+ok(/\.tm \.ck\{[^}]*min-height:44px/.test(fs.readFileSync(__dirname + '/../../auth.js', 'utf8')), 'Team checkbox rows are 44px tall');
+
 process.exit(bad ? 1 : 0);
