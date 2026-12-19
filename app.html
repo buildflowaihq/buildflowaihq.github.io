@@ -2049,7 +2049,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       fld('name', 'Job name', j.name) + fld('addr', 'Street address', j.addr) + fld('city', 'City', j.city) + fld('zip', 'Zip code', j.zip) +
       fld('stage', 'Stage (shown on the job)', j.stage) +
       '<label class="jd-f"><span>Status</span><select id="jd-status" data-o="' + esc(cur) + '">' + st.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-      fld('prefix', 'Prefix', d.prefix) + (noMoney() ? '' : fld('price', 'Contract price', d.price, '$0.00')) + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
+      fld('prefix', 'Prefix', d.prefix) + (noMoney() ? '' : fld('price', 'Contract price', d.price, '$0.00')) + (noMoney() ? '' : fld('taxpct', 'Job tax rate (%), new invoices use it', d.taxpct, 'e.g. 8.75')) + fld('type', 'Type', d.type) + fld('contract', 'Contract type', d.contract) +
       fld('pstart', 'Projected start', d.pstart) + fld('astart', 'Actual start', d.astart) + fld('pend', 'Projected completion', d.pend) + fld('aend', 'Actual completion', d.aend) + fld('color', 'Schedule color', d.color || j.color) +
       '</div>' + clientRowsHtml(j) + '<h3>Project manager</h3><div class="jd-g"><label class="jd-f"><span>Name</span><input id="jd-pmname" list="jd-pmlist" value="' + esc(pm.name) + '" placeholder="Pick or type a name" autocomplete="off"></label><datalist id="jd-pmlist">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       fld('pmphone', 'Phone (shown to the client)', pm.phone, '', 'tel') + fld('pmemail', 'Email', pm.email, '', 'email') + '</div>' +
@@ -2216,6 +2216,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       var fields = { jd: {} };   // only what was changed in the form is sent, so saving never rewrites a field you did not touch
       ['name', 'client', 'addr', 'city', 'zip', 'stage'].forEach(function (k) { if (ch(k)) fields[k] = g(k); });
       ['status', 'prefix', 'price', 'type', 'contract', 'pstart', 'astart', 'pend', 'aend', 'color'].forEach(function (k) { if (ch(k)) fields.jd[k] = g(k); });
+      if (ch('taxpct')) fields.jd.tax_pct = g('taxpct');   // C2: the one job tax rate, saved in finance
       if (!Object.keys(fields.jd).length) delete fields.jd;
       var cls = [], k0 = 0; for (k0 = 0; k0 < 8; k0++) { if (!document.getElementById('jd-cn' + k0)) break; var cn = g('cn' + k0), ce = g('ce' + k0), cp = g('cp' + k0); if (cn || ce || cp) { if (!cn) { toast('Each client needs a name.'); return; } cls.push({ name: cn, email: ce, phone: cp }); } }
       var oc = clientRowsOf(jb), same = oc.length === cls.length && oc.every(function (r, i) { return r.name === cls[i].name && r.email === cls[i].email && r.phone === cls[i].phone; });
