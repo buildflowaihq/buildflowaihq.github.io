@@ -147,7 +147,7 @@
     // ---- types the voice step files today as drafts; same screen, same confirm rule
     dailylog: {
       review: 'quick', area: 'Daily Logs', noun: 'Daily Log', verb: 'New', confirm: 'Publish',
-      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }, { k: 'share', l: 'Client can see', v: c.share || 'internal', select: [['internal', 'No (team only)'], ['client', 'Yes (asks for a check first)']] }]; },
+      fields: function (c) { return [{ k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1 }, { k: 'share', l: 'Client can see', hint: 'asks for a check first', v: c.share || 'internal', check: ['client', 'internal'] }]; },
       effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
     },
     sitenote: {   // legacy: site notes are gone, an old card shows as the Daily Log it will become
@@ -291,6 +291,7 @@
         h += '<div class="bfc-grid">';
         fields.forEach(function (f) {
           var w = f.half ? '' : ' class="w"', v = vals[f.k], id = 'bfc-' + f.k;
+          if (f.check) { h += '<div class="w"><label class="bf-chk"><input type="checkbox" id="' + id + '" data-k="' + f.k + '" data-chk data-on="' + esc(f.check[0]) + '" data-off="' + esc(f.check[1]) + '"' + (v === f.check[0] ? ' checked' : '') + '> ' + esc(f.l) + (f.hint ? ' <small>(' + esc(f.hint) + ')</small>' : '') + '</label></div>'; return; }
           h += '<div' + w + '><label for="' + id + '">' + esc(f.l) + (edited(f.k) ? '<span class="edm">edited</span>' : '') + '</label>';
           if (f.costlines) {
             var rws = String(v || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x) { var p = x.split('|'); return { d: (p[0] || '').trim(), p: (p[1] || '').trim(), c: (p[2] || '').trim() }; }); if (!rws.length) rws = [{ d: '', p: '', c: '' }];
@@ -322,6 +323,7 @@
       el.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
       el.querySelectorAll('[data-k]').forEach(function (n) {
         var k = n.getAttribute('data-k'), wasEd = edited(k);
+        if (n.hasAttribute('data-chk')) { n.onchange = function () { vals[k] = n.checked ? n.getAttribute('data-on') : n.getAttribute('data-off'); armed = 0; draw(); }; return; }
         n.oninput = function () { vals[k] = n.value; armed = 0; if (k === 'job' && needJob && n.value && o.onJob) { var pj0 = card.jobs.filter(function (j) { return j.id === n.value; })[0]; if (pj0) { var jp = o.onJob(card, pj0); if (jp) { card.job = pj0.id; card.jobName = pj0.name || pj0.id; if (o.onEdit) o.onEdit(vals); jp.then(function () { if (o.onRedraw) o.onRedraw(); }); return; } } } if (o.onEdit) o.onEdit(vals); if (k === 'start' && card.type === 'schedmove' && o.recalc && /^\d{4}-\d\d-\d\d$/.test(n.value)) { card.checking = true; clearTimeout(rt); var want = n.value; rt = setTimeout(function () { Promise.resolve(o.recalc(card, want)).then(function (r) { if (vals.start !== want) return; card.changes = r.changes || []; card.needsApproval = !!r.needsApproval; card.held = r.held || null; card.cycle = !!r.cycle; card.checking = false; draw(); }, function (e) { card.checking = false; draw(); bad((e && e.message) || 'Could not check that date.'); }); }, 500); draw(); return; } if (n.tagName === 'SELECT' || edited(k) !== wasEd || k === 'lines' || k === 'to' || k === 'start' || k === 'days' || k === 'amount' || k === 'audience') { n.dispatchEvent(new Event('bfc-redraw')); } };
         n.addEventListener('bfc-redraw', function () { clearTimeout(timer); timer = setTimeout(draw, n.tagName === 'SELECT' ? 0 : 450); });
       });
