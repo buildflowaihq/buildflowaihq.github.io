@@ -3891,10 +3891,15 @@ window.dashJobMounted = function (el, job) {
     }
   };
   ACT.dailylog = {   // daily log pop-up: saves a real log on the job (shows in Daily Logs). Visible to the client only if you pick Client and team.
-    send: function (v, c) {
+    send: function (v, c, photos) {
       var notes = String(v.notes || '').trim(); if (!notes) return Promise.reject(new Error('Write what happened on site.'));
+      var sendLog = this.sendLog; if (photos && photos.length && c && c.job) return sendLog(v, c).then(function (m) { var zz0 = /[?&]zz=1\b/.test(location.search); return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: '', title: String(v.title || '').trim(), caption_client: false, zz: zz0, photos: photos }) }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) { return m + (f && f.ok ? ' ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' filed (team only).' : ' The photos did not file.'); }); });
+      return sendLog(v, c);
+    },
+    sendLog: function (v, c) {
+      var notes = String(v.notes || '').trim();
       var date = /^\d{4}-\d\d-\d\d$/.test(String(v.date || '')) ? v.date : window.bfLocalToday();
-      return fetch(CHAT + '/api/dash/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, entries: [{ date: date, title: 'Daily log', author: '', visibility: v.share === 'client' ? 'Client' : 'Internal', text: notes, source: 'Ask BF' }] }) })
+      return fetch(CHAT + '/api/dash/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, entries: [{ date: date, title: String(v.title || '').trim() || 'Daily log', author: '', visibility: v.share === 'client' ? 'Client' : 'Internal', text: notes, source: 'Ask BF' }] }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : r.error);
           var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
