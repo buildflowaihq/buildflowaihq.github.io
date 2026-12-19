@@ -330,8 +330,8 @@
   }
   function invFoot(d) { var a = (d.invoices || []).filter(function (i) { return i.status !== 'void'; }), t = function (f) { return money(a.reduce(function (x, i) { return x + n2(f(i)); }, 0)); }; return { Total: t(function (i) { return i.totals.total; }), Paid: t(function (i) { return i.totals.paid; }), 'Balance due': t(function (i) { return i.totals.balance; }) }; }
   function invStrip(d) {
-    var rev = d.rollup.price.revised, paid = (d.invoices || []).reduce(function (t, i) { return t + (i.status === 'void' ? 0 : n2(i.totals.paid)); }, 0);
-    return '<div class="bf-istrip"><div><small>Total revised price</small><b>' + money(rev) + '</b></div><i>−</i><div><small>Payments</small><b>' + money(paid) + '</b></div><i>=</i><div><small>Remaining balance</small><b>' + money(rev - paid) + '</b></div></div>';
+    var M = d.rollup && d.rollup.money, rev = M ? M.revised : d.rollup.price.revised, paid = M ? M.paid : (d.invoices || []).reduce(function (t, i) { return t + (i.status === 'void' ? 0 : n2(i.totals.paid)); }, 0), left = M ? M.remaining : rev - paid;   // C2: the money comes from finance's one answer (rollup.money); the old sum stays only for a worker that does not send it
+    return '<div class="bf-istrip"><div><small>Total revised price</small><b>' + money(rev) + '</b></div><i>−</i><div><small>Payments</small><b>' + money(paid) + '</b></div><i>=</i><div><small>Remaining balance</small><b>' + money(left) + '</b></div></div>';
   }
   function invList(d) {
     return invStrip(d) + drawCard(d) + billingCard(d) + invReady(d) + invSettings() + swPanel() + qbPanel() + '<div class="bf-bar"><button class="bf-btn" data-bf-new="inv">+ Invoice</button><button class="bf-btn alt" data-bf-draws>Payment schedule</button><button class="bf-btn alt" data-bf-qb>QuickBooks export</button></div>' +
