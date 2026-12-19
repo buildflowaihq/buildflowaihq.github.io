@@ -26,4 +26,5 @@ ok(/title: String\(v\.title/.test(app) && /title: tt/.test(ps), 'photo log sends
 ok(/id = 'psToast'/.test(ps) && !/dash-toast/.test(ps), 'phone saves show one clear toast (To-do, photos, log)');
 ok(/ps-form/.test(ps) && /\.app>\.top \*\{display:none/.test(ps), 'header icons hidden while a form is open');
 ok(/timeZone: S\.tz/.test(app) && /bfTz/.test(ps), 'log date and time use the company time zone');
+ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / title / Publish) stays pinned while typing');
 process.exit(bad ? 1 : 0);
