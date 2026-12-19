@@ -31,3 +31,11 @@ test('the home-screen nudge is a slim bar on every phone screen', () => {
 test('photo chips show a thumbnail with an x on the phone', () => {
   assert.ok(/className = 'fthumb'/.test(app) && /\.flist \.fthumb\{display:block;width:64px/.test(ps));
 });
+
+test('quick starts: small chips, daily log opens the same form as + Daily Log, tagline cropped (Michael 12/19)', () => {
+  assert.ok(/data-q="log"[^>]*>Add today\\u2019s daily log<\/button>/.test(ps), 'chip is one line');
+  assert.ok(!/abf-chip[^']*min-height:48px/.test(ps), 'not the big cards');
+  assert.ok(/bfPhoneShell\.act\('compose'\)/.test(ps), 'daily log chip uses the + Daily Log action');
+  assert.ok(/window\.bfPhoneShell = \{ apply: apply, act: act,/.test(ps), 'shell exposes act');
+  assert.ok(/\.hello img\{[^}]*aspect-ratio:1500\/500;object-fit:cover/.test(ps), 'AI Business Builder line cropped off the logo');
+});

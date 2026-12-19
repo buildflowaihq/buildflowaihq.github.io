@@ -838,7 +838,7 @@
   document.addEventListener('click', function (e) { if (!on) return; var b = e.target && e.target.closest && e.target.closest('[data-pg="sched"]'); if (!b || b.closest('#psRoot')) return; e.preventDefault(); e.stopPropagation(); setView('sched'); }, true);
   (function wrapGo() { var n = 0, t = setInterval(function () { if (window.dashGoPage && !window.dashGoPage.__ps) { var o = window.dashGoPage; window.dashGoPage = function (pg) { if (on && /^f(est|po|bills|bud|inv|pay|bids)$/.test(pg)) store('bf-lastfin', pg); if (on && pg === 'sched') { setView('sched'); return; } return o.apply(this, arguments); }; window.dashGoPage.__ps = 1; clearInterval(t); } else if (++n > 80) clearInterval(t); }, 250); })();
   document.addEventListener('focusin', function (e) { var el = e.target; if (!on || !el || !/^(INPUT|TEXTAREA)$/.test(el.tagName) || !el.closest('#psSheet,#psPage')) return; [300, 650].forEach(function (ms) { setTimeout(function () { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, ms); }); });
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
+  window.bfPhoneShell = { apply: apply, act: act, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
@@ -855,9 +855,9 @@
     '#abfTitle{flex:1;text-align:center;font-size:17px;font-weight:600;color:var(--muted)}' +
     'body.ps-ask.ps-phone #bellBtn{min-width:44px;width:44px;padding:0;justify-content:center;border-color:transparent;background:none;color:var(--ink)}body.ps-ask.ps-phone #bellBtn.money{background:none;border-color:transparent;color:var(--ink)}body.ps-ask.ps-phone #bellBtn svg{width:24px;height:24px}body.ps-ask.ps-phone #bellBtn .bd{top:2px;right:0}' +
     'body.ps-ask.ps-phone #wnBtn{display:none!important}' +
-    'body.ps-ask.ps-phone .hello h1{font-size:26px;text-align:center}body.ps-ask.ps-phone .hello img{width:min(200px,54vw);margin-bottom:16px}' +
-    '.abf-chips{display:none;flex-direction:column;gap:8px;margin:22px 0 0}body.ps-ask.ps-phone .abf-chips{display:flex}' +
-    '.abf-chip{text-align:left;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:48px;cursor:pointer}.abf-chip small{display:block;font-size:13px;color:var(--muted)}' +
+    'body.ps-ask.ps-phone .hello h1{font-size:26px;text-align:center}body.ps-ask.ps-phone .hello img{width:min(200px,54vw);margin-bottom:16px;aspect-ratio:1500/500;object-fit:cover;object-position:top}' +
+    '.abf-chips{display:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 0}body.ps-ask.ps-phone .abf-chips{display:flex}' +
+    '.abf-chip{text-align:center;font:inherit;font-size:14px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px;min-height:36px;cursor:pointer}.abf-chip small{display:none}' +
     'body.ps-ask.ps-phone .composer{border-radius:26px;padding:5px}body.ps-ask.ps-phone .composer .row{align-items:center;gap:2px}' +
     'body.ps-ask.ps-phone .chat:not(.talking) .composer textarea{min-height:46px}body.ps-ask.ps-phone .composer textarea{padding:11px 4px}' +
     'body.ps-ask.ps-phone .composer #plus,body.ps-ask.ps-phone .composer #mic{flex:none;width:42px;height:42px;background:transparent;color:var(--muted);box-shadow:none}body.ps-ask.ps-phone .composer #mic svg{width:22px;height:22px}body.ps-ask.ps-phone .composer #plus svg{width:24px;height:24px}' +
@@ -902,11 +902,11 @@
     var a2 = $('a2hs'); if (a2) { var ab = a2.querySelector('b'); if (ab) { ab.style.cursor = 'pointer'; ab.addEventListener('click', function () { if (B.classList.contains('ps-phone')) a2.classList.toggle('open'); }); } }   // phone: the home-screen nudge is a slim bar; tap its title for the steps
     // quick starts (inside .hello, so they vanish once a chat has started)
     var ch = D.createElement('div'); ch.className = 'abf-chips';
-    ch.innerHTML = '<button type="button" class="abf-chip" data-q="log">Add today\u2019s daily log<small>Say it or type it</small></button><button type="button" class="abf-chip" data-q="due">What\u2019s due this week?</button><button type="button" class="abf-chip" data-q="rcpt">Snap a bill or receipt<small>Take a photo or pick one</small></button>';
+    ch.innerHTML = '<button type="button" class="abf-chip" data-q="log">Add today\u2019s daily log</button><button type="button" class="abf-chip" data-q="due">What\u2019s due this week?</button><button type="button" class="abf-chip" data-q="rcpt">Snap a bill or receipt</button>';
     hello.appendChild(ch);
     ch.addEventListener('click', function (e) {
       var b = e.target.closest('[data-q]'); if (!b) return; var q = b.getAttribute('data-q');
-      if (q === 'log' && window.chatDraft) window.chatDraft('Add today\u2019s daily log: ');
+      if (q === 'log') { if (window.bfPhoneShell && window.bfPhoneShell.act) window.bfPhoneShell.act('compose'); else if (window.chatDraft) window.chatDraft('Add today\u2019s daily log: '); }   /* the same Daily log form as + > Daily Log */
       else if (q === 'due' && window.chatDraft) { window.chatDraft('What\u2019s due this week?'); setTimeout(function () { $('send').click(); }, 80); }
       else if (q === 'rcpt') { var p = $('plus'); if (p) p.click(); }
     });
