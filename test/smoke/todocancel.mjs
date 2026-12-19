@@ -42,7 +42,7 @@ const run = async (vp) => {
   const page = await ctx.newPage(); const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto(`${base}/app.html?k=${KEY}#todo`, { waitUntil: 'load' });
+  await page.goto(`${base}/app.html?k=${KEY}&zz=1#todo`, { waitUntil: 'load' });
   await page.waitForSelector('#todoList .item', { timeout: 8000 }); await page.waitForTimeout(800);
   return { page, rec, errors, browser };
 };

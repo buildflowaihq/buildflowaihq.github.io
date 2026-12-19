@@ -34,7 +34,7 @@ const run = async (me, p) => {  // the to-do belongs to whoever is signed in; th
   });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto(`${base}/app.html?k=${KEY}#todo`, { waitUntil: 'load' });
+  await page.goto(`${base}/app.html?k=${KEY}&zz=1#todo`, { waitUntil: 'load' });
   await page.waitForSelector('#todoList .pk', { timeout: 8000 }); await page.waitForTimeout(500);
   return { page, rec, errors, browser, set: (x) => { cur = { ...cur, ...x }; } };
 };
