@@ -155,6 +155,12 @@ const rows = [
   assert.strictEqual((h.match(/<span class="tf-who">ZZ Platform Co<\/span>/g) || []).length, 3, 'system, old "System" and blank actors all show the platform name');
   assert.ok(h.includes('Schedule synced (ZZ Platform Co)') && (h.match(/>ZP<\/i>|>ZC<\/i>/g) || []).length >= 4, 'older rows too; avatar initials come from the platform name');
   assert.ok(!/<option[^>]*>System</.test(h) && /<option value="ZZ Platform Co">/.test(h), 'Performed by lists the platform name, never System');
+  // 12/19: where the server built a job's daily-log / schedule rows from the records themselves (answer.covered), the older line of the same kind is not shown a second time
+  b = boot({ ok: true, rows: [{ id: 'l1', type: 'log.added', group: 'log', actor: 'Pat Owner', action: 'added a daily log', detail: 'Framing check', job: 'zz-a', job_name: 'ZZ Job A', at: iso(5), link: { pg: 'logs', job: 'zz-a' } }], people: ['Pat Owner'], groups: [['log', 'Daily logs']], money: false, covered: { logs: ['zz-a'], schedule: ['zz-b'] } });
+  b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
+  h = b.F.html('phone', 'all', legacy);
+  assert.strictEqual((h.match(/Framing check/g) || []).length, 1, 'covered job: the daily log shows once (the record row), not again from the older line');
+  assert.ok(!h.includes('Rough plumbing to 2026-12-28 (Sam)') && h.includes('Message sent: Hello (Mary Kovacs)') && h.includes('Note added: Check the beam (Framing)'), 'covered schedule line dropped; messages and older notes stay');
   // static: no hard-coded actor word or platform name in the app's feed file
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(!/['"`]System['"`]/.test(code) && !/['"`]\(System\)['"`]/.test(code) && !/BuildFlowAI/.test(code), 'teamfeed.js has no literal "System" label and no hard-coded platform name');
