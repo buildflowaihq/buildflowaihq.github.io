@@ -64,5 +64,26 @@ const iso = (m) => new Date(Date.now() - m * 60000).toISOString();
   assert.ok(/return !id \|\| id === jb \|\| \(revealId && t\.id === revealId\); \}\);/.test(app), 'the job picker never hides the To-do the feed opened');
   assert.ok(/var c = document\.createElement\('div'\); c\.className = 'item finished';\n      c\.setAttribute\('data-tid', t\.id \|\| ''\);/.test(app), 'Done recently / Snoozed rows carry data-tid');
   assert.ok(/c\.className = 'item' \+ \(\/\^\(done\|autodone\)\$\/\.test\(t\.status\) \? ' finished' : ''\);\n        c\.setAttribute\('data-tid', t\.id \|\| ''\);/.test(app), 'Assigned out rows carry data-tid');
+  // 4. 12/19e desktop: a record in a table (the CO list) outlines ONLY its row, not the whole table. Runs the app's own bfSeeFlash with a tiny DOM.
+  {
+    const fa = app.indexOf('  window.bfSeeFlash = window.bfSeeFlash || function (needle) {'), fb = app.indexOf('  // Flash one known element');
+    assert.ok(fa > 0 && fb > fa, 'bfSeeFlash found');
+    const mk = (name, h, w, parent) => { const cls = new Set(); return { name, offsetHeight: h, offsetWidth: w, parentElement: parent, isConnected: true, classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), has: (c) => cls.has(c) }, getClientRects: () => [1], scrollIntoView() {}, closest: () => null }; };
+    const runFlash = (inTable) => {
+      const table = mk('table', 400, 900, null), tr = mk('tr', 36, 900, table), td = mk('td', 36, 200, tr), card = mk('card', 90, 340, null), span = mk('span', 18, 120, inTable ? td : card);
+      span.closest = (sel) => (sel === 'tbody tr' ? (inTable ? tr : null) : sel === 'tr' ? (inTable ? tr : null) : null);
+      const node = { nodeValue: 'ZZ-0021 ZZ Hall bath niche', parentElement: span };
+      let flashed = null;
+      const ctx = { window: {}, String, Date, NodeFilter: { SHOW_TEXT: 4 }, clearInterval: () => {}, setInterval: (f) => { for (let k = 0; k < 3; k++) f(); return 1; },
+        document: { body: {}, getElementById: () => ({}), createElement: () => ({}), head: { appendChild() {} }, querySelector: () => flashed,
+          createTreeWalker: () => { let done = false; return { currentNode: node, nextNode: () => (done ? false : (done = true)) }; } } };
+      for (const el of [table, tr, td, card, span]) { const add = el.classList.add; el.classList.add = (c) => { add(c); flashed = el; }; }
+      vm.createContext(ctx); vm.runInContext(app.slice(fa, fb), ctx); ctx.window.bfSeeFlash('zz hall bath niche');
+      return flashed && flashed.name;
+    };
+    assert.strictEqual(runFlash(true), 'tr', 'desktop CO table: only the matching row is outlined (before 12/19e the whole table was)');
+    assert.strictEqual(runFlash(false), 'card', 'phone card: the card is outlined, as before');
+    assert.ok(/tr\.bf-seeflash>td\{box-shadow:inset 0 3px 0 #c8f542/.test(app), 'a table row gets the same lime outline drawn on its cells (WebKit does not draw an outline on a tr)');
+  }
   console.log('ok feed open + flash');
 })().catch((e) => { console.error(e); process.exit(1); });
