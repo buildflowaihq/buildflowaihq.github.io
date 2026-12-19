@@ -3351,7 +3351,7 @@ window.dashJobMounted = function (el, job) {
         }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
       }
       function choose(reads, g) {
-        var first = reads[0], jobs = (first.jobs || []).slice(), byId = {}, h = g.hints || {}, last = '', co = first.company; if (co && co.id) jobs.push({ id: co.id, name: co.name }); jobs.forEach(function (j) { byId[j.id] = j; });   // company overhead: offered by the server only to office logins, for expenses that belong to no job
+        var first = reads[0], jobs = (first.jobs || []).slice(), byId = {}, h = g.hints || {}, last = '', co = first.company; if (co && co.id) jobs.push({ id: co.id, name: co.name }); jobs.forEach(function (j) { j.name = window.bfAppJobName(j.id, j.name); byId[j.id] = j; });   /* the name the person sees in the app's own job list, never the finance record's (Michael 12/19) */   // company overhead: offered by the server only to office logins, for expenses that belong to no job
         if (reads.length && reads.every(function (r) { return r.looks_like_receipt === false; }) && !/\b(receipt|invoice|bill|ticket|slip)\b/i.test(what)) {
           box.textContent = ''; line('This does not look like a receipt. Save ' + (reads.length === 1 ? 'it' : 'them') + ' as ' + (reads.length === 1 ? 'a site photo' : 'site photos') + '?');
           box.appendChild(btn('Save as site photo', function () { box.textContent = 'One moment…'; Promise.all(reads.map(function (r) { var dsc = function () { return fetch(FIN + '/api/receipt/discard', { method: 'POST', headers: H, body: JSON.stringify({ pending_id: r.pending_id }) }).then(function (x) { return x.json(); }); }; return dsc().catch(dsc).catch(function () { }); })).then(function () { siteFlow().then(resolve, resolve); }); }));
@@ -4081,6 +4081,13 @@ window.dashJobMounted = function (el, job) {
 };
 window.bfReceiptRole = function () { return receiptRole(); };
 /* phone + > Bill or Receipt for logins that see no money (field crew): photo first, then this same receipt flow in place (no trip to Ask BF). box = the element to draw in; onDone(text) when finished. */
+/* One name per job (Michael 12/19): the receipt flow shows the job the way the app's job list does. Same id first, then the same words (ignoring spaces and punctuation), then the app job whose id sits inside the finance id (glenrose in 3501-glenrose-ave); otherwise the finance name stands. */
+window.bfAppJobName = function (fid, fname) {
+  var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }, list = []; try { list = (window.dashJobs && window.dashJobs()) || []; } catch (e) { }
+  var one = list.filter(function (j) { return j.id === fid; })[0] || list.filter(function (j) { return norm(j.name) && norm(j.name) === norm(fname); })[0];
+  if (!one) { var inside = list.filter(function (j) { return norm(j.id).length >= 4 && norm(fid).indexOf(norm(j.id)) >= 0; }); if (inside.length === 1) one = inside[0]; }
+  return (one && one.name) || fname;
+};
 window.bfPhoneReceipt = function (files, box, onDone) {
   var ai = { text: '' }, ji = window.bfJobInfo ? window.bfJobInfo() : null;
   // A receipt photo is never filed as a site photo or a log from this path (receipt privacy rule). If it does not read as a receipt, nothing is saved; site photos come only from + Photos or files.
