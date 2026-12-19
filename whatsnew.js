@@ -49,7 +49,7 @@
     if (x === 'close') return close();
     if (x === 'go') {
       var g = (S.items[+b.getAttribute('data-i')] || {}).go || {}; close();
-      try { if (g.tab && document.getElementById(g.tab)) document.getElementById(g.tab).click(); else if (g.say && window.chatDraft) window.chatDraft(g.say); } catch (_) {}
+      try { if (g.form && window.bfOpenForm) { var ji = window.bfJobInfo && window.bfJobInfo(); window.bfOpenForm(g.form, ji ? ji.id : '', ji ? ji.name : ''); } else if (g.tab && document.getElementById(g.tab)) document.getElementById(g.tab).click(); } catch (_) {}   // opens the blank form in place, the same as the + menu; Ask BF only opens from its own tab
     }
   }
   function open() { S.open = true; draw(); }
