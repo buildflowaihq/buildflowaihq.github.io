@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var msgRows = [], KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var logFiles = [], logBusy = '', logErr = '', cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'list', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var logFiles = [], logBusy = '', logErr = '', cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'list', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, shareTouched = false, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   /* photos on a half-typed log survive a reload / the camera reloading the page (IndexedDB; Kyle's 12/17 lost-photo case) */
@@ -486,6 +486,8 @@
     return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.at && !isNaN(new Date(l.at)) ? ' ' + esc(new Date(l.at).toLocaleTimeString('en-US', { timeZone: window.bfTz || 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, (function (pc) { return pc ? pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0))].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   /* a field with a mic on it: the same dictate() the Ask BF box uses (live words, or the server types out short recordings), so talking works on every field of the phone forms */
+  /* Client can see starts ticked when the client's own setting says so (entry-types.<client>.json types.dailylog.client_default, KDB: on); once the person taps it, their choice stands until the log is published. */
+  function logCli() { return shareTouched ? !!shares.cli : !!(shares.cli || (window.bfEntryFlag && window.bfEntryFlag('dailylog', 'client_default'))); }
   function micField(inner, id) { return '<div class="psp-mw">' + inner + '<button type="button" class="psp-mic" data-for="' + id + '" aria-label="Talk instead of typing">' + svg('mic') + '</button><div class="psp-muted psp-mh" hidden></div></div>'; }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName(), td = (window.bfLocalToday && window.bfLocalToday()) || '';
@@ -495,10 +497,10 @@
       '<div class="psp-jobrow psp-daterow"><span>Date *</span><b>' + esc(td ? fmt(td, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Today') + '</b></div>' +
       micField('<textarea class="psp-ta psp-lt" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>', 'psLogText') +
       '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('cam') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
-      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (shares.cli ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
+      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (logCli() ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
       (logFiles.length ? '<div class="psp-thumbs">' + logFiles.map(function (f, i) { return '<span class="psp-th"><img alt="" src="' + esc(f.__u || (f.__u = URL.createObjectURL(f))) + '"><button type="button" aria-label="Remove photo" data-ps-act="logrm:' + i + '">&times;</button></span>'; }).join('') + '</div>' : '') +
       (logErr ? '<div class="psp-muted" style="color:#F2A0A0;margin:2px 2px 6px">' + esc(logErr) + '</div>' : '') +
-      (shares.cli ? '<div class="psp-muted" style="margin:2px 2px 0">Publish shares this log, and its photos, with the client on their portal.</div>' : '');
+      (logCli() ? '<div class="psp-muted" style="margin:2px 2px 0">Publish shares this log, and its photos, with the client on their portal.</div>' : '');
   }
   function dashTabs() {
     var v = view === 'compose' ? 'logs' : view;
@@ -684,8 +686,8 @@
         var cj2 = curJob(), jn2 = jobName();
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
-        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: shares.cli ? 'client' : 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
-          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
+        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: logCli() ? 'client' : 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
+          logBusy = ''; shareTouched = false; shares.cli = false; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           toast(msg);
         }, function (err) { logBusy = ''; logErr = (err && err.message) || 'That did not save. Nothing was added.'; lastHtml = ''; paint(); });
@@ -718,7 +720,7 @@
     else if ((m = a.match(/^mvto:(.+)$/))) { var it = mv; closeAll(); if (it) say('Move ' + it.title + ' to ' + m[1] + (it.jobName ? ' on ' + it.jobName : '')); }
     else if ((m = a.match(/^move:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('move'); }
     else if ((m = a.match(/^done:(\d+)$/))) { var it = (window.__psItems || [])[+m[1]]; if (it) { closeAll(); say("Mark " + it.title + " done" + (it.jobName ? " on " + it.jobName : "")); } }
-    else if ((m = a.match(/^vis:(.+)$/))) { shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
+    else if ((m = a.match(/^vis:(.+)$/))) { if (m[1] === 'cli') { shares.cli = !logCli(); shareTouched = true; } else shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
     else if ((m = a.match(/^htab:(.+)$/))) { homeTab = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^mnav:(-?\d)$/))) { var mm = new Date(+mMonth.slice(0, 4), +mMonth.slice(5, 7) - 1 + (+m[1]), 1); mMonth = mm.getFullYear() + '-' + (mm.getMonth() < 9 ? '0' : '') + (mm.getMonth() + 1); mDay = ''; lastHtml = ''; paint(); }
     else if ((m = a.match(/^mday:(.+)$/))) { mDay = m[1]; lastHtml = ''; paint(); }

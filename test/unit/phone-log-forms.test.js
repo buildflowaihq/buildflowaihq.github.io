@@ -77,4 +77,9 @@ ok(/class="dk-bt-r" role="button" tabindex="0" data-actopen=/.test(app), 'Home a
 ok(/psp-sc[^']*' \+ \(e\.done \? ' done' : ''\) \+ '" data-ps-act="item:'/.test(ps), 'whole Schedule card is tappable');
 ok(/\.tm \.ck\{[^}]*min-height:44px/.test(fs.readFileSync(__dirname + '/../../auth.js', 'utf8')), 'Team checkbox rows are 44px tall');
 
+// 12/19 Michael: Client can see starts ticked, per client (KDB on), phone and desktop; the person's own un-tick stands.
+ok(/function logCli\(\)/.test(ps) && /bfEntryFlag\('dailylog', 'client_default'\)/.test(ps) && !/\(shares\.cli \? ' checked'/.test(ps), 'phone Client can see default comes from the client setting');
+ok(/client_default && card\.type === 'dailylog'/.test(fs.readFileSync(__dirname + '/../../entry-confirm.js', 'utf8')), 'desktop Daily Log card honors the same setting');
+ok(JSON.parse(fs.readFileSync(__dirname + '/../../entry-types.kdb.json', 'utf8')).types.dailylog.client_default === true, 'KDB has Client can see on by default');
+ok(/window\.bfEntryFlag = /.test(app), 'app exposes the per-client switch to the phone shell');
 process.exit(bad ? 1 : 0);

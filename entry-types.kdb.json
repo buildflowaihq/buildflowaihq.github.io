@@ -11,7 +11,7 @@
     "changeorder": {},
     "email": {},
     "meeting": {},
-    "dailylog": {},
+    "dailylog": { "client_default": true },
     "sitenote": {},
     "todo": {},
     "message": {},

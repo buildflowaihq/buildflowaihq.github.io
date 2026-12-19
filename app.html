@@ -3948,6 +3948,7 @@ window.dashJobMounted = function (el, job) {
   try { redraw(); } catch (e) {}
   var BFC_CFG = { holdClientSends: false, markupPct: 21.95, brand: { name: 'Kovacs Design Build', approver: 'Kyle Kovacs' }, types: {} };
   try { fetch('entry-types.kdb.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.types) { BFC_CFG = j; try { redraw(); } catch (e) {} } }).catch(function () {}); } catch (_) {}
+  window.bfEntryFlag = function (t, k) { try { return !!((BFC_CFG.types || {})[t] || {})[k]; } catch (e) { return false; } };   /* per-client switches in entry-types.<client>.json, e.g. types.dailylog.client_default */
   // New kinds the voice step files as drafts (no direct executor yet): they go to BuildFlowAI as an explicit DRAFT request after the person confirms.
   ['dailylog', 'sitenote', 'todo', 'message', 'file', 'bill', 'payment', 'invoice', 'creditmemo', 'creditapply', 'po', 'estimate', 'schedbuild', 'lienwaiver'].forEach(function (t) {
     if (ACT[t]) return;
