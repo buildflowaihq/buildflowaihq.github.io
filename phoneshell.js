@@ -524,7 +524,7 @@
   function render() {
     var h = '', j = curJob() === 'all' ? '' : jobName();
     if (sheet === 'add') {
-      /* same list and names as the desktop job header + the + button: + Note, + Log, Change order, Message <first>, View as client, Web meeting, Directions, Bill or receipt, Record a meeting */
+      /* same list and names as the desktop job header + the + button: + Daily Log, + To-do, Change order, Message <first>, View as client, Web meeting, Directions, Bill or receipt, Record a meeting */
       var pgs = pages(), ji = window.bfJobInfo ? window.bfJobInfo() : null;
       /* ONE fixed order for everyone (Michael 12/18); per-client override in phone-shell.json "plus". Items a person's rights don't allow are hidden, never greyed. */
       var rcptRole = !!(window.bfReceiptRole && window.bfReceiptRole()), ITEMS = {

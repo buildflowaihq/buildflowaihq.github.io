@@ -1701,7 +1701,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.ro || S.view === 'list') return '';
     var j = (S.view !== 'all') && job(S.view), jn = j ? j.name : '';
     var say = function (l, t) { return '<button type="button" data-say="' + esc(t) + '">' + l + '</button>'; };
-    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('To-do', 'Add a to-do on ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('To-do', 'Add a to-do: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
+    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('To-do', 'Add a to-do on ' + jn + ': ') + say('Daily Log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('To-do', 'Add a to-do: ') + say('Daily Log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
   // The menu groups this person may open, in Buildertrend order. Shared by the desktop/mobile menu and the phone shell (phoneshell.js).
@@ -1811,7 +1811,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0], jn = j.name;
     return '<div class="dk-top dk-jobtop"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Daily Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function curJobCard(j) {
@@ -3902,18 +3902,8 @@ window.dashJobMounted = function (el, job) {
         });
     }
   };
-  ACT.sitenote = {   // site note pop-up: a real note on the job's Site Notes page (tickable by the team)
-    send: function (v, c) {
-      var text = String(v.text || '').trim(); if (!text) return Promise.reject(new Error('Write the note.'));
-      var d = new Date(); var date = d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-      return fetch(CHAT + '/api/dash/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, notes: [{ text: text, detail: String(v.detail || '').trim(), trade: String(v.trade || '').trim(), audience: v.audience === 'sub' ? 'sub' : 'internal', date: date, source: 'Ask BF' }] }) })
-        .then(function (r) { return r.json(); }).then(function (r) {
-          if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t add a site note on this job. Nothing was saved.' : r.error);
-          var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
-          return n ? 'Added the site note on ' + (c.jobName || c.job) + (v.audience === 'sub' ? ' (for a sub or trade).' : ' (team only).') : 'That exact note is already on ' + (c.jobName || c.job) + '. Nothing was added.';
-        });
-    }
-  };
+  // Site notes are gone (Michael 12/18): a stray old "site note" card files a Daily Log instead.
+  ACT.sitenote = { send: function (v, c) { var t = String(v.text || '').trim(); if (!t) return Promise.reject(new Error('Write what happened on site.')); return ACT.dailylog.send({ notes: t + (v.detail ? '\n' + String(v.detail).trim() : ''), share: 'internal' }, c); } };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount), nc = String(v.newcode || '').trim(), code = nc || v.code; if (!code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line (or type a new one) and add the new budget.'));
@@ -4248,7 +4238,7 @@ window.bfPhoneSave = function (type, v, c, files) {
       return;
     }
     if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
-      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
+      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Daily log', 'logs'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
       var sh = document.createElement('div'); sh.className = 'h'; sh.textContent = '✓ Saved'; cbox.appendChild(sh);
       msg.savedGone = msg.savedGone || {};
       (c.items || []).forEach(function (it) {
