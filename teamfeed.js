@@ -21,12 +21,14 @@
   function shownWho(a) { var t = String(a == null ? '' : a).trim(); return (!t || /^system$/i.test(t)) && T.platform ? T.platform : t; }
 
   function zz() { return /[?&]zz=1\b/.test(location.search); }
-  function load(force) {
+  function load(force, job) {
+    job = job && job !== 'all' ? job : '';
     if (!T.base || !T.key || T.busy) return;
+    if (job !== (T.loadedJob || '')) force = true;   /* 12/19: a picked job is asked for by itself (the server's job filter) so one busy job can never crowd another job's rows out of the newest-300 */
     if (!force && Date.now() - T.at < 60000) return;
-    T.busy = true; T.at = Date.now();
+    T.busy = true; T.at = Date.now(); T.loadedJob = job;
     var from = new Date(Date.now() - T.days * 864e5).toISOString().slice(0, 10);
-    fetch(T.base + '/api/feed?limit=300&from=' + from + (zz() ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + T.key }, cache: 'no-store' })
+    fetch(T.base + '/api/feed?limit=300&from=' + from + (job ? '&job=' + encodeURIComponent(job) : '') + (zz() ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + T.key }, cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         T.busy = false;
@@ -148,7 +150,7 @@
   function css() { if (document.getElementById('tf-css')) return; var s = document.createElement('style'); s.id = 'tf-css'; s.textContent = CSS; document.head.appendChild(s); }
 
   function html(mode, job, legacy, opts) {
-    css(); load(false); job = job || 'all';
+    css(); job = job || 'all'; load(false, job);
     var list = merged(job, legacy), jobs = (window.dashJobs ? window.dashJobs() : []) || [];
     if (mode === 'phone' || mode === 'phoneapp') return controls(mode === 'phone' ? 'phone' : 'phoneapp', job, jobs) + rowsHtml(mode === 'phone' ? 'phone' : 'app', job, list);
     if (mode === 'card') return '<section class="card tf-card"><div class="ch"><h2>' + esc((opts && opts.title) || 'Recent activity from your team') + '</h2><button type="button" class="dk-chip" data-tf-all="' + esc(job) + '">See all activity</button></div>' + rowsHtml('app', job, list, 8) + '</section>';
@@ -180,7 +182,7 @@
     var f = t.getAttribute('data-tf-f');
     if (f === 'person') T.person = t.value;
     else if (f === 'type1') { T.types = {}; if (t.value) T.types[t.value] = true; }
-    else if (f === 'days') { T.days = +t.value || 30; load(true); }
+    else if (f === 'days') { T.days = +t.value || 30; load(true, T.loadedJob); }
     else if (f === 'job') { if (window.dashSetJob) window.dashSetJob(t.value); T.page = t.value || 'all'; }
     else if (t.hasAttribute('data-tf-t')) { var k = t.getAttribute('data-tf-t'); if (!k) T.types = {}; else T.types[k] = t.checked; }
     else return;
@@ -188,12 +190,12 @@
   });
 
   window.BFTeamFeed = {
-    init: function (o) { o = o || {}; T.base = o.base || T.base; T.key = o.key || T.key; if (o.onChange) T.onChange = o.onChange; if (T.key !== T.lastKey) { T.lastKey = T.key; T.ok = false; T.rows = []; T.page = ''; } load(true); },
+    init: function (o) { o = o || {}; T.base = o.base || T.base; T.key = o.key || T.key; if (o.onChange) T.onChange = o.onChange; if (T.key !== T.lastKey) { T.lastKey = T.key; T.ok = false; T.rows = []; T.page = ''; T.loadedJob = ''; } load(true, T.loadedJob); },
     ready: function () { return T.ok && !T.off; },   /* false = the server did not (yet) say the feed is on: callers draw what they drew before */
     html: html,
     page: function () { return T.ok && !T.off ? T.page || '' : ''; },
     closePage: function () { T.page = ''; },
-    refresh: function () { load(true); },
+    refresh: function () { load(true, T.loadedJob); },
     _state: T, _merged: merged, _legacyRow: legacyRow
   };
 })();
