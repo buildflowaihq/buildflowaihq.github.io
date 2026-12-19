@@ -92,7 +92,12 @@
   function setView(v) { if (v === 'sched') listJump = true; view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   /* + sheet rows open the app's own manual forms (form first); Say it instead is the chip on each form */
   var FORMS = { co: { pg: 'co', sel: '[data-bf-new="co"]', say: 'sayj:Change order on| ' }, msg: { pg: 'msgs', sel: '[data-mnew]', say: 'sayj:Email| about' }, po: { pg: 'fpo', sel: '[data-bf-new="po"]', say: 'sayj:PO| on ' }, bill: { pg: 'fbills', sel: '[data-bf-bnew]', say: 'sayj:Record a bill| on ' } };
+  var formBack = null, formWatch = 0;
+  function rememberBack() { var kb = document.querySelector('#psBar button.on'); formBack = { view: view, page: window.dashPage ? window.dashPage() : '', key: kb ? kb.getAttribute('data-ps') : '' }; }
+  function goBack() { var b = formBack; formBack = null; clearInterval(formWatch); if (!b) return; if (b.view) setView(b.view); else if (b.key === 'todo') tab('todo'); else if (b.key === 'ask') tab('chat'); else if (b.page && window.dashGoPage) { closeAll(); if (window.showTab) window.showTab('dash'); window.dashGoPage(b.page); sync(); } }
+  function watchBack() { var seen = false, n = 0; clearInterval(formWatch); formWatch = setInterval(function () { n++; var open = !!document.querySelector('.bf-modal, #dash .dk-mc'); if (open) seen = true; else if (seen) goBack(); if (!seen && n > 150) { clearInterval(formWatch); formBack = null; } if (n > 1500) clearInterval(formWatch); }, 400); }
   function openForm(k) {
+    rememberBack(); watchBack();
     var F = FORMS[k], go = function () {
       dashTo(F.pg); var n = 0, t = setInterval(function () { n++; var b = document.querySelector('#dash ' + F.sel); if (b) { clearInterval(t); b.click(); } else if (n > 40) { clearInterval(t); act(F.say); } }, 200);
     };
