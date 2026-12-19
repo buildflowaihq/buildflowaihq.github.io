@@ -16,7 +16,7 @@ await ctx.route(/workers\.dev|script\.google\.com|accounts\.google\.com/, r => {
   return r.fulfill({ status: 200, json: {}, headers: cors });
 });
 pg.on('request', q => { if (/workers.dev|google/.test(q.url())) console.log('REQ', q.method(), q.url().slice(-50)); }); pg.on('pageerror', e => console.log('PAGEERR', e.message));
-await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForTimeout(2500);
+await pg.goto(`http://localhost:${port}/app.html`); await pg.waitForTimeout(2500); await pg.evaluate(() => { const b = document.querySelector('#psBar [data-ps="ask"]'); if (b) b.click(); }); await pg.waitForTimeout(500);
 const heads = await pg.$$eval('.bfc-clh span', els => els.map(e => e.textContent));
 const hasCost = heads.includes('Your cost $') && heads.includes('Client price $') && heads.includes('Item');
 const inputs = await pg.$$('.bfc-clr [data-c="c"]');

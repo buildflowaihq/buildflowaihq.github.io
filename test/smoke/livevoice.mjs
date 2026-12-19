@@ -15,7 +15,7 @@ await p.route('**/*', async (r) => { const u = r.request().url(), h = { 'access-
   if (u.includes('/api/transcribe')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify({ text: words[n++] || '' }) });
   if (u.includes('workers.dev') || u.includes('script.google')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: '{}' }); return r.abort(); });
 try {
-  await p.goto(base + '/' + file); await p.waitForTimeout(1200); await p.click('#mic'); await p.waitForTimeout(200);
+  await p.goto(base + '/' + file); await p.waitForTimeout(1200); await p.evaluate(() => { const b = document.querySelector('#psBar [data-ps="ask"]'); if (b) b.click(); }); await p.waitForTimeout(500); await p.click('#mic'); await p.waitForTimeout(200);
   await p.evaluate(() => { window.__loud = true; }); await p.waitForTimeout(1500); await p.evaluate(() => { window.__loud = false; }); await p.waitForTimeout(1500);
   check((await p.inputValue('#what')) === 'First part.' && await p.locator('#mic.on').count() === 1, 'words show after a pause while the mic is still listening');
   await p.evaluate(() => { window.__loud = true; }); await p.waitForTimeout(1500); await p.evaluate(() => { window.__loud = false; }); await p.waitForTimeout(1500);

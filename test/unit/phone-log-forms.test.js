@@ -1,0 +1,22 @@
+// node test/unit/phone-log-forms.test.js : phone Daily Log / To-do forms and "no Site note" rule (Michael 12/18)
+const fs = require('fs'); let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const ps = fs.readFileSync(__dirname + '/../../phoneshell.js', 'utf8'), app = fs.readFileSync(__dirname + '/../../app.html', 'utf8');
+const add = ps.slice(ps.indexOf("if (sheet === 'add')"), ps.indexOf("if (sheet === 'add')") + 2500).replace(/\/\*[\s\S]*?\*\//g, '');
+const order = ['Daily Log', 'Bill or Receipt', 'Photos or files', 'To-do', 'Change order'].map(t => add.indexOf("'" + t));
+ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '+ sheet is BT Quick add order');
+ok(!/'Site note'|Site Note|site note/i.test(add), '+ sheet has no Site note row');
+ok(/id="psLogCam"[^>]*capture="environment"/.test(ps) || /id="psLogCam" accept="image\/\*" capture="environment"/.test(ps), 'camera input stays on the log form');
+ok((ps.match(/micField\(/g) || []).length >= 4, 'mic on log title, notes and to-do fields');
+ok(/bfPhoneSave\('dailylog'/.test(ps) && /bfPhoneSave\('todo'/.test(ps), 'Publish and Add save directly (no Ask BF card)');
+ok(/label class="bf-chk"[^>]*><input type="checkbox" data-ps-act="vis:cli"/.test(ps), 'Client can see is a bf-chk toggle');
+// no way to ADD a site note from any screen
+ok(!/data-say="Add a site note/i.test(app) && !/say\('Site note'/.test(app), 'desktop has no add-site-note button or + menu chip');
+ok(!/say\('Add a site note/i.test(ps), 'phone has no add-site-note hand-off');
+ok(!/'Site notes?'|>Site notes?</i.test(app.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/ACT\.sitenote[\s\S]{0,900}/, '')), 'no visible "Site note" heading (old ones are "Earlier notes")');
+ok(/tab\('dash'\)/.test(ps.slice(ps.indexOf('if (!landed)'), ps.indexOf('if (!landed)') + 200)), 'phone opens on Home, not Ask BF');
+ok(/body\.ps-ask\.ps-phone \.top>\.tabs\{display:none/.test(ps) && /body\.ps-ask\.ps-phone #psBar/.test(ps), 'Ask BF home has the bottom bar and no top pill tabs');
+ok(/body\.ps-on\.kb-open\.ps-typing #psTop\{display:none/.test(ps) && /scrollIntoView/.test(ps), 'keyboard: header steps aside and focused field scrolls into view');
+ok(/co: function \(\) \{ return \(pgs\.co && !rcptRole\)/.test(ps) && /po: function \(\) \{ return \(pgs\.fpo && !rcptRole\)/.test(ps), '+ hides Change order and PO for no-money logins');
+ok(/cfg\.plus/.test(ps) && JSON.parse(fs.readFileSync(__dirname + '/../../phone-shell.json', 'utf8')).plus.length === 8, '+ order lives in phone-shell.json (per client)');
+process.exit(bad ? 1 : 0);

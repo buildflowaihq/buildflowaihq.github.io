@@ -1239,8 +1239,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function siteNotesHtml(ids) {
     var all = siteList(ids), multi = ids.length > 1, todo = all.filter(function (x) { return !x.n.done; }), done = all.filter(function (x) { return x.n.done; });
     var jn = ids.length === 1 ? job(ids[0]) : null, od = '', cnt = todo.length;
-    return '<section class="card" id="dk-c-site"><div class="ch"><h2>Site notes</h2><span class="dk-src" style="margin:0">' + cnt + ' open</span>' + (jn ? '<button class="link" data-say="Add a site note to ' + esc(jn.name) + ': ">+ Add</button>' : '') + '</div>' +
-      (cnt ? '<ul class="dk-sns">' + od + (multi && !S.snAll ? todo.slice(0, 8) : todo).map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' + (multi && todo.length > 8 ? '<button type="button" class="link" data-snall="1">' + (S.snAll ? 'Show fewer' : 'Show all ' + todo.length) + '</button>' : '') : '<p class="dk-src">' + (all.length ? 'Nothing open. Nice.' : 'No site notes yet. Record a short voice note on site, say the job and what needs to happen, and it lands here.') + '</p>') +
+    return '<section class="card" id="dk-c-site"><div class="ch"><h2>Earlier notes</h2><span class="dk-src" style="margin:0">' + cnt + ' open (read only; new reports go in Daily Logs, instructions in To-dos)</span></div>' +
+      (cnt ? '<ul class="dk-sns">' + od + (multi && !S.snAll ? todo.slice(0, 8) : todo).map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' + (multi && todo.length > 8 ? '<button type="button" class="link" data-snall="1">' + (S.snAll ? 'Show fewer' : 'Show all ' + todo.length) + '</button>' : '') : '<p class="dk-src">' + (all.length ? 'Nothing open. Nice.' : 'No earlier notes. New reports go in Daily Logs; instructions go in To-dos.') + '</p>') +
       (done.length ? (S.sdone ? '<ul class="dk-sns">' + done.map(function (x) { return siteRow(x, multi); }).join('') + '</ul>' : '') + '<button type="button" class="link dk-sdl" data-sdone="1">' + (S.sdone ? 'Hide done' : 'Show done (' + done.length + ')') + '</button>' : '') + '</section>';
   }
   function msgAudList(list, j) {   // each message gets its audience; a message whose recipient was lost in sync (empty To, e.g. a BT-synced reply) joins "client" when its conversation has client mail
@@ -1651,7 +1651,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     function scan() { var l = document.querySelectorAll('img[data-tsrc]:not([data-tl])'); for (var i = 0; i < l.length; i++) watch(l[i]); }
     new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); scan();
   })();
-  var PG = { summary: 'Summary', list: 'Jobs List', sched: 'Schedule', logs: 'Daily Logs', todos: 'Tasks', co: 'Change Orders', sel: 'Selections', notes: 'Site Notes', docs: 'Documents', photos: 'Photos', comments: 'Comments', msgs: 'Messages', fin: 'Job Price Summary', fbids: 'Bids', fest: 'Estimate', fpo: 'Purchase Orders', fbills: 'Bills', fbud: 'Job Costing Budget', finv: 'Invoices', fpay: 'Online Payment Report', det: 'Job Details', map: 'Jobs Map', war: 'Warranties', tc: 'Time Clock', plans: 'Plans and Specs', upd: 'Client Updates', subm: 'Submittals', vid: 'Videos', rfi: 'RFIs', nh: 'Notification History', sur: 'Surveys', ctint: 'Internal Users', ctven: 'Subs/Vendors', ctcl: 'Client Contacts', lopp: 'Lead Opportunities', lact: 'Lead Activities', lprop: 'Lead Proposals', lcal: 'Lead Activity Calendar', lmap: 'Lead Map' };
+  var PG = { summary: 'Summary', list: 'Jobs List', sched: 'Schedule', logs: 'Daily Logs', todos: 'Tasks', co: 'Change Orders', sel: 'Selections', notes: 'Earlier Notes', docs: 'Documents', photos: 'Photos', comments: 'Comments', msgs: 'Messages', fin: 'Job Price Summary', fbids: 'Bids', fest: 'Estimate', fpo: 'Purchase Orders', fbills: 'Bills', fbud: 'Job Costing Budget', finv: 'Invoices', fpay: 'Online Payment Report', det: 'Job Details', map: 'Jobs Map', war: 'Warranties', tc: 'Time Clock', plans: 'Plans and Specs', upd: 'Client Updates', subm: 'Submittals', vid: 'Videos', rfi: 'RFIs', nh: 'Notification History', sur: 'Surveys', ctint: 'Internal Users', ctven: 'Subs/Vendors', ctcl: 'Client Contacts', lopp: 'Lead Opportunities', lact: 'Lead Activities', lprop: 'Lead Proposals', lcal: 'Lead Activity Calendar', lmap: 'Lead Map' };
   // NS = pages KDB never used in Buildertrend (Michael approved 11/24): hidden from menus. To add one back, delete it from this list.
   var NS = { war: 1, fpay: 1, rfi: 1, lopp: 1, lact: 1, lprop: 1, lcal: 1, lmap: 1, fbids: 1, map: 1, tc: 1, plans: 1, subm: 1, vid: 1, nh: 1, sur: 1 };
   var FTAB = { ctven: 'vendors', rfi: 'rfi', fest: 'est', fbud: 'jcb', fpo: 'po', fbills: 'bills', finv: 'inv', fpay: 'pay', co: 'co' };
@@ -1700,7 +1700,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.ro || S.view === 'list') return '';
     var j = (S.view !== 'all') && job(S.view), jn = j ? j.name : '';
     var say = function (l, t) { return '<button type="button" data-say="' + esc(t) + '">' + l + '</button>'; };
-    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('Site note', 'Add a site note to ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('Site note', 'Add a site note: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
+    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('To-do', 'Add a to-do on ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('To-do', 'Add a to-do: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
   // The menu groups this person may open, in Buildertrend order. Shared by the desktop/mobile menu and the phone shell (phoneshell.js).
@@ -1810,7 +1810,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0], jn = j.name;
     return '<div class="dk-top dk-jobtop"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a site note to ' + esc(j.name) + ': ">+ Note</button><button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function curJobCard(j) {
@@ -1834,8 +1834,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (!out.email) Object.keys(PEOPLE || {}).forEach(function (k) { if (k === f && /@/.test(PEOPLE[k])) out.email = PEOPLE[k]; });
     return out;
   };
-  function btCard(title, rows, empty, link, attr) {   /* phone Home card in BT's structure: bold title, plain rows, empty line, "View ..." link */
-    return '<section class="card dk-bt"><h3>' + esc(title) + '</h3>' + (rows.length ? rows.join('') : '<p class="dk-bt-e">' + esc(empty) + '</p>') + (link ? '<button type="button" class="dk-bt-v" ' + attr + '>' + esc(link) + '</button>' : '') + '</section>';
+  function btCard(title, rows, empty, link, attr, hint) {   /* phone Home card in BT's structure: bold title, plain rows, empty line, "View ..." link */
+    return '<section class="card dk-bt"><h3>' + esc(title) + '</h3>' + (hint ? '<p class="dk-bt-e" style="margin:-4px 0 8px">' + esc(hint) + '</p>' : '') + (rows.length ? rows.join('') : '<p class="dk-bt-e">' + esc(empty) + '</p>') + (link ? '<button type="button" class="dk-bt-v" ' + attr + '>' + esc(link) + '</button>' : '') + '</section>';
   }
   function btRange(a, z) {   /* "Dec 2 - 11" in one month, "Dec 30 - Jan 2" across months */
     var f = function (x) { return dayName(x, { month: 'short', day: 'numeric' }); };
@@ -1858,7 +1858,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var ph = d.counts.photos;
     return btCard('Actions', ar, 'No actions.', 'View To-do', 'data-todo="1"') + btCard('Upcoming schedule', up, 'Nothing coming up.', 'View Schedule', 'data-pg="sched"') +
       btCard('Documents', docs, 'No documents yet.', 'View Documents', 'data-pg="docs"') + btCard('Photos', ph ? ['<div class="dk-bt-r"><b>' + esc(ph) + ' photo' + (ph === 1 ? '' : 's') + '</b></div>'] : [], 'No recent photos.', 'View Photos', 'data-pg="photos"') +
-      btCard('Messages', msg, 'No new messages.', 'View Messages', 'data-pg="msgs"') + btCard('Comments', cm, 'No recent comments.', 'View Comments', 'data-pg="comments"') + btCard('Daily Logs', lg, 'No daily logs yet.', 'View Daily Logs', 'data-pg="logs"');
+      btCard('Messages', msg, 'No new messages.', 'View Messages', 'data-pg="msgs"') + btCard('Comments', cm, 'No recent comments.', 'View Comments', 'data-pg="comments"') + btCard('Daily Logs', lg, 'No daily logs yet.', 'View Daily Logs', 'data-pg="logs"', 'What happened on site. Instructions go in To-dos.');
   }
   function phoneFeed(list) {   /* BT Activity Feed: date heading, then one card per entry with initials, job, bold line */
     var seen = {}, order = [], h = '';
@@ -1888,7 +1888,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       return h;
     }
     var ids = allShownJobs().map(function (j) { return j.id; });
-    if (p === 'notes') return allHead('Site notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
+    if (p === 'notes') return allHead('Earlier notes', 'All jobs') + siteNotesHtml(ids.concat('company'));
     if (p === 'todos') return allHead('Tasks', 'All open jobs') + '<div class="cols"><div>' + actionsHtml(DATA.actions) + newHtml() + '</div><div>' + todoHtml() + '</div></div>';
     if (p === 'sched') return allHead('Schedule', 'All open jobs') + schedLink('');
     if (p === 'fin') return allHead('Financial', 'Company') + (isField() || isSub() || isPm() || S.ro ? '' : '<div id="dash-reports"></div>') + moneyHtml(DATA.money, 'Company money');
@@ -2265,7 +2265,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if ((b = e.target.closest('[data-msend]'))) { sendThreadMsg(b.getAttribute('data-msend'), b); return; }
     if (e.target.closest('[data-todo]')) { closeDlg(); if (window.showTab) window.showTab('todo'); return; }
     if ((b = e.target.closest('[data-askbf]'))) { e.preventDefault(); closeDlg(); if (window.chatAsk) window.chatAsk(b.getAttribute('data-askbf')); return; }
-    if ((b = e.target.closest('[data-say]'))) { var sy = b.getAttribute('data-say'), sm = /^Add a (daily log|site note) to (.+): $/.exec(sy); if (sm && window.bfOpenForm) { var sj = (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return j.name === sm[2]; })[0]; if (sj) { window.bfOpenForm(sm[1] === 'daily log' ? 'dailylog' : 'sitenote', sj.id, sj.name); return; } } if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
+    if ((b = e.target.closest('[data-say]'))) { var sy = b.getAttribute('data-say'), sm = /^Add a (daily log) to (.+): $/.exec(sy); if (sm && window.bfOpenForm) { var sj = (window.dashJobs ? window.dashJobs() : []).filter(function (j) { return j.name === sm[2]; })[0]; if (sj) { window.bfOpenForm('dailylog', sj.id, sj.name); return; } } if (window.chatDraft) window.chatDraft(b.getAttribute('data-say')); else if (window.showTab) window.showTab('chat'); return; }
     if (e.target.closest('[data-add]')) { var f = $('dash-addd'); if (!S.cal) { toast('The company calendar isn’t connected yet.'); return; } f.hidden = !f.hidden; if (!f.hidden) { f.date.value = DATA.today; f.title.focus(); } return; }
     if (e.target.closest('[data-addx]')) { $('dash-addd').hidden = true; return; }
   });
@@ -3987,6 +3987,33 @@ window.dashJobMounted = function (el, job) {
         }, function () { return viaRequest(); });
     }
   };
+  // Phone forms save straight away (no second card in Ask BF). A log or To-do goes through the SAME senders the Ask BF cards use (ACT.dailylog, ACT.todo).
+  // Pictures on a log are filed with /api/photo/file (internal only; "client can see" still goes through the Ask BF card and its approval).
+  window.bfPhonePhotos = function (job, files) {
+  var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+  return Promise.all([].slice.call(files).map(shrink)).then(function (data) { return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: '', caption_client: false, zz: zz, photos: data }) }); })
+    .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) { if (!f.ok) throw new Error(f.error || 'Photos did not save. Nothing was filed.'); return 'Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to this job.'; });
+};
+window.bfReceiptRole = function () { return receiptRole(); };
+/* phone + > Bill or Receipt for logins that see no money (field crew): photo first, then this same receipt flow in place (no trip to Ask BF). box = the element to draw in; onDone(text) when finished. */
+window.bfPhoneReceipt = function (files, box, onDone) {
+  var ai = { text: '' }, ji = window.bfJobInfo ? window.bfJobInfo() : null;
+  var siteFlow = function () { return ji && ji.id ? window.bfPhoneSave('dailylog', { notes: 'Site photos', share: 'internal' }, { job: ji.id, jobName: ji.name }, files).then(function (t) { ai.text = t; }) : Promise.resolve().then(function () { ai.text = 'Pick a job first, then add the photos from + Photos or files.'; }); };
+  return receiptFlow(files, '', { text: box }, ai, siteFlow).then(function () { if (ai.text) { box.textContent = ai.text; } if (onDone) onDone(ai.text); });
+};
+window.bfPhoneSave = function (type, v, c, files) {
+    c = c || {}; files = files || [];
+    if (type === 'todo') return ACT.todo.send(v, c);
+    if (type !== 'dailylog') return Promise.reject(new Error('Unknown form.'));
+    if (!files.length) return ACT.dailylog.send(v, c);
+    var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
+    return Promise.all(files.map(shrink)).then(function (data) {
+      return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: c.job, caption: String(v.notes || '').trim(), caption_client: false, zz: zz, photos: data }) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
+      if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t add photos on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
+      return 'Saved to ' + (c.jobName || c.job) + ': the log and ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' (team only).';
+    });
+  };
   // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
   function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }
   function bankFlow(f, what, ai) {
@@ -4227,7 +4254,7 @@ window.dashJobMounted = function (el, job) {
       return;
     }
     if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
-      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Site note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
+      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
       var sh = document.createElement('div'); sh.className = 'h'; sh.textContent = '✓ Saved'; cbox.appendChild(sh);
       msg.savedGone = msg.savedGone || {};
       (c.items || []).forEach(function (it) {
