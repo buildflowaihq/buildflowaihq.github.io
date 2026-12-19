@@ -89,7 +89,7 @@
   window.bfTodosChanged = function () { if (view === 'home') { lastHtml = ''; paint(); } };
   var listJump = false;   /* keep the List pinned on today until the person touches it (the full items arrive a moment after the first draw) */
   ['touchstart', 'wheel', 'mousedown'].forEach(function (ev) { document.addEventListener(ev, function () { listJump = false; }, { capture: true, passive: true }); });
-  function setView(v) { if (v === 'sched') listJump = true; view = v; if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
+  function setView(v) { if (v === 'sched') listJump = true; view = v; try { if (v === 'compose') localStorage.setItem('bf-logopen', String(Date.now())); else localStorage.removeItem('bf-logopen'); } catch (x) { } if (window.showTab) window.showTab('dash'); lastHtml = ''; closeAll(); paint(); sync(); }
   /* + sheet rows open the app's own manual forms (form first); Say it instead is the chip on each form */
   var FORMS = { co: { pg: 'co', sel: '[data-bf-new="co"]', say: 'sayj:Change order on| ' }, msg: { pg: 'msgs', sel: '[data-mnew]', say: 'sayj:Email| about' }, po: { pg: 'fpo', sel: '[data-bf-new="po"]', say: 'sayj:PO| on ' }, bill: { pg: 'fbills', sel: '[data-bf-bnew]', say: 'sayj:Record a bill| on ' } };
   var formBack = null, formWatch = 0;
@@ -816,7 +816,7 @@
     if (want && !built) build();
     on = want && built; document.body.classList.toggle('ps-on', on);
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
-    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&](go|todo|bell)=/.test(location.search)) setTimeout(function () { tab('dash'); }, 400); } }
+    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&](go|todo|bell)=/.test(location.search)) setTimeout(function () { tab('dash'); try { var lo = +localStorage.getItem('bf-logopen') || 0; if (lo && Date.now() - lo < 30 * 60 * 1000 && (logDraft || logTitle)) setTimeout(function () { setView('compose'); }, 300); else localStorage.removeItem('bf-logopen'); } catch (x) { } }, 400); } }
   }
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-phoneview]'); if (!b) return; e.preventDefault(); e.stopPropagation(); sess(KEY, null); store(KEY, '1'); apply(); }, true);   /* the old layout's visible way back */
   function start() {

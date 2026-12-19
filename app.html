@@ -4007,7 +4007,8 @@ window.bfReceiptRole = function () { return receiptRole(); };
 /* phone + > Bill or Receipt for logins that see no money (field crew): photo first, then this same receipt flow in place (no trip to Ask BF). box = the element to draw in; onDone(text) when finished. */
 window.bfPhoneReceipt = function (files, box, onDone) {
   var ai = { text: '' }, ji = window.bfJobInfo ? window.bfJobInfo() : null;
-  var siteFlow = function () { return ji && ji.id ? window.bfPhoneSave('dailylog', { notes: 'Site photos', share: 'internal' }, { job: ji.id, jobName: ji.name }, files).then(function (t) { ai.text = t; }) : Promise.resolve().then(function () { ai.text = 'Pick a job first, then add the photos from + Photos or files.'; }); };
+  // A receipt photo is never filed as a site photo or a log from this path (receipt privacy rule). If it does not read as a receipt, nothing is saved; site photos come only from + Photos or files.
+  var siteFlow = function () { return Promise.resolve().then(function () { ai.text = 'That did not read as a receipt, so nothing was saved. To add site photos, use + Photos or files.'; }); };
   return receiptFlow(files, '', { text: box }, ai, siteFlow).then(function () { if (ai.text) { box.textContent = ai.text; } if (onDone) onDone(ai.text); });
 };
 window.bfPhoneSave = function (type, v, c, files) {
@@ -4762,19 +4763,21 @@ window.bfPhoneSave = function (type, v, c, files) {
     var out = $('todoList'); out.innerHTML = '';
     function sec(label) { var h = document.createElement('p'); h.className = 'sec'; h.textContent = label; out.appendChild(h); }
     function isMoneyTodo(t) { return /\b(bills?|invoices?|change orders?|co-\d+|purchase orders?|po-\d+|payments?|draws?|lien waivers?|zelle|receipts?|estimate)\b|\$\s?\d/i.test(String(t.title || '') + ' ' + String(t.detail || '')); }   // money to-dos wear the same gold as money alerts
+    // A system To-do ends with its app link as raw text. Hide the address and give the card an Open button instead.
+    function stripLinks(d) { var urls = []; var text = String(d || '').replace(/(?:\b(?:Open it|Open|Link|Here)[^\n:]{0,30}:\s*)?https?:\/\/[^\s<>"')]+/gi, function (m) { var u = m.match(/https?:\/\/[^\s<>"')]+/i)[0].replace(/[.,;]+$/, ''); urls.push(u); return ''; }).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); return { text: text, urls: urls }; }
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
       var meta = [t.job, (admin || team) ? t.person : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
-        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(t.detail))) + '</div>' : '') +
+        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(stripLinks(t.detail).text))) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       [].forEach.call(c.querySelectorAll('a.plink'), function (l) { l.onclick = function (ev) { ev.preventDefault(); openPlanFile(l.getAttribute('data-pj'), l.getAttribute('data-pid')); }; });
       var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
-      var a = document.createElement('div'); a.className = 'acts';
+      var a = document.createElement('div'); a.className = 'acts'; var tgt = a;
       var hasCancel = false;
-      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; if (label === 'Cancel') hasCancel = true; b.onclick = fn; a.appendChild(b); }
+      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; if (label === 'Cancel') hasCancel = true; b.onclick = fn; tgt.appendChild(b); }
       // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
       function handOff() {
         // If the team list could not load, Assign still shows: tapping it says so plainly and tries again, instead of the button silently missing.
@@ -4782,6 +4785,7 @@ window.bfPhoneSave = function (type, v, c, files) {
         if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
         if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
       }
+      var lk = t.detail && !parseDecision(t.detail) ? stripLinks(t.detail).urls[0] : ''; if (lk && t.status !== 'ask' && t.status !== 'working') btn('Open', function () { try { var u = new URL(lk); if (u.origin === location.origin) location.href = lk; else window.open(lk, '_blank', 'noopener'); } catch (e) { } });
       var dcs = parseDecision(t.detail);
       if (/^Approve .* (bill|change order), /.test(String(t.title || '')) && /Drafted from an email/.test(String(t.detail || '')) && window.__bfBell) btn('Review and approve', function () { window.__bfBell.open(); }, true);
       if (dcs && t.status !== 'ask' && t.status !== 'working') {
@@ -4812,9 +4816,15 @@ window.bfPhoneSave = function (type, v, c, files) {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
+        // Like BT: Done up front, the rest (Assign, Send back, Snooze, Cancel) behind one "..." button.
+        var menu = document.createElement('div'); menu.className = 'snz'; tgt = menu;
         handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
+        tgt = a;
+        var mb = document.createElement('button'); mb.type = 'button'; mb.textContent = '\u2026'; mb.setAttribute('aria-label', 'More: assign, snooze, cancel'); mb.className = 'more'; mb.setAttribute('aria-expanded', openMore === t.id ? 'true' : 'false');
+        mb.onclick = function () { openMore = openMore === t.id ? '' : t.id; openSnooze = ''; asg.open = ''; asg.ret = ''; drawTodos(); };
+        a.appendChild(mb); if (openMore === t.id) while (menu.firstChild) a.appendChild(menu.firstChild);
         }
       }
       if (!hasCancel && (t.person === me || admin)) btn('Cancel', function () { act(t.id, 'cancel'); });   // every open to-do can be cancelled by the person it is on (kept on record, never deleted); one rule for every kind of card
@@ -4831,7 +4841,7 @@ window.bfPhoneSave = function (type, v, c, files) {
         var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Send back'; rb.disabled = asg.busy === t.id; rb.onclick = function () { sendBack(t, ri.value); };
         rp.appendChild(ri); rp.appendChild(rb); c.appendChild(rp);
       }
-      if (openMore === t.id) {
+      if (openMore === t.id && !(t.status === 'open' && !isPlanAsk(t) && !parseDecision(t.detail))) {
         var mm = document.createElement('div'); mm.className = 'snz';
         var ad = document.createElement('button'); ad.type = 'button'; ad.textContent = 'Already done (I did it myself)';
         ad.onclick = function () { openMore = ''; act(t.id, 'done'); }; mm.appendChild(ad); c.appendChild(mm);
