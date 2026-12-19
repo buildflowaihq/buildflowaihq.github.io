@@ -96,4 +96,14 @@ ok(/data-sh-album=/.test(app) && /Client sees ' \+ shown|'Client sees '/.test(ap
 ok(/row\('bill', 'Receipt', [^)]*'rcptcam'\)/.test(ps) && !/form:bill'\) *;? *\}/.test(ps.slice(ps.indexOf('receipt: function'), ps.indexOf('receipt: function') + 300)), 'phone + Receipt opens the camera for every login');
 ok(/row\('img', 'Library'/.test(ps) && /row\('doc', 'Files'/.test(ps), 'Library and Files have their own icons');
 ok(/toast\('Type or say the to-do first\.'\)/.test(ps), 'Add on an empty to-do says why instead of doing nothing');
+// 12/19 coordinator: the receipt flow names the job the way the app's job list does (finance names differ: ZZ Test Sched vs ZZ Practice Job); one closing button on the saved screen.
+{ const i = app.indexOf('window.bfAppJobName = function'), src = app.slice(i, app.indexOf('\n};', i) + 3);
+  const mk = (jobs) => { const window = { dashJobs: () => jobs }; eval(src); return window.bfAppJobName; };   // eslint-disable-line no-eval
+  const f = mk([{ id: 'zz-test-sched', name: 'ZZ Practice Job' }, { id: 'glenrose', name: '3501 Glenrose Ave.' }, { id: 'loma', name: '320 W Loma Alta Rd' }, { id: 'alameda-700', name: '700 Alameda' }]);
+  ok(f('zz-test-sched', 'ZZ Test Sched') === 'ZZ Practice Job', 'same id: the app name');
+  ok(f('3501-glenrose-ave', '3501 Glenrose Ave') === '3501 Glenrose Ave.', 'same words and a longer finance id: the app name');
+  ok(f('320-w-loma-alta-rd', 'Loma') === '320 W Loma Alta Rd', 'app id inside the finance id: the app name');
+  ok(f('something-else', 'Elsewhere') === 'Elsewhere', 'no match: the finance name stands'); }
+ok(/byId\[j\.id\] = j; \}\)/.test(app) && /j\.name = window\.bfAppJobName\(j\.id, j\.name\)/.test(app), 'receipt flow uses the app job names');
+ok(/sheet === 'rcpt' \? 'Done' : 'Close'/.test(ps) && !/class="psp-lnk" data-ps="close">Done/.test(ps), 'saved receipt screen has one closing button in its body (Done)');
 process.exit(bad ? 1 : 0);
