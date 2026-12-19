@@ -69,7 +69,7 @@
     todayH = tn ? ('' + (t.today.filter(function (x) { return x.kind === 'inv'; }).length ? row('Invoices', t.today.filter(function (x) { return x.kind === 'inv'; }).length, L.inv) : '') + (t.today.filter(function (x) { return x.kind === 'bill'; }).length ? row('Bills', t.today.filter(function (x) { return x.kind === 'bill'; }).length, L.bills) : '')) : '<div class="sm-ok">👍<span>You have nothing due today.</span></div>';
     actions = '<div class="sm-ok sm-ok2"><span>Nothing requires your attention.</span></div>';   /* the old system's list here is unapproved shifts; this company has none */
     var sec = function (h, b) { return b ? '<div class="sm-col"><h3>' + h + '</h3>' + b + '</div>' : ''; };
-    return '<div class="psp-sec sm-due">' + sec('Past due for you', forYou) + sec('Past due for your team', team) + sec('Due today', todayH) + sec('Action items for you', actions) + '</div>';
+    return '<div class="psp-sec sm-due">' + sec('Past due for you', forYou) + sec('Past due for your team', team) + sec('Due today', (t.loaded && !t.locked) ? todayH : '') + sec('Action items for you', actions) + '</div>';
   }
   function updatesHtml(n, links) {
     var L = links || {};
