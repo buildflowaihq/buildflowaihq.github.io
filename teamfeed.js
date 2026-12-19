@@ -47,7 +47,18 @@
     var g = a.kind === 'log' || note || /^Daily log added/.test(t) ? 'log' : /^Schedule/.test(t) ? 'sched' : 'other';
     var pg = note ? 'notes' : a.kind === 'msg' || /^Message sent/.test(t) ? 'msgs' : g === 'log' ? 'logs' : g === 'sched' ? 'sched' : '';
     var at = a.at || (a.iso && a.iso.length > 10 ? a.iso : a.iso ? a.iso + 'T12:00:00' : '');
-    return { legacy: true, group: g, chip: note ? 'Note' : '', actor: shownWho(a.actor || (m ? m[1] : '')), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
+    var r = { legacy: true, group: g, chip: note ? 'Note' : '', actor: shownWho(a.actor || (m ? m[1] : '')), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
+    /* 12/19e: a daily log reads like every other row: bold actor first, "Sam ZZ added a daily log: Title" (chip Daily log). The title is the row's own title field
+       (rows since 12/19e), else the stored text without "Daily log added:" and the "(Person)" suffix. The actor is the row's actor field, else that suffix. No actor known: the old text, unchanged. */
+    var dl = !note && /^Daily log added\b/.test(t) ? t : '';
+    if (dl) {
+      var who = String(a.actor || '').trim(), sx = who ? ' (' + who + ')' : '';
+      var p = /^Daily log added(?::\s*)?([\s\S]*?)\s*(\(([A-Z][^()]{0,79})\))?\s*$/.exec(dl) || [];
+      if (!who && p[3]) who = p[3];
+      var title = a.title != null && String(a.title).trim() ? String(a.title).trim() : String(sx && dl.slice(-sx.length) === sx ? dl.slice(0, -sx.length).replace(/^Daily log added:?\s*/, '') : p[1] || '').trim();
+      if (who) { r.actor = shownWho(who); r.action = 'added a daily log' + (title ? ': ' + title : ''); }
+    }
+    return r;
   }
   /* Every row opens the item it names. A change order, PO, bill or invoice row needs BOTH rights: the server's (money:true = the finance pages let this login in, the same
      test the finance worker's route gate uses: login role field or "See money" off is refused) and the page in this person's app menu (navGroups, via dashNav). 12/18b */
@@ -84,7 +95,7 @@
   function dayOf(r) { var t = Date.parse(r.at); return isNaN(t) ? (r.date || '') : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone() }).toUpperCase(); }
   function timeOf(r) { var t = Date.parse(r.at); return isNaN(t) || r.legacy && !/T\d\d:\d\d/.test(r.at) || /T12:00:00$/.test(r.at) ? '' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone() }); }
   function amountPart(r) { if (r.amount != null) return ' · ' + money(r.amount); if (!T.money && !r.legacy && r.group === 'co') return ' · <i>amount hidden</i>'; return ''; }
-  function sentence(r) { return r.legacy ? esc(r.text) : '<span class="tf-who">' + esc(r.actor) + '</span> ' + esc(r.action); }
+  function sentence(r) { return r.legacy && !r.action ? esc(r.text) : '<span class="tf-who">' + esc(r.actor) + '</span> ' + esc(r.action); }
 
   function controls(mode, job, jobs) {
     var sel = function (f, opts, cur, label) { return '<label class="jd-f tf-f"><span>' + esc(label) + '</span><select data-tf-f="' + f + '" aria-label="' + esc(label) + '"' + (mode === 'phone' ? ' class="ps-date"' : '') + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; };

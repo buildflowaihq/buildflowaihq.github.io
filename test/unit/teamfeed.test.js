@@ -51,7 +51,9 @@ const rows = [
   const one = b.F.html('phone', 'zz-a', legacy);
   assert.ok(!one.includes('ZZ Job A') && !one.includes('Rough plumbing'), 'one job: no job name on rows, other jobs left out');
   // 3. older rows still render
-  for (const t of ['Daily log added: Framing check (Pat Owner)', 'Note added: Check the beam (Framing)', 'Message sent: Hello (Mary Kovacs)', 'Bill: Lumber (Tony Field)']) assert.ok(h.includes(t), 'older row still renders: ' + t);
+  // 12/19e: a daily log reads like every other row: bold actor first, "<actor> added a daily log: <title>", chip Daily log (the stored text stays as it was)
+  assert.ok(h.includes('<span class="tf-who">Pat Owner</span> added a daily log: Framing check') && !h.includes('Daily log added: Framing check'), 'daily log row: bold actor first, then "added a daily log: Title"');
+  for (const t of ['Note added: Check the beam (Framing)', 'Message sent: Hello (Mary Kovacs)', 'Bill: Lumber (Tony Field)']) assert.ok(h.includes(t), 'older row still renders: ' + t);
   // 12/19 Site Note dropped everywhere: an older site-note row keeps its exact note text, labelled "Note" (sentence and chip), filed under Daily logs, opens the old notes
   for (const mode of ['phone', 'page', 'card']) { const x = b.F.html(mode, 'all', legacy); assert.ok(!/site note/i.test(x), mode + ': the words "Site note" are shown nowhere'); }
   const nIdx = h.indexOf('Note added: Check the beam (Framing)'), nRow = h.slice(nIdx, h.indexOf('</div></div></div>', nIdx));
@@ -125,7 +127,21 @@ const rows = [
   // a daily log saved from the app (new-style row: kind log, actor, exact time) shows in the feed with its time in the viewer zone, in the Daily logs group
   b = boot({ ok: true, rows: [], people: [], groups: [['log', 'Daily logs']], money: false, tz: 'America/Los_Angeles' }); b.F.init({ base: 'https://chat.test', key: 'bf_log' }); await tick();
   h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Daily log added: ZZ footing inspection (ZZ Field)', kind: 'log', actor: 'ZZ Field', at }]);
-  assert.ok(h.includes('Daily log added: ZZ footing inspection (ZZ Field)') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
+  assert.ok(h.includes('<span class="tf-who">ZZ Field</span> added a daily log: ZZ footing inspection') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
+  // 12/19e legacy daily-log rows keep working: no actor field (actor read from the stored "(Person)" suffix), a title field (rows since 12/19e), a title with its own brackets, and no actor at all (old text kept)
+  {
+    const L = b.F._legacyRow;
+    const r1 = L({ text: 'Daily log added: Daily log (ZZ Feed coord)', job: 'zz-a', iso: '2026-12-18' });
+    assert.ok(r1.actor === 'ZZ Feed coord' && r1.action === 'added a daily log: Daily log' && r1.group === 'log', 'no actor field: actor from the "(Person)" suffix: ' + JSON.stringify(r1));
+    const r2 = L({ text: 'Daily log added: Pour (east side) (Pat Owner)', kind: 'log', actor: 'Pat Owner', title: 'Pour (east side)' });
+    assert.ok(r2.action === 'added a daily log: Pour (east side)', 'title field wins, its own brackets kept: ' + r2.action);
+    const r3 = L({ text: 'Daily log added: Pour (east side) (Pat Owner)', kind: 'log', actor: 'Pat Owner' });
+    assert.ok(r3.action === 'added a daily log: Pour (east side)', 'no title field: only the actor suffix is taken off: ' + r3.action);
+    const r4 = L({ text: 'Daily log added: Pour (east side)', kind: 'log' });
+    assert.ok(!r4.action && r4.text === 'Daily log added: Pour (east side)', 'no actor known (lower-case bracket is not a person): the old text is kept');
+    const h4 = b.F.html('phone', 'all', [{ text: 'Daily log added: Pour (east side)', kind: 'log', job: 'zz-a', at }]);
+    assert.ok(h4.includes('Daily log added: Pour (east side)') && h4.includes('tf-log">Daily log<'), 'no-actor row still renders, chip Daily log');
+  }
   // 12/18c (Michael 12/18): the system and the platform's own people show as the company's PLATFORM NAME (server "platform", client setting platform_name),
   // never the word "System" and never a name written into this file. The avatar initials come from that name.
   b = boot({ ok: true, rows: [
