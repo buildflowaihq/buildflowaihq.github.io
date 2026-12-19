@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612191200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612191300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612191200";
+(function(){var BUILD="202612191300";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -4680,7 +4680,8 @@ window.dashJobMounted = function (el, job) {
   }
   // Never show a personal key (?k=...) on screen: schedule links with a key become a plain pointer.
   // 12/18: a To-do stores its job as the creator sent it (often the job id, e.g. "3501-glenrose-ave"); people see the job's name. Unknown values show as stored.
-  function todoJobName(v) { v = String(v || ''); if (!v) return ''; var js = (window.dashJobs && window.dashJobs()) || [], j = js.filter(function (x) { return x.id === v; })[0]; if (!j && /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v)) { var k = v.replace(/-/g, ' '); j = js.filter(function (x) { return String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === k; })[0]; } return j && j.name ? String(j.name) : v; }
+  // a job this person can't see still reads as words ("320 W Loma Alta Rd"), never a raw id
+  function todoJobName(v) { v = String(v || ''); if (!v) return ''; var js = (window.dashJobs && window.dashJobs()) || [], j = js.filter(function (x) { return x.id === v; })[0]; if (!j && /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v)) { var k = v.replace(/-/g, ' '); j = js.filter(function (x) { return String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === k; })[0]; } if (j && j.name) return String(j.name); return /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v) ? v.split('-').map(function (w) { return /^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(' ') : v; }
   function scrubKeys(x) { return String(x || '').replace(/https?:\/\/kdb-schedule\.[^\s|)]*[?&]k=[A-Za-z0-9]+[^\s|)]*/g, '(schedule: open Schedule in the app)').replace(/([?&])k=[A-Za-z0-9]{8,}/g, '$1'); }
   // Who finished a to-do and when: the server records the person who made the change (t.by) and the time (t.updated).
   function doneLine(t) {
@@ -4690,7 +4691,7 @@ window.dashJobMounted = function (el, job) {
   }
   function drawTodos() {
     todos = todos.filter(function (x) { return !x.synthetic; }).concat(askTodos());
-    if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto', 'source'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); }); // Kyle, Mary and Sam never see Michael's name
+    if (!admin) todos.forEach(function (t) { ['title', 'detail', 'note', 'auto', 'source'].forEach(function (f) { if (t[f]) t[f] = String(t[f]).replace(/mike@kdbla\.com/gi, 'the BuildFlowAI address').replace(/\bMichael( Kovacs)?\b/g, 'BuildFlowAI'); }); if (/^Michael( Kovacs)?$/.test(String(t.person || ''))) t.person = 'BuildFlowAI'; }); // Kyle, Mary and Sam never see Michael's name (12/19: not in the person chips or the card either)
     var people = []; TEAM.forEach(function (m) { var n = String(m.name).split(' ')[0]; if (/^BuildFlowAI/.test(m.role || '') && n !== me) return; if (people.indexOf(n) < 0) people.push(n); }); todos.forEach(function (t) { if (people.indexOf(t.person) < 0) people.push(t.person); }); // everyone on the team is in the toggle, including people with nothing assigned yet
     var fl = $('filters'); fl.hidden = !(admin || team); fl.innerHTML = '';
     if (admin || team) ['all'].concat(people).forEach(function (p) {
