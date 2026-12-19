@@ -2060,7 +2060,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function phaseRows(j) {
     var ph = j.jd && j.jd.phase; if (!ph) return '';
     var link = function (k, x) { return x ? '<dt>' + k + '</dt><dd><button type="button" class="link" data-pickjob="' + esc(x.id) + '">' + esc(x.name) + '</button></dd>' : ''; };
-    return '<dt>Phase</dt><dd>' + esc(ph.label) + '</dd>' + link('Next phase', ph.then) + link('Previous phase', ph.after);
+    return '<dt>Phase</dt><dd>' + esc(String(ph.label).charAt(0).toUpperCase() + String(ph.label).slice(1)) + '</dd>' + link('Next phase', ph.then) + link('Previous phase', ph.after);
   }
   function phaseCard(j) { var r = phaseRows(j); return r ? '<section class="card"><div class="ch"><h2>Job phases</h2></div><dl class="kv">' + r + '</dl></section>' : ''; }
   function jobInfoHtml(j) {
