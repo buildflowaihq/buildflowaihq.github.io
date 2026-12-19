@@ -841,3 +841,96 @@
   window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+/* Phone Ask BF screen, pro chat look (Michael 12/19): menu + bell on top, "How can I help?", three quick starts, one rounded box with a + (Camera, Photos, Files) on the left and a small mic that turns into Send once there is something to send. Only restyles and moves the existing controls (#plus, #mic, #send, #plusMenu, #oldchats, #newchat, #ideaBtn); every handler stays the original. Desktop and the other phone screens are untouched. */
+(function () {
+  var D = document, B = null, built = false, orig = { h1: '', ph: '' };
+  function $(i) { return D.getElementById(i); }
+  var CSS = '' +
+    'body.ps-ask.ps-phone .tools{display:none!important}' +
+    'body.ps-ask.ps-phone .app>.top{display:flex!important;align-items:center;gap:4px;padding:2px 0 6px;min-height:48px}' +
+    'body.ps-ask.ps-phone .app>.top>*:not(#abfMenuBtn):not(#abfTitle):not(#bellBtn){display:none!important}' +
+    '#abfMenuBtn,#abfTitle{display:none}body.ps-ask.ps-phone #abfMenuBtn{display:flex}body.ps-ask.ps-phone #abfTitle{display:block}' +
+    '#abfMenuBtn{width:44px;height:44px;color:var(--ink)}#abfMenuBtn svg{width:24px;height:24px}' +
+    '#abfTitle{flex:1;text-align:center;font-size:17px;font-weight:600;color:var(--muted)}' +
+    'body.ps-ask.ps-phone #bellBtn{min-width:44px;width:44px;padding:0;justify-content:center;border-color:transparent;background:none;color:var(--ink)}body.ps-ask.ps-phone #bellBtn.money{background:none;border-color:transparent;color:var(--ink)}body.ps-ask.ps-phone #bellBtn svg{width:24px;height:24px}body.ps-ask.ps-phone #bellBtn .bd{top:2px;right:0}' +
+    'body.ps-ask.ps-phone #wnBtn{display:none!important}' +
+    'body.ps-ask.ps-phone .hello h1{font-size:26px;text-align:center}body.ps-ask.ps-phone .hello img{width:min(200px,54vw);margin-bottom:16px}' +
+    '.abf-chips{display:none;flex-direction:column;gap:8px;margin:22px 0 0}body.ps-ask.ps-phone .abf-chips{display:flex}' +
+    '.abf-chip{text-align:left;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:48px;cursor:pointer}.abf-chip small{display:block;font-size:13px;color:var(--muted)}' +
+    'body.ps-ask.ps-phone .composer{border-radius:26px;padding:5px}body.ps-ask.ps-phone .composer .row{align-items:center;gap:2px}' +
+    'body.ps-ask.ps-phone .chat:not(.talking) .composer textarea{min-height:46px}body.ps-ask.ps-phone .composer textarea{padding:11px 4px}' +
+    'body.ps-ask.ps-phone .composer #plus,body.ps-ask.ps-phone .composer #mic{flex:none;width:42px;height:42px;background:transparent;color:var(--muted);box-shadow:none}body.ps-ask.ps-phone .composer #mic svg{width:22px;height:22px}body.ps-ask.ps-phone .composer #plus svg{width:24px;height:24px}' +
+    'body.ps-ask.ps-phone .composer #mic.on{background:var(--accent);color:var(--bg)}' +
+    'body.ps-ask.ps-phone .composer.abf-t:not(.abf-rec) #mic{display:none}body.ps-ask.ps-phone .composer:not(.abf-t) #send{display:none}' +
+    'body.ps-ask.ps-phone #oldchats,body.ps-ask.ps-phone #camBtn,body.ps-ask.ps-phone #addBtn{display:none}body.ps-ask.ps-phone #camBtn{display:flex}' +
+    'body.ps-ask.ps-phone .abf-ph{display:flex}' +
+    'body.ps-ask.ps-phone .newchat{display:none!important}' +
+    'body.ps-ask.ps-phone #plusMenu{position:fixed;z-index:80;flex-direction:column;flex-wrap:nowrap;gap:0;width:230px;padding:6px;background:var(--card2);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.55)}' +
+    'body.ps-ask.ps-phone #plusMenu[hidden]{display:none}' +
+    'body.ps-ask.ps-phone #plusMenu button{flex:none;justify-content:flex-start;gap:12px;min-height:52px;padding:0 12px;border:0;background:none;border-radius:12px;font-size:17px;color:var(--ink)}' +
+    '#abfMenu{position:fixed;z-index:80;left:12px;width:240px;padding:6px;background:var(--card2);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.55)}#abfMenu[hidden]{display:none}' +
+    '#abfMenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 12px;border:0;background:none;border-radius:12px;font:inherit;font-size:17px;color:var(--ink);cursor:pointer;text-align:left}';
+  function phone() { return B.classList.contains('ps-ask') && B.classList.contains('ps-phone'); }
+  function svgOf(id) { var e = $(id), s = e && e.querySelector('svg'); return s ? s.outerHTML : ''; }
+  function chat() { var c = $('chat'); return c && !c.hidden; }
+  function build() {
+    if (built) return true;
+    var top = D.querySelector('.app>.top'), hello = D.querySelector('#chat .hello'), pm = $('plusMenu');
+    if (!top || !hello || !pm || !$('plus') || !$('mic') || !$('send')) return false;
+    built = true;
+    var st = D.createElement('style'); st.id = 'abf-pro-css'; st.textContent = CSS; D.head.appendChild(st);
+    var mb = D.createElement('button'); mb.type = 'button'; mb.id = 'abfMenuBtn'; mb.className = 'tool'; mb.setAttribute('aria-label', 'Menu');
+    mb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8h16M4 16h10"/></svg>';
+    var tt = D.createElement('span'); tt.id = 'abfTitle'; tt.textContent = 'BuildFlowAI';
+    top.insertBefore(tt, top.firstChild); top.insertBefore(mb, top.firstChild);
+    var menu = D.createElement('div'); menu.id = 'abfMenu'; menu.hidden = true; D.body.appendChild(menu);
+    mb.addEventListener('click', function (e) {
+      e.stopPropagation(); if (!menu.hidden) { menu.hidden = true; return; }
+      var rows = [['oldchats', 'Earlier chats', svgOf('oldchats')]];
+      if (D.getElementById('chat').classList.contains('talking')) rows.push(['newchat', 'Clear chat', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>']);
+      if ($('ideaBtn') && !$('ideaBtn').hidden) rows.push(['ideaBtn', 'Suggest an idea', svgOf('ideaBtn')]);
+      menu.innerHTML = rows.map(function (r) { return '<button type="button" data-t="' + r[0] + '">' + r[2] + r[1] + '</button>'; }).join('');
+      menu.style.top = (mb.getBoundingClientRect().bottom + 6) + 'px'; menu.hidden = false;
+    });
+    menu.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; menu.hidden = true; var t = $(b.getAttribute('data-t')); if (t) t.click(); });
+    // quick starts (inside .hello, so they vanish once a chat has started)
+    var ch = D.createElement('div'); ch.className = 'abf-chips';
+    ch.innerHTML = '<button type="button" class="abf-chip" data-q="log">Add today\u2019s daily log<small>Say it or type it</small></button><button type="button" class="abf-chip" data-q="due">What\u2019s due this week?</button><button type="button" class="abf-chip" data-q="rcpt">Snap a bill or receipt<small>Take a photo or pick one</small></button>';
+    hello.appendChild(ch);
+    ch.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-q]'); if (!b) return; var q = b.getAttribute('data-q');
+      if (q === 'log' && window.chatDraft) window.chatDraft('Add today\u2019s daily log: ');
+      else if (q === 'due' && window.chatDraft) { window.chatDraft('What\u2019s due this week?'); setTimeout(function () { $('send').click(); }, 80); }
+      else if (q === 'rcpt') { var p = $('plus'); if (p) p.click(); }
+    });
+    // sheet position + outside tap
+    function placeSheet() { if (pm.hidden || !phone()) return; var r = $('composer').getBoundingClientRect(); pm.style.left = r.left + 'px'; pm.style.bottom = (innerHeight - r.top + 8) + 'px'; pm.style.top = 'auto'; }
+    new MutationObserver(placeSheet).observe(pm, { attributes: true, attributeFilter: ['hidden'] });
+    D.addEventListener('click', function (e) {
+      if (!menu.hidden && !e.target.closest('#abfMenu')) menu.hidden = true;
+      if (phone() && !pm.hidden && !e.target.closest('#plusMenu,#plus')) pm.hidden = true;
+    });
+    // send shows once there is text or a picked file; the mic stays while it is listening
+    var box = $('what'), cmp = $('composer');
+    function t() { var has = !!(box.value && box.value.trim()) || ($('flist') && $('flist').children.length > 0); cmp.classList.toggle('abf-t', has); cmp.classList.toggle('abf-rec', $('mic').classList.contains('on')); }
+    ['input', 'change', 'focus'].forEach(function (ev) { box.addEventListener(ev, t); });
+    try { new MutationObserver(t).observe($('flist'), { childList: true }); new MutationObserver(t).observe($('mic'), { attributes: true, attributeFilter: ['class'] }); } catch (e) { }
+    setInterval(t, 400); t();
+    orig.h1 = (hello.querySelector('h1') || {}).textContent || ''; orig.ph = box.getAttribute('placeholder') || '';
+    return true;
+  }
+  function sync() {
+    if (!B) return; if (!build()) return;
+    var on = phone(), row = D.querySelector('#composer .row'), tools = D.querySelector('.tools'), plus = $('plus'), mic = $('mic'), send = $('send');
+    var inRow = plus.parentNode === row;
+    if (on && !inRow) { row.insertBefore(plus, row.firstChild); row.insertBefore(mic, send); }
+    else if (!on && inRow && tools) { tools.insertBefore(plus, tools.firstChild); tools.insertBefore(mic, tools.children[2] || null); }
+    var h1 = D.querySelector('#chat .hello h1'); if (h1) h1.textContent = on ? 'How can I help?' : orig.h1;
+    $('what').setAttribute('placeholder', on ? 'Ask BuildFlowAI\u2026' : orig.ph);
+    var cb = $('camBtn'); if (cb && cb.lastChild && cb.lastChild.nodeType === 3) { if (!orig.cam) orig.cam = cb.lastChild.textContent; cb.lastChild.textContent = on ? 'Camera' : orig.cam; }
+    var m = $('abfMenu'); if (m && !on) m.hidden = true;
+  }
+  function start() { B = D.body; new MutationObserver(sync).observe(B, { attributes: true, attributeFilter: ['class'] }); sync(); var n = 0, t = setInterval(function () { if (built || ++n > 40) clearInterval(t); sync(); }, 250); }
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
+})();
