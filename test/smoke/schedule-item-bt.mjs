@@ -11,7 +11,7 @@ const srv = http.createServer((q, s) => { const p = path.join(root, decodeURICom
 await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
 const fails = [], log = []; const check = (ok, what) => { (ok ? log : fails).push((ok ? 'ok   ' : 'FAIL ') + what); };
 const items = [
-  { id: 'zz-s:1', job: 'zz-s', title: 'Pour footings', start: '2026-08-18', end: '2026-08-19', workDays: 2, progress: 0, links: [], color: '#7a4a24', assignees: [], vendors: ['Paragon Spray Foam'], tags: ['Inspection'], showOnGantt: true, clientVisible: true, notes: 'Bring rebar', subNotes: '', reminder: '1 Day Before' },
+  { id: 'zz-s:1', job: 'zz-s', title: 'Pour footings', start: '2026-08-18', end: '2026-08-19', workDays: 2, progress: 0, links: [], color: '#7a4a24', assignees: [], vendors: ['Paragon Spray Foam'], tags: ['Inspection'], showOnGantt: true, clientVisible: true, notes: 'Bring rebar', subNotes: '', reminder: '1 Day Before', completed: null },
   { id: 'zz-s:2', job: 'zz-s', title: 'Waterproof inspection', start: '2026-08-20', end: '2026-08-20', workDays: 1, progress: 0, links: [{ from: 'zz-s:1', lag: 0 }], color: '#7a4a24', assignees: [], time: '09:00', endTime: '10:00' },
 ];
 const posts = [];
@@ -24,6 +24,7 @@ await ctx.route('**/*', async (route) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/items') return json(route, { items, baseline: { at: '2026-06-23T00:00:00Z', items: { 'zz-s:1': { start: '2026-08-17', end: '2026-08-18' } } }, log: [] });
+  if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/people') return json(route, { assignees: ['Kyle', 'Sam'], vendors: ['Paragon Spray Foam', 'Quidera Framing'] });
   if (u.hostname.endsWith('workers.dev') && u.pathname === '/api/item-history') return json(route, { history: [{ at: '2026-08-01T00:00:00Z', by: 'Kyle', kind: 'direct', from: '2026-08-17', to: '2026-08-18' }] });
   if (u.hostname.endsWith('workers.dev') && ['/api/item', '/api/delete', '/api/move'].includes(u.pathname)) { posts.push({ p: u.pathname, b: JSON.parse(req.postData() || '{}') }); return json(route, { ok: true, proposal: { changes: [] } }); }
   return json(route, { ok: false });
@@ -39,12 +40,16 @@ await page.evaluate(() => window.bfPhoneShell && window.bfPhoneShell.apply && wi
 await page.evaluate(() => window.bfPhoneShell.see('zz-s', 'sched', 'zz-s:1')); await page.waitForSelector('#psPn #psEt', { timeout: 10000 });
 const SH = process.env.SHOTS; const shot = async (n) => { if (SH) { fs.mkdirSync(SH, { recursive: true }); await page.screenshot({ path: path.join(SH, n + '.png') }); } };
 const text = async () => page.$eval('#psPn', (n) => n.innerText);
-await shot('1-top'); if (SH) { for (let k = 1; k <= 7; k++) { await page.evaluate((k) => { const p = document.getElementById('psPn'); p.scrollTop = k * 560; }, k); await page.waitForTimeout(150); await shot('1-scroll' + k); } await page.evaluate(() => { document.getElementById('psPn').scrollTop = 0; }); }
-let t = await text(); const order = ['Schedule Item Details', 'Complete', 'Title', 'Display Color', 'Assignees', 'Start Date', 'Work Days', 'End Date', 'Hourly', 'Progress', 'Reminder', 'Predecessors', 'Schedule Item Phase', 'Schedule Item Tags', 'Schedule Viewing', 'Show on Gantt', 'Show Client (1 month ahead)', 'Subs/Vendors', 'All Notes', 'Baseline', 'Shift History', 'Attachments', 'RFIs'];
+await shot('1-top'); if (SH) { for (let k = 1; k <= 20; k++) { const more = await page.evaluate(() => { const p = document.getElementById('psPn'); const before = p.scrollTop; p.scrollTop = before + 480; return p.scrollTop > before; }); if (!more) break; await page.waitForTimeout(150); await shot('1-scroll' + String(k).padStart(2, '0')); } await page.evaluate(() => { document.getElementById('psPn').scrollTop = 0; }); }
+let t = await text(); const order = ['Schedule Item Details', 'Complete', 'Title', 'Display Color', 'Assignees', 'Start Date', 'Work Days', 'End Date', 'Hourly', 'Progress', 'Reminder', 'Predecessors', 'Schedule Item Phase', 'Schedule Item Tags', 'Schedule Viewing', 'Show on Gantt', 'Show Client (1 month ahead)', 'Subs/Vendors', 'All Notes', 'Baseline', 'Shift History'];
 let last = -1, inOrder = true; for (const k of order) { const i = t.toLowerCase().indexOf(k.toLowerCase(), last + 1); if (i < 0) { inOrder = false; check(false, 'section present: ' + k); } else last = i; }
 check(inOrder, 'every BT field and section is there in BT order');
 check(!/\bRemove\b/.test(t) && !/Preview move to start date/.test(t), 'no bare Remove / Preview button on the screen');
-check(/Paragon Spray Foam/.test(await page.$eval('#psEv', (n) => n.value)) && (await page.$eval('#psEtg', (n) => n.value)) === 'Inspection', 'vendors and tags show');
+check(/Paragon Spray Foam/.test(await text()) && (await page.$eval('#psEtg', (n) => n.value)) === 'Inspection', 'vendors (chips) and tags show');
+check(!/Browse Buildertrend|Create RFI|Attachments/.test(await text()), 'no dead Attachments / RFI buttons');
+check(await page.$eval('#psEh', (n) => getComputedStyle(n).appearance === 'none'), 'Hourly uses our checkbox style, not the plain browser box');
+check(await page.$$eval('#psErm option', (o) => o.map((x) => x.textContent).join('|')) === 'None|1 Hour Before|2 Hours Before|4 Hours Before|8 Hours Before|12 Hours Before|1 Day Before|2 Days Before|3 Days Before|7 Days Before|14 Days Before|21 Days Before|30 Days Before', 'Reminder list is exactly BT\'s');
+await page.selectOption('[data-pick=as]', 'Kyle'); check(/Kyle/.test(await page.$eval('#psPn .bt-chips', (n) => n.innerText)), 'Assignee picked from the people list becomes a chip');
 const bar = await page.$('.bt-bar'); const box = bar && await bar.boundingBox(); check(!!box && box.y + box.height <= 780 + 1 && box.y > 400, 'bottom bar (info, ..., Save) is on screen without scrolling');
 await page.click('[data-ps-act="ecomp"]'); check(posts.length === 0, 'Complete circle only changes the form until Save');
 await page.click('[data-ps-act="ewd:1"]'); check((await page.$eval('#psEw', (n) => n.value)) === '3', 'work-day plus makes it 3');
