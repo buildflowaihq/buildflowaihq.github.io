@@ -51,7 +51,14 @@ const rows = [
   const one = b.F.html('phone', 'zz-a', legacy);
   assert.ok(!one.includes('ZZ Job A') && !one.includes('Rough plumbing'), 'one job: no job name on rows, other jobs left out');
   // 3. older rows still render
-  for (const t of ['Daily log added: Framing check (Pat Owner)', 'Site note added: Check the beam (Framing)', 'Message sent: Hello (Mary Kovacs)', 'Bill: Lumber (Tony Field)']) assert.ok(h.includes(t), 'older row still renders: ' + t);
+  for (const t of ['Daily log added: Framing check (Pat Owner)', 'Note added: Check the beam (Framing)', 'Message sent: Hello (Mary Kovacs)', 'Bill: Lumber (Tony Field)']) assert.ok(h.includes(t), 'older row still renders: ' + t);
+  // 12/19 Site Note dropped everywhere: an older site-note row keeps its exact note text, labelled "Note" (sentence and chip), filed under Daily logs, opens the old notes
+  for (const mode of ['phone', 'page', 'card']) { const x = b.F.html(mode, 'all', legacy); assert.ok(!/site note/i.test(x), mode + ': the words "Site note" are shown nowhere'); }
+  const nIdx = h.indexOf('Note added: Check the beam (Framing)'), nRow = h.slice(nIdx, h.indexOf('</div></div></div>', nIdx));
+  assert.ok(/tf-chip tf-log">Note</.test(nRow), 'older note row: chip says Note (not Daily log, not Site note)');
+  const kindNote = b.F.html('phone', 'zz-c', [{ date: 'Dec 10', iso: '2026-12-10', job: 'zz-c', text: 'Site note added: Order more tile', kind: 'note', actor: 'Pat Owner', at: '2026-12-10T17:00:00Z' }]);
+  assert.ok(kindNote.includes('Note added: Order more tile') && /tf-chip tf-log">Note</.test(kindNote) && !/site note/i.test(kindNote), 'a kind:note row: exact note text, labelled Note');
+  assert.equal(legacy[1].text, 'Site note added: Check the beam (Framing)', 'the stored row itself is never changed (history stays)');
   assert.equal((h.match(/Rough plumbing/g) || []).length, 1, 'a schedule move is shown once (typed row wins over the older log line)');
   const page = b.F.html('page', 'all', legacy);
   assert.ok(/<label class="bf-chk"><input type="checkbox" data-tf-t="co"> Change orders<\/label>/.test(page) && page.includes('Performed by') && page.includes('All jobs (2)'), 'desktop side panel: job, performed by, type checkboxes in the app\'s bf-chk style');
