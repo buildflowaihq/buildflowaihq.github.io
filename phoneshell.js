@@ -252,6 +252,7 @@
     'body.ps-ask.ps-phone .top>.tabs{display:none!important}body.ps-ask.ps-phone .app{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-ask.ps-phone.kb-open #psBar{display:none!important}body.ps-ask.ps-phone.kb-open .app{padding-bottom:0!important}' +
     '#psToast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:90;background:#B4EE3A;color:#15180F;border-radius:14px;padding:14px 16px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}#psToast.show{opacity:1;transform:none}' +
     'body.ps-on.ps-form .app>.top,body.ps-on.ps-form .app>.top *{display:none!important}' +
+    '#psPage .ps-fh{position:sticky;top:0;z-index:6;background:#16181B;padding:8px 0;margin:0 0 6px}' +
     'body.kb-open #psSheet{inset:auto;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh)}' +   /* keyboard up: the sheet is exactly the visible part above it, so the box being typed in stays in view */
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
