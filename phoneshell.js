@@ -436,7 +436,7 @@
   }
   function cardHtml(e, i, d, suffix) {
     var span = (e.end && e.end !== e.date) ? fmt(e.date, { month: 'short', day: 'numeric' }) + ' \u2013 ' + fmt(e.end, { month: 'short', day: 'numeric', year: 'numeric' }) : fmt(e.date, { month: 'short', day: 'numeric', year: 'numeric' }) + (e.time ? ' · ' + e.time : '');
-    return '<div class="psp-sc' + (e.done ? ' done' : '') + '" style="border-left:5px solid ' + esc(e.color || '#33373D') + '"><div class="m" data-ps-act="item:' + i + '"><small>' + esc(e.jobName || '') + '</small><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(span + (suffix || '')) + '</div><div class="psp-muted" style="display:block">' + esc(e.who ? e.who : 'Unassigned') + '</div></div>' +
+    return '<div class="psp-sc' + (e.done ? ' done' : '') + '" data-ps-act="item:' + i + '" style="border-left:5px solid ' + esc(e.color || '#33373D') + '"><div class="m" data-ps-act="item:' + i + '"><small>' + esc(e.jobName || '') + '</small><b>' + esc(e.title) + '</b><div class="psp-muted" style="display:block">' + esc(span + (suffix || '')) + '</div><div class="psp-muted" style="display:block">' + esc(e.who ? e.who : 'Unassigned') + '</div></div>' +
       '<button type="button" class="psp-ck' + (e.done ? ' on' : '') + '" data-ps-act="done:' + i + '" aria-label="Mark done">' + (e.done ? '&#10003;' : '') + '</button></div>';
   }
   function schedHtml(d) {
