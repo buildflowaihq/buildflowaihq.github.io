@@ -19,4 +19,5 @@ ok(/body\.ps-ask\.ps-phone \.top>\.tabs\{display:none/.test(ps) && /body\.ps-ask
 ok(/body\.ps-on\.kb-open\.ps-typing #psTop\{display:none/.test(ps) && /scrollIntoView/.test(ps), 'keyboard: header steps aside and focused field scrolls into view');
 ok(/co: function \(\) \{ return \(pgs\.co && !rcptRole\)/.test(ps) && /po: function \(\) \{ return \(pgs\.fpo && !rcptRole\)/.test(ps), '+ hides Change order and PO for no-money logins');
 ok(/cfg\.plus/.test(ps) && JSON.parse(fs.readFileSync(__dirname + '/../../phone-shell.json', 'utf8')).plus.length === 8, '+ order lives in phone-shell.json (per client)');
+ok(/\.bf-modal textarea[\s\S]{0,200}\.dk-mc textarea/.test(app) && /bfDictate\(b, f, h\)/.test(app), 'pop-up forms (message, CO, PO, bill) get the same in-field mic');
 process.exit(bad ? 1 : 0);
