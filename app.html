@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190400', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612190300";
+(function(){var BUILD="202612190400";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1272,7 +1272,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (CM_TEAM) return CM_TEAM;
     if (!CM_TEAM_BUSY && S.base && S.key) {
       CM_TEAM_BUSY = true;
-      fetch(S.base + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
+      fetch(S.base + '/api/dash/todo-team' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
         if (d && d.ok && Array.isArray(d.team)) { CM_TEAM = d.team.map(function (x) { return x.full || x.name; }); render(); } else CM_TEAM_BUSY = false;
       }).catch(function () { CM_TEAM_BUSY = false; });
     }
@@ -2509,7 +2509,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     };
     f.addEventListener('input', chk); f.addEventListener('change', chk); chk();
     if (!LEAD_TEAM) {
-      fetch(S.base + '/api/auth/users', { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      fetch(S.base + '/api/auth/users' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         var people = d && Array.isArray(d.people) ? d.people : null; if (!people) { LEAD_TEAM = leadTeamFallback(); return; }
         LEAD_TEAM = people.map(function (x) { return { name: x.name, email: x.email, disabled: x.disabled }; }).concat(leadTeamFallback());
         var box = f.querySelector('[data-leadteam]'); if (!box || !document.body.contains(f)) return;
@@ -2848,9 +2848,9 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612172355">
 <script src="askmd.js?v=202612102330"></script>
-<script src="chathist.js?v=202612190300"></script>
+<script src="chathist.js?v=202612190400"></script>
 <script src="auth.js?v=202612172355"></script>
-<script src="bell.js?v=202612102330"></script>
+<script src="bell.js?v=202612190400"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
@@ -4523,7 +4523,7 @@ window.dashJobMounted = function (el, job) {
   function asgErr(m) { $('todoErr').hidden = false; $('todoErr').textContent = m; }
   function loadAsg() {
     if (asg.loaded || !key) return; asg.loaded = true;
-    fetch(CHAT + '/api/dash/todo-team', { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { var was = asg.failed; asg.failed = false; asg.may = !!d.may_assign; asg.team = d.team || []; if (was) $('todoErr').hidden = true; drawTodos(); } else { asg.loaded = false; asg.failed = true; drawTodos(); } }).catch(function () { asg.loaded = false; asg.failed = true; drawTodos(); });
+    fetch(CHAT + '/api/dash/todo-team' + (/[?&]zz=1\b/.test(location.search) ? '?zz=1' : ''), { headers: { Authorization: 'Bearer ' + key } }).then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { var was = asg.failed; asg.failed = false; asg.may = !!d.may_assign; asg.team = d.team || []; if (was) $('todoErr').hidden = true; drawTodos(); } else { asg.loaded = false; asg.failed = true; drawTodos(); } }).catch(function () { asg.loaded = false; asg.failed = true; drawTodos(); });
   }
   function asgPost(path, body) { return fetch(CHAT + '/api/dash/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }); }
   function assignTo(t, name) {

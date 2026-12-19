@@ -143,7 +143,7 @@
   }
   function refresh() {
     if (!tok()) return Promise.resolve();
-    return call(NOTIFY, '/api/notify/inbox?limit=50').then(function (d) {
+    return call(NOTIFY, '/api/notify/inbox?limit=50' + (/[?&]zz=1\b/.test(location.search) ? '&zz=1' : '')).then(function (d) {
       if (d._status === 200) { var all = (d.items || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }); S.items = S.showTest ? all : all.filter(function (i) { return !isTest(i); }); S.hiddenTest = all.length - S.items.length; S.unread = S.items.filter(function (i) { return !i.read; }).length; S.who = d.who || S.who; S.err = ''; }
       else { S.err = d._status === 401 ? 'Sign in with your own login to get notifications.' : ''; }
       badge(); if (S.focus && !S.focusDone && S.items.length) { S.focusDone = true; S.open = true; }   // opened from a phone alert: show the panel now
