@@ -368,7 +368,7 @@
        this week's agenda, Recent Activity. Time clock is left out on purpose. */
     if (d.jinfo) {
       var cl = String(d.jinfo.client || '').replace(/\s*\(to confirm\)/, '').split(/\s*(?:,| & | and )\s*/).filter(Boolean);
-      h += '<div class="psp-sec"><div class="sm-hd"><b>' + esc(one) + '</b><span class="sm-chip">Open</span></div>' + (d.jinfo.address ? '<div class="sm-addr">' + esc(d.jinfo.address) + '</div>' : '') + '<div class="sm-ppl"><div><h3>Clients</h3>' + (cl.map(av).join('') || '<span class="psp-muted">None yet</span>') + '</div><div><h3>Project Managers</h3>' + (d.jinfo.pm ? av(d.jinfo.pm) : '<span class="psp-muted">None yet</span>') + '</div></div></div>';
+      h += '<div class="psp-sec"><div class="sm-hd"><b>' + esc(one) + '</b><span class="sm-chip">Open</span></div>' + (d.jinfo.address ? '<div class="sm-addr">' + esc(d.jinfo.address) + '</div>' : '') + '<div class="sm-ppl"><div><h3>Clients</h3>' + (cl.map(av).join('') || '<span class="psp-muted">None yet</span>') + '</div><div><h3>Project Managers</h3>' + (d.jinfo.pm ? d.jinfo.pm.split(/\s*,\s*/).map(av).join('') : '<span class="psp-muted">None yet</span>') + '</div></div></div>';
     }
     if (SM) {
       SM.load(d.jobIds || []);

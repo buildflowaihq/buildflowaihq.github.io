@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612200200', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612200240', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -984,7 +984,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612200200";
+(function(){var BUILD="202612200240";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -1815,7 +1815,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     logs.sort(function (a, b) { return (Date.parse(String(b.at || '')) || Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.at || '')) || Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });   /* newest first by the time it was saved, so two logs on the same day sort right */
     var wi = DATA.wx && DATA.wx.time ? DATA.wx.time.indexOf(DATA.today) : -1, act = (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }).slice(0, 40).map(function (a) { return { date: a.date, text: a.text, jobName: nm(a.job) }; });
     var cnt = function (k) { return jid === 'all' ? null : (H[k] || []).length; };
-    var fl = (H.files || []).filter(function (f) { return !/^[_.]/.test(String(f.name || f.title || '')); }).slice().sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; }).slice(0, 3).map(function (f) { return { name: f.name || f.title || '', date: String(f.date || '').slice(0, 10), by: f.by || f.author || f.uploader || '' }; }), ms = phoneMsgs(ids), jinfo = J ? { address: J.address || '', client: J.client || '', pm: pmOf(J).name || '' } : null;
+    var fl = (H.files || []).filter(function (f) { return !/^[_.]/.test(String(f.name || f.title || '')); }).slice().sort(function (a, b) { return String(b.date || '') < String(a.date || '') ? -1 : 1; }).slice(0, 3).map(function (f) { return { name: f.name || f.title || '', date: String(f.date || '').slice(0, 10), by: f.by || f.author || f.uploader || '' }; }), ms = phoneMsgs(ids), jinfo = J ? { address: J.address || J.addr || '', client: J.client || '', pm: ((J.contacts || []).filter(function (c) { return /project (lead|manager)/i.test(c[0]); }).map(function (c) { return c[1]; }).filter(Boolean).join(', ')) || pmOf(J).name || '' } : null;
     var phTiles = []; ids.forEach(function (id) { (((DATA.history || {})[id] || {}).photos || []).slice(0, 9).forEach(function (x) { phTiles.push(x); }); });
     return { jobIds: ids, photoTiles: phTiles.slice(0, 9).map(function (x) { try { return photoTile(x); } catch (e) { return ''; } }).join(''), files: fl, msgs: ms, jinfo: jinfo, today: DATA.today, me: DATA.me && DATA.me.name, jobId: jid, jobName: J ? J.name : '', sched: sched, logs: logs.slice(0, 60), activity: act, feedRaw: (S.liveFeed || []).concat(DATA.activity || [], DATA.btActivity || []).filter(function (a) { return jid === 'all' || a.job === jid; }), wx: wi >= 0 ? { hi: DATA.wx.hi[wi], icon: icon(DATA.wx.code[wi]) } : null,
       counts: { logs: jid === 'all' ? logs.length : cnt('logs'), photos: cnt('photos'), files: cnt('files'), messages: cnt('messages'), selections: cnt('selections'), comments: cnt('comments') } };
@@ -2927,22 +2927,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612200200">
+<link rel="stylesheet" href="finance.css?v=202612200240">
 <script src="askmd.js?v=202612102330"></script>
 <script src="chathist.js?v=202612190500"></script>
-<script src="auth.js?v=202612200200"></script>
-<script src="bell.js?v=202612200200"></script>
-<script src="whatsnew.js?v=202612200200"></script>
+<script src="auth.js?v=202612200240"></script>
+<script src="bell.js?v=202612200240"></script>
+<script src="whatsnew.js?v=202612200240"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
 <script src="teamfeed.js?v=202612181300"></script>
 <script src="summary.js?v=202612191000"></script>
-<script src="phoneshell.js?v=202612200200"></script>
+<script src="phoneshell.js?v=202612200240"></script>
 <script src="phonemoney.js?v=202612172355"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612200200"></script>
-<script src="finance.js?v=202612200200"></script>
+<script src="entry-confirm.js?v=202612200240"></script>
+<script src="finance.js?v=202612200240"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
