@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612191900', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612192000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -3428,8 +3428,10 @@ window.dashJobMounted = function (el, job) {
             function paint() { var v = get(); bs.forEach(function (x) { var on = v === x[1]; x[0].style.outline = on ? '2px solid #D4AF37' : 'none'; x[0].style.fontWeight = on ? '700' : '400'; }); }
             w.paint = paint; paint(); return w;
           }
-          function toggles(host) {   // every photo needs an explicit choice (client can see / team only); nothing is preselected and nothing files by itself
+          function toggles(host) {   // SHARE PRE-CHECKED (Michael 12/19, same as the + Daily log form): every photo and the note start on "Client can see"; one tap on "Team only" changes it,
+            // and words like "team only" / "internal" / "don't share" start them all on Team only. Receipts and paperwork are still held back by the server whatever is ticked. Nothing files by itself.
             if (!canShow) return;
+            if (!toggles.preset) { toggles.preset = 1; var teamWords = /\b(team[\s-]*only|internal(?:ly)?|(?:don'?t|do not|not)\s+(?:share|show)|not\s+for\s+the\s+client|private)\b/i.test(what || ''); data.forEach(function (d) { if (d.client !== true && d.client !== false) d.client = !teamWords; }); if (what && !noteSet) { noteClient = !teamWords; noteSet = true; } }
             var ps = [], grid = document.createElement('div'); grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 2px';
             var all = document.createElement('div'); all.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#A9A79F';
             all.appendChild(document.createTextNode('All of them: '));
