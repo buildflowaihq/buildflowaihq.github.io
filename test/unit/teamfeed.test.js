@@ -161,6 +161,10 @@ const rows = [
   h = b.F.html('phone', 'all', legacy);
   assert.strictEqual((h.match(/Framing check/g) || []).length, 1, 'covered job: the daily log shows once (the record row), not again from the older line');
   assert.ok(!h.includes('Rough plumbing to 2026-12-28 (Sam)') && h.includes('Message sent: Hello (Mary Kovacs)') && h.includes('Note added: Check the beam (Framing)'), 'covered schedule line dropped; messages and older notes stay');
+  // 12/19: photo rows show small pictures, loaded through the app's own picture loader with the person's sign-in (no URL from the server)
+  b = boot({ ok: true, rows: [{ id: 'p1', type: 'log.files', group: 'log', actor: 'Pat Owner', action: 'added 2 photos to a daily log', detail: 'Framing check', job: 'zz-a', job_name: 'ZZ Job A', at: iso(5), link: { pg: 'logs', job: 'zz-a' }, thumbs: [{ id: 'ph1', name: 'a.jpg' }, { id: '../bad', name: 'x' }] }], people: ['Pat Owner'], groups: [['log', 'Daily logs']], money: false });
+  b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
+  for (const mode of ['phone', 'page']) { h = b.F.html(mode, 'all', []); assert.ok(h.includes('data-tsrc="https://chat.test/api/photo/view?job=zz-a&amp;id=ph1&amp;size=thumb"') && !h.includes('bad'), mode + ': a picture per photo id, an odd id is dropped'); }
   // static: no hard-coded actor word or platform name in the app's feed file
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(!/['"`]System['"`]/.test(code) && !/['"`]\(System\)['"`]/.test(code) && !/BuildFlowAI/.test(code), 'teamfeed.js has no literal "System" label and no hard-coded platform name');
