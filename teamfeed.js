@@ -15,7 +15,7 @@
   var GROUP_PHONE = { co: 'COs', po: 'POs', bill: 'Bills', inv: 'Invoices', sched: 'Schedule', todo: 'To-dos', files: 'Files', log: 'Daily logs' };
   /* A person's name on the phone pill: whole when short, else "Kyle S.", else the first word cut (the value stays the full name, so the filter is exact). */
   function shortName(n) { n = String(n || ''); if (n.length <= 9) return n; var w = n.split(/\s+/).filter(Boolean), f = w[0] || n; if (w.length > 1 && (f + ' ' + w[w.length - 1][0] + '.').length <= 9) return f + ' ' + w[w.length - 1][0] + '.'; return f.length <= 9 ? f : f.slice(0, 8) + '…'; }
-  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '', platform: '' };
+  var T = { cov: { logs: [], schedule: [] }, base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '', platform: '' };
   /* Who did it (Michael 12/18): the system and the platform's own people show as the company's platform name, which the server answers (GET /api/feed "platform",
      from the client setting platform_name). Never the word "System" and never a name written into this file; the avatar initials come from the same name. */
   function shownWho(a) { var t = String(a == null ? '' : a).trim(); return (!t || /^system$/i.test(t)) && T.platform ? T.platform : t; }
@@ -33,7 +33,7 @@
         if (!d || d.ok !== true) { T.err = (d && d.error) || 'unavailable'; return; }
         T.off = !!d.off; T.ok = !d.off; T.err = ''; T.platform = typeof d.platform === 'string' ? d.platform.trim() : '';
         T.rows = (d.rows || []).map(function (r) { r.actor = shownWho(r.actor); return r; });
-        T.people = (d.people || []).map(shownWho).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
+        T.people = (d.people || []).map(shownWho).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); T.cov = d.covered || { logs: [], schedule: [] }; T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
         if (T.onChange) { try { T.onChange(); } catch (e) { } }
       }).catch(function (e) { T.busy = false; T.err = String(e); });
   }
@@ -74,6 +74,7 @@
     var rows = T.rows.filter(function (r) { return (job === 'all' || r.job === job) && canOpen(r.link && r.link.pg); });
     var sched = rows.filter(function (r) { return r.group === 'sched'; });
     var old = (legacy || []).filter(function (a) { return a && a.text && (job === 'all' || a.job === job); }).map(legacyRow).filter(function (o) {
+      if (o.job && ((o.group === 'log' && !o.chip && T.cov.logs.indexOf(o.job) >= 0) || (o.group === 'sched' && T.cov.schedule.indexOf(o.job) >= 0))) return false;   /* 12/19: the server built this job's daily-log / schedule rows from the records themselves: the older line would show the same event twice */
       if (o.group !== 'sched') return true;   /* a schedule log line the feed already has as a typed row (same job, within 3 minutes) is shown once */
       var t = Date.parse(o.at); return !sched.some(function (r) { return r.job === o.job && Math.abs(Date.parse(r.at) - t) < 180000; });
     });
