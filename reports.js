@@ -6,7 +6,7 @@
   'use strict';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v) { return Number(v) || 0; };
-  var money = function (v) { var x = Math.round(n(v)); return (x < 0 ? '−$' : '$') + Math.abs(x).toLocaleString('en-US'); };
+  var money = function (v) { var x = Math.round(n(v)); return (x < 0 ? '-$' : '$') + Math.abs(x).toLocaleString('en-US'); };
   var pct = function (v) { return (Math.round(n(v) * 10) / 10) + '%'; };
   var CSS = '.brp{margin:0 0 20px;border:1.5px solid #FFC21A;border-radius:16px;padding:14px;background:linear-gradient(180deg,rgba(255,194,26,.10),transparent 80px),var(--card,#1c1c1a);max-width:100%;overflow-wrap:anywhere}.brp *{box-sizing:border-box}' +
     '.brp h2{margin:0;font-size:16px}.brp .bh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.brp .mi{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#FFC21A;color:#1A1300;font-size:13px;font-weight:700;margin-right:6px}' +
