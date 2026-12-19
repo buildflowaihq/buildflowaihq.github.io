@@ -5,8 +5,8 @@
 (function () {
   'use strict';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var money = function (v) { var n = Math.round((Number(v) || 0) * 100) / 100; return (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
-  var money2 = function (v) { var n = Math.round((Number(v) || 0) * 100) / 100; return (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var money = function (v) { var n = Math.round((Number(v) || 0) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
+  var money2 = function (v) { var n = Math.round((Number(v) || 0) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var fdate = function (s) { var m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
   var plain = function (t) { return /current software|^default$|^uncategor/i.test(String(t || '')) ? 'Uncoded' : t; };
   var CSS = '.bbc{margin-bottom:20px;border:1.5px solid #FFC21A;border-radius:16px;padding:14px 14px 12px;background:linear-gradient(180deg,rgba(255,194,26,.10),transparent 80px),var(--card,#1c1c1a);max-width:100%;overflow-wrap:anywhere}' +
