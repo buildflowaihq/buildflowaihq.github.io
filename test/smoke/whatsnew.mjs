@@ -14,12 +14,12 @@ async function run(role, vp, label) {
   await pg.evaluate(r => { window.__bfRole = r; }, role); await pg.reload(); await pg.waitForSelector('#wnBtn'); await pg.evaluate(r => { window.__bfRole = r; }, role);
   await pg.waitForTimeout(1500);
   const dot = await pg.$('#wnBtn .bd'); const next = await pg.evaluate(() => { const w = document.getElementById('wnBtn'), bl = document.getElementById('bellBtn'); return !bl || w.previousElementSibling === bl; });
-  const none = /^(pm|field)$/.test(role); await pg.click('#wnBtn'); await pg.waitForSelector(none ? '#wnPanel' : '#wnPanel .wi');
+  const none = false; await pg.click('#wnBtn'); await pg.waitForSelector('#wnPanel .wi');
   const n = (await pg.$$('#wnPanel .wi')).length; if (SHOTS) await pg.screenshot({ path: `${SHOTS}/whatsnew-${label}-${role}.png` });
   await pg.click('#wnPanel [data-x=close]'); const dot2 = await pg.$('#wnBtn .bd');
   console.log({ role, label, dotBefore: !!dot, entries: n, dotAfterClose: !!dot2, nextToBell: next });
-  const want = /^(pm|field)$/.test(role) ? 0 : 2;
-  if ((!dot && !none) || dot2 || !next || n !== want) { console.error('FAIL', role, label); bad++; }
+  const want = /^(pm|field)$/.test(role) ? 1 : 4;   // money entries are for owners/office only; the To-do entry is for everyone
+  if (!dot || dot2 || !next || n !== want) { console.error('FAIL', role, label); bad++; }
   await ctx.close();
 }
 await run('owner', { width: 1280, height: 800 }, 'desktop'); await run('owner', { width: 390, height: 844 }, 'phone'); await run('office', { width: 1280, height: 800 }, 'desktop'); await run('pm', { width: 1280, height: 800 }, 'desktop');
