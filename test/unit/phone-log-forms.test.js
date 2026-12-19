@@ -47,4 +47,8 @@ ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / titl
 
 // 12/19 coordinator: photos on a half-typed log survive a reload (IndexedDB), and are cleared after Publish.
 ok(/indexedDB\.open\('bf-logdraft'/.test(ps) && /idbFiles\.save\(logFiles\)/.test(ps) && /idbFiles\.save\(\[\]\)/.test(ps) && /idbFiles\.load\(/.test(ps), 'log photos are kept in the walk-away draft and cleared on Publish');
+
+// 12/19 round 5: links in a To-do title/note are tappable; the app's own link becomes Open; a photo-only desktop log is allowed.
+ok(/function linkify\(/.test(app) && /linkify\(esc\(scrubKeys\(t\.title\)\)\)/.test(app), 'To-do titles make web addresses tappable');
+ok(/pictures alone are a log/.test(app), 'desktop Daily Log card accepts photos with no notes, like the phone');
 process.exit(bad ? 1 : 0);
