@@ -15,7 +15,7 @@
   var GROUP_PHONE = { co: 'COs', po: 'POs', bill: 'Bills', inv: 'Invoices', sched: 'Schedule', todo: 'To-dos', files: 'Files', log: 'Daily logs' };
   /* A person's name on the phone pill: whole when short, else "Kyle S.", else the first word cut (the value stays the full name, so the filter is exact). */
   function shortName(n) { n = String(n || ''); if (n.length <= 9) return n; var w = n.split(/\s+/).filter(Boolean), f = w[0] || n; if (w.length > 1 && (f + ' ' + w[w.length - 1][0] + '.').length <= 9) return f + ' ' + w[w.length - 1][0] + '.'; return f.length <= 9 ? f : f.slice(0, 8) + '…'; }
-  var T = { base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '', platform: '' };
+  var T = { cov: { logs: [], schedule: [] }, base: '', key: '', rows: [], people: [], groups: [], money: false, ok: false, off: false, at: 0, busy: false, days: 30, person: '', types: {}, job: '', cur: [], onChange: null, err: '', tz: '', platform: '' };
   /* Who did it (Michael 12/18): the system and the platform's own people show as the company's platform name, which the server answers (GET /api/feed "platform",
      from the client setting platform_name). Never the word "System" and never a name written into this file; the avatar initials come from the same name. */
   function shownWho(a) { var t = String(a == null ? '' : a).trim(); return (!t || /^system$/i.test(t)) && T.platform ? T.platform : t; }
@@ -33,7 +33,7 @@
         if (!d || d.ok !== true) { T.err = (d && d.error) || 'unavailable'; return; }
         T.off = !!d.off; T.ok = !d.off; T.err = ''; T.platform = typeof d.platform === 'string' ? d.platform.trim() : '';
         T.rows = (d.rows || []).map(function (r) { r.actor = shownWho(r.actor); return r; });
-        T.people = (d.people || []).map(shownWho).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
+        T.people = (d.people || []).map(shownWho).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); T.cov = d.covered || { logs: [], schedule: [] }; T.groups = d.groups || []; T.money = !!d.money; T.tz = okZone(d.tz) ? d.tz : '';
         if (T.onChange) { try { T.onChange(); } catch (e) { } }
       }).catch(function (e) { T.busy = false; T.err = String(e); });
   }
@@ -74,6 +74,7 @@
     var rows = T.rows.filter(function (r) { return (job === 'all' || r.job === job) && canOpen(r.link && r.link.pg); });
     var sched = rows.filter(function (r) { return r.group === 'sched'; });
     var old = (legacy || []).filter(function (a) { return a && a.text && (job === 'all' || a.job === job); }).map(legacyRow).filter(function (o) {
+      if (o.job && ((o.group === 'log' && !o.chip && T.cov.logs.indexOf(o.job) >= 0) || (o.group === 'sched' && T.cov.schedule.indexOf(o.job) >= 0))) return false;   /* 12/19: the server built this job's daily-log / schedule rows from the records themselves: the older line would show the same event twice */
       if (o.group !== 'sched') return true;   /* a schedule log line the feed already has as a typed row (same job, within 3 minutes) is shown once */
       var t = Date.parse(o.at); return !sched.some(function (r) { return r.job === o.job && Math.abs(Date.parse(r.at) - t) < 180000; });
     });
@@ -114,6 +115,12 @@
     var short = mode === 'phone' || mode === 'phoneapp', pplS = short ? ppl.map(function (x) { return x[0] ? [x[0], shortName(x[1])] : x; }) : ppl, grpS = grp.map(function (g) { return short && GROUP_PHONE[g[0]] ? [g[0], GROUP_PHONE[g[0]]] : g; });
     return '<div class="tf-pills">' + sel('person', pplS, T.person, 'Performed by') + sel('type1', [['', 'All types']].concat(grpS), cur.length === 1 ? cur[0] : '', 'Type') + sel('days', short ? DAYS_PHONE : DAYS, T.days, 'Date range') + '</div>';
   }
+  /* A small picture under a daily-log / photo row (the old system shows one beside "added an attachment to a Daily Log"). The server sends plain photo ids only; each picture is
+     loaded with the person's own sign-in through the app's existing lazy picture loader (img[data-tsrc], GET /api/photo/view?size=thumb, which checks the person may open the job). */
+  function thumbsHtml(r) {
+    if (!r.thumbs || !r.thumbs.length || !T.base || !r.job) return '';
+    return '<span class="tf-th">' + r.thumbs.slice(0, 4).filter(function (x) { return x && /^[\w-]{1,80}$/.test(String(x.id || '')); }).map(function (x) { return '<span class="tf-ph"><img alt="' + esc(x.name || 'Photo') + '" data-tsrc="' + esc(T.base + '/api/photo/view?job=' + encodeURIComponent(r.job) + '&id=' + encodeURIComponent(x.id) + '&size=thumb') + '"></span>'; }).join('') + '</span>';
+  }
   function rowsHtml(mode, job, list, max) {
     T.cur = list.slice(0, max || 200);
     if (!T.cur.length) return mode === 'phone' ? '<div class="psp-card psp-muted">No activity for these filters.</div>' : '<section class="card dk-bt"><p class="dk-bt-e">No activity for these filters.</p></section>';
@@ -125,16 +132,17 @@
       var det = (r.detail ? esc(r.detail) : '') + amountPart(r);
       var chip = '<span class="' + (mode === 'phone' ? 'psp-chip' : 'dk-tag a') + ' tf-chip tf-' + esc(r.group) + '">' + esc(r.chip || CHIP[r.group] || 'Update') + '</span>';
       var open = r.link && r.link.pg ? ' role="button" tabindex="0" data-tf-open="' + i + '"' : '';
+      var th = thumbsHtml(r);
       var av = '<i class="dk-av">' + esc(initials(r.actor) || '·') + '</i>';
-      if (mode === 'phone') h += '<div class="psp-log tf-row"' + open + '><div class="tf-l">' + av + '<div>' + top + '<b>' + sentence(r) + '</b>' + (det ? '<p>' + det + '</p>' : '') + chip + '</div></div></div>';
-      else h += '<div class="dk-bt-a tf-row"' + open + '>' + av + '<div>' + top + '<b>' + sentence(r) + '</b>' + (det ? '<span class="tf-det">' + det + '</span>' : '') + chip + '</div></div>';
+      if (mode === 'phone') h += '<div class="psp-log tf-row"' + open + '><div class="tf-l">' + av + '<div>' + top + '<b>' + sentence(r) + '</b>' + (det ? '<p>' + det + '</p>' : '') + th + chip + '</div></div></div>';
+      else h += '<div class="dk-bt-a tf-row"' + open + '>' + av + '<div>' + top + '<b>' + sentence(r) + '</b>' + (det ? '<span class="tf-det">' + det + '</span>' : '') + th + chip + '</div></div>';
     });
     return h;
   }
 
   var CSS = '.tf-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}.tf-pills .tf-f{min-width:0}.tf-pills select{width:100%;text-overflow:ellipsis}.tf-f>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tf-side .tf-f>span{position:static;width:auto;height:auto;clip:auto}' +
     '.tf-pills select.ps-date{min-height:44px;border-radius:999px;font-size:14px;padding:0 10px}.tf-side .tf-f{margin:0 0 12px}.tf-types{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}.tf-lab{font-size:12px;color:var(--faint,#A9A79F);text-transform:uppercase;letter-spacing:.05em}' +
-    '.tf-row[data-tf-open]{cursor:pointer}.tf-row .tf-l{display:flex;gap:10px;align-items:flex-start}.psp-log.tf-row .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#262A2F;border:1px solid #33373D;color:#F1EEE6;font-style:normal;font-size:13px;font-weight:700}' +
+    '.tf-row[data-tf-open]{cursor:pointer}.tf-th{display:flex;gap:6px;margin:8px 0 2px}.tf-ph{display:block;width:72px;height:56px;border-radius:8px;overflow:hidden;background:#3a3d42}.tf-ph img{display:block;width:100%;height:100%;object-fit:cover}.tf-row .tf-l{display:flex;gap:10px;align-items:flex-start}.psp-log.tf-row .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#262A2F;border:1px solid #33373D;color:#F1EEE6;font-style:normal;font-size:13px;font-weight:700}' +
     '.tf-row small{display:block;font-size:12px;color:var(--muted,#A9A79F)}.tf-row b{display:block;font-weight:400}.tf-row .tf-who{font-weight:700}.tf-row .tf-det{display:block;font-size:13px;color:var(--muted,#A9A79F);margin-top:2px}.tf-row .tf-chip{display:inline-block;margin-top:6px}' +
     '.dash .dk-d .tf-page .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);font-style:normal;font-size:13px;font-weight:700}';
   function css() { if (document.getElementById('tf-css')) return; var s = document.createElement('style'); s.id = 'tf-css'; s.textContent = CSS; document.head.appendChild(s); }
