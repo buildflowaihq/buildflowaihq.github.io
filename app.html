@@ -3895,7 +3895,16 @@ window.dashJobMounted = function (el, job) {
     send: function (v, c, photos) {
       var notes = String(v.notes || '').trim(); if (!notes && photos && photos.length) { v = Object.assign({}, v, { notes: String(v.title || '').trim() || 'Photos' }); notes = v.notes; }   /* like the phone form: pictures alone are a log */
       if (!notes) return Promise.reject(new Error('Write what happened on site, or add a photo.'));
-      var sendLog = this.sendLog; if (photos && photos.length && c && c.job) return sendLog(v, c).then(function (m) { var zz0 = /[?&]zz=1\b/.test(location.search); return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: '', title: String(v.title || '').trim(), caption_client: false, zz: zz0, photos: photos }) }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) { return m + (f && f.ok ? ' ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' filed (team only).' : ' The photos did not file.'); }); });
+      var sendLog = this.sendLog;
+      if (photos && photos.length && c && c.job) {   /* ONE call makes ONE log with its photos (the photo route writes the log); a separate log call as well would make two */
+        if (v.share === 'client') return Promise.reject(new Error('Photos are team only for now. Untick Client can see, or remove the photos. Nothing was saved.'));
+        var zz0 = /[?&]zz=1\b/.test(location.search);
+        return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: notes, title: String(v.title || '').trim(), caption_client: false, zz: zz0, photos: photos }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
+            if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
+            return 'Posted the daily log on ' + (c.jobName || c.job) + ' with ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' (team only).';
+          });
+      }
       return sendLog(v, c);
     },
     sendLog: function (v, c) {
