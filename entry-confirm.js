@@ -281,7 +281,6 @@
       var h = '<div class="bfc-top"><b>' + esc(card.jobName || card.job || '') + '</b> › <span>' + esc(area) + '</span></div>' +
         '<div class="bfc-ttl"><h3>' + esc((T.titleFor && T.titleFor(card)) || tc.title || T.title || (T.verb === 'Move' ? 'Move ' : T.verb === 'Record' ? '' : 'New ') + noun) + '</h3><span class="bfc-pill' + (hi.hold ? ' hold' : '') + '">' + (hi.hold ? 'Draft · not sent' : (T.pillFor && T.pillFor(card)) || 'Draft · nothing saved yet') + '</span>' + (ed ? '<span class="edm">' + ed + ' edited</span>' : '') + '</div>';
       if (T.clientTab) h += '<div class="bfc-tabs"><button data-t="details" class="' + (tab === 'details' ? 'on' : '') + '">Details</button><button data-t="client" class="' + (tab === 'client' ? 'on' : '') + '">' + (card.type === 'email' || card.type === 'message' ? 'Email preview' : 'What they see') + '</button></div>';
-=======
       h += '<div class="bfc-body">';
       if (tab === 'client' && T.clientRaw) {
         var b = cfg.brand || {};
