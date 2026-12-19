@@ -13,7 +13,7 @@
 .bf-approved,.bf-paid,.bf-ready-for-payment{background:var(--accent-bg,#2B3320)!important;color:var(--accent,#B4EE3A)!important}
 .bf-overdue,.bf-declined,.bf-void{background:var(--coral-bg,#3A2523)!important;color:#F6B3AA!important}
 .bf-draft{background:var(--amber-bg,#352D1C)!important;color:var(--amber,#E9B95A)!important}
-.bf-payment-pending,.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
+.bf-payment-pending,.bf-waiting-on-client,.bf-sent,.bf-viewed,.bf-partially-paid,.bf-billed,.bf-waiting{background:var(--blue-bg,#1D2836)!important;color:var(--blue,#8DB8F2)!important}
 html.bf-lock,html.bf-lock body{overflow:hidden}
 .bf-modal{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:3vh 12px;overflow:auto;color:#F1EEE6;font:400 15px/1.45 "Outfit",-apple-system,system-ui,sans-serif;
   --card:#1F2226;--card2:#262A2F;--line:#33373D;--line2:#2A2E33;--ink:#F1EEE6;--muted:#A9A79F;--faint:#7A786F;--accent:#B4EE3A;--accent-bg:#2B3320;--coral-bg:#3A2523;--amber:#E9B95A;--amber-bg:#352D1C;--blue:#8DB8F2;--blue-bg:#1D2836}
@@ -27,6 +27,7 @@ html.bf-lock,html.bf-lock body{overflow:hidden}
 .bf-form label{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:10px 0 0;flex:1 1 180px}
 .bf-form input,.bf-form select,.bf-form textarea,.bf-lines input,.bf-lines select{width:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink);font:inherit;font-size:14px;font-weight:400;letter-spacing:0}
 .bf-form input:disabled,.bf-form textarea:disabled,.bf-form select:disabled,.bf-lines input:disabled,.bf-lines select:disabled{opacity:.7}
+.bf-bpm{width:auto;max-width:130px;margin:0 4px 0 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink);font:inherit;font-size:14px}
 .bf-form .bf-chk{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:26px}.bf-form .bf-chk input{width:auto;margin:0}
 .bf-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
 .bf-inline{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bf-inline input{width:auto;flex:1 1 130px;margin:0}
@@ -121,3 +122,9 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 .bf-review .mt dd{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:600px){.bf-review .mt{grid-template-columns:1fr;gap:2px 0}.bf-review .mt dt{margin-top:8px;font-size:12px}}
 .bf-lines select[data-l$=":cost_code"]{min-width:230px}
+.bf-ref { display: block; font-size: 11px; color: var(--muted, #6b7280); margin-top: 2px; }
+.bf-lines select[data-l$=":cost_type"]{min-width:128px}
+.bf-lines td.q input[data-l$=":unit_cost"]{min-width:96px}
+.bf-lines .q{width:104px}
+.bf-form .bf-chk input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;margin:0}
+body.ps-on #dash .bf-chk input[type=checkbox]{min-height:0;height:22px;padding:0}
