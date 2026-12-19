@@ -26,3 +26,8 @@ test('no raw store(HKEY, ... hist) write that skips the filter', () => {
   const raw = app.split('\n').filter((l) => /store\(HKEY, JSON\.stringify\(hist\.slice/.test(l) && !/realOnly\(hist\)/.test(l) && !/hist = realOnly\(/.test(l));
   assert.deepStrictEqual(raw, []);
 });
+test('practice view sends ?zz=1 to the team, assign and Bell calls (engine hides test data otherwise, 12/19)', () => {
+  const bell = fs.readFileSync(path.join(__dirname, '../../bell.js'), 'utf8');
+  assert.match(bell, /notify\/inbox\?limit=50' \+ \(\/\[\?&\]zz=1/);
+  for (const r of ["'/api/dash/todo-team'", "'/api/auth/users'"]) assert.ok(app.split(r).slice(1).every((x) => /^ \+ \(\/\[\?&\]zz=1/.test(x)), r + ' calls must pass zz=1 in practice mode');
+});
