@@ -356,6 +356,10 @@
       var last = '';
       return h + d.activity.map(function (a) { var dd = a.date && a.date !== last ? '<div class="psp-day">' + esc(a.date) + '</div>' : ''; last = a.date || last; return dd + '<div class="psp-log"><span>' + (a.jobName && !d.jobName ? '<b>' + esc(a.jobName) + '</b> ' : '') + esc(a.text) + '</span></div>'; }).join('');
     }
+    return h + summaryBody(d);
+  }
+  function summaryBody(d) {   /* the Summary itself, also drawn by the Home page in app.html so the phone has one Summary, not two */
+    var h = '';
     var pg = pages(), c = d.counts || {}, n = function (v) { return v == null ? '' : String(v); };
     var card = function (title, body, link, act) { return '<div class="psp-sec"><b>' + esc(title) + '</b>' + body + (link ? '<button type="button" class="psp-lnk" data-ps-act="' + esc(act) + '">' + esc(link) + '</button>' : '') + '</div>'; };
     var one = d.jobName ? d.jobName : '';
@@ -365,7 +369,7 @@
     if (d.jinfo) {
       var cl = String(d.jinfo.client || '').replace(/\s*\(to confirm\)/, '').split(/\s*(?:,| & | and )\s*/).filter(Boolean);
       h += '<div class="psp-sec"><div class="sm-hd"><b>' + esc(one) + '</b><span class="sm-chip">Open</span></div>' + (d.jinfo.address ? '<div class="sm-addr">' + esc(d.jinfo.address) + '</div>' : '') + '<div class="sm-ppl"><div><h3>Clients</h3>' + (cl.map(av).join('') || '<span class="psp-muted">None yet</span>') + '</div><div><h3>Project Managers</h3>' + (d.jinfo.pm ? av(d.jinfo.pm) : '<span class="psp-muted">None yet</span>') + '</div></div></div>';
-    } else h += card('Current Job', '<div class="psp-muted" style="margin-top:6px">Pick a single job to see its details.</div>', 'Pick a job', 'sheet:job');
+    }
     if (SM) {
       SM.load(d.jobIds || []);
       h += SM.dueHtml(d.jobIds || [], null, { inv: 'pg:finv', bills: 'pg:fbills' });
@@ -751,7 +755,7 @@
   function onClick(e) {
     var t = e.target; if (!t.closest) return;
     setTimeout(sync, 250);
-    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,.bf-modal,.dk-mc')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
+    var b = t.closest('[data-ps-act]'); if (b && t.closest('#psPage,#psSheet,.bf-modal,.dk-mc,#dash .psp-sec')) { e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-ps-act')); return; }
     if (t.id === 'psSw') { if (t.checked) { sess(KEY, null); store(KEY, '1'); } else sess(KEY, '0'); setTimeout(apply, 50); return; }
     if (t.closest('#psJob')) { e.preventDefault(); openSheet('job'); return; }
     if (t.closest('#psMic')) { e.preventDefault(); act('mic'); return; }
@@ -847,6 +851,6 @@
   document.addEventListener('click', function (e) { if (!on) return; var b = e.target && e.target.closest && e.target.closest('[data-pg="sched"]'); if (!b || b.closest('#psRoot')) return; e.preventDefault(); e.stopPropagation(); setView('sched'); }, true);
   (function wrapGo() { var n = 0, t = setInterval(function () { if (window.dashGoPage && !window.dashGoPage.__ps) { var o = window.dashGoPage; window.dashGoPage = function (pg) { if (on && /^f(est|po|bills|bud|inv|pay|bids)$/.test(pg)) store('bf-lastfin', pg); if (on && pg === 'sched') { setView('sched'); return; } return o.apply(this, arguments); }; window.dashGoPage.__ps = 1; clearInterval(t); } else if (++n > 80) clearInterval(t); }, 250); })();
   document.addEventListener('focusin', function (e) { var el = e.target; if (!on || !el || !/^(INPUT|TEXTAREA)$/.test(el.tagName) || !el.closest('#psSheet,#psPage')) return; [300, 650].forEach(function (ms) { setTimeout(function () { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, ms); }); });
-  window.bfPhoneShell = { apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
+  window.bfPhoneShell = { summaryBody: function () { var d = data(); return d ? summaryBody(d) : ''; }, apply: apply, enabled: function () { return on; }, see: function (job, page, id) { if (job && window.dashSetJob) window.dashSetJob(job); if (page === 'sched' && id) { setView('sched'); var n = 0, t = setInterval(function () { n++; var d = data(), it = d && (d.sched || []).filter(function (e) { return e.id === id; })[0]; if (it) { clearInterval(t); mv = it; cdProp = null; cdBusy = ''; cdDate = ''; openSheet('item', true); } else if (n > 30) clearInterval(t); }, 200); return; } if (page === 'sched' || page === 'logs') setView(page); else if (page === 'todo') act('todo'); else dashTo(page); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
