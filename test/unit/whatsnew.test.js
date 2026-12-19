@@ -19,6 +19,7 @@ assert.ok(/role unknown = hide/.test(src), 'role unknown fails closed');
 assert.ok(!/portal/i.test(src), 'staff app only');
 assert.ok(/body\.ps-form #wnBtn/.test(src), 'hidden under the phone flow ps-form class too');
 assert.ok(/html\.bf-lock body\.ps-on #bellBtn[^']*#wnBtn[^']*visibility:hidden/.test(src) && /#dash \.dk-mc/.test(src) && /#psSheet\.open/.test(src), 'phone: bell and megaphone step away while a form or sheet is open (real iPhone 12/19)');
+assert.ok(/function phoneForm/.test(src) && /dashGoPage\(m\[0\]\)/.test(src) && /data-bf-new/.test(src), 'phone: Start buttons open the form in place through the job page, never the Ask tab');
 new Function(src);   // must parse
 const app = fs.readFileSync(path.join(__dirname, '../../app.html'), 'utf8');
 assert.ok(/whatsnew\.js/.test(app), 'app loads it');

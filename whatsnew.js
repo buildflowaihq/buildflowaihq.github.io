@@ -5,6 +5,19 @@
   function tok() { var k = new URLSearchParams(location.search).get('k'); try { return k || localStorage.getItem('abf_k') || ''; } catch (e) { return k || ''; } }
   function seenCall(method, body) { return fetch(CHAT + '/api/auth/whatsnew-seen', { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Phone flow: open the form where the phone shell opens it for the + sheet: the job's own page, then that page's New button (in place, never on the Ask tab).
+  function phoneForm(k) {
+    if (!document.body.classList.contains('ps-on') || !(window.bfPhoneShell && window.bfPhoneShell.enabled && window.bfPhoneShell.enabled()) || !window.dashGoPage) return false;
+    var m = { po: ['fpo', 'po'], changeorder: ['co', 'co'], invoice: ['finv', 'inv'] }[k]; if (!m) return false;
+    window.dashGoPage(m[0]);
+    var n = 0, asked = false, t = setInterval(function () {
+      n++; var b = document.querySelector('#dash [data-bf-new="' + m[1] + '"]');
+      if (b) { clearInterval(t); b.click(); return; }
+      if (n === 6 && !asked) { asked = true; var pill = document.querySelector('#psTop .ps-job'); if (pill) pill.click(); }   // all jobs: ask which job first, like the + sheet does; the form opens once one is picked
+      if (n > 300 || (window.dashPage && window.dashPage() !== m[0])) clearInterval(t);
+    }, 300);
+    return true;
+  }
   function role() { return String(window.__bfRole || '').toLowerCase(); }
   function local() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
   function seen() { return S.ids || local(); }   // the person's server list once it answered; this device's copy only until then
@@ -50,7 +63,7 @@
     if (x === 'close') return close();
     if (x === 'go') {
       var g = (S.items[+b.getAttribute('data-i')] || {}).go || {}; close();
-      try { if (g.form && window.bfOpenForm) { var ji = window.bfJobInfo && window.bfJobInfo(); window.bfOpenForm(g.form, ji ? ji.id : '', ji ? ji.name : ''); } else if (g.tab && document.getElementById(g.tab)) document.getElementById(g.tab).click(); } catch (_) {}   // opens the blank form in place, the same as the + menu; Ask BF only opens from its own tab
+      try { if (g.form && phoneForm(g.form)) { /* phone flow: opened in place through the + sheet */ } else if (g.form && window.bfOpenForm) { var ji = window.bfJobInfo && window.bfJobInfo(); window.bfOpenForm(g.form, ji ? ji.id : '', ji ? ji.name : ''); } else if (g.tab && document.getElementById(g.tab)) document.getElementById(g.tab).click(); } catch (_) {}   // opens the blank form in place, the same as the + menu; Ask BF only opens from its own tab
     }
   }
   function open() { S.open = true; draw(); }
