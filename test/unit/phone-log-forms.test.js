@@ -27,4 +27,17 @@ ok(/id = 'psToast'/.test(ps) && !/dash-toast/.test(ps), 'phone saves show one cl
 ok(/ps-form/.test(ps) && /\.app>\.top \*\{display:none/.test(ps), 'header icons hidden while a form is open');
 ok(/timeZone: S\.tz/.test(app) && /bfTz/.test(ps), 'log date and time use the company time zone');
 ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / title / Publish) stays pinned while typing');
+
+// iPhone repeat 12/19: a receipt photo is never filed as a site photo/log from the phone receipt path; a reload mid-log reopens the draft.
+{ const i = app.indexOf('window.bfPhoneReceipt = function'), blk = app.slice(i, app.indexOf('window.bfPhoneSave', i));
+  ok(i > 0 && !/bfPhoneSave\(/.test(blk) && !/Site photos/.test(blk), 'phone receipt path never saves a daily log');
+  ok(!/notes:\s*'Site photos'/.test(app), 'no code files a "Site photos" log');
+  ok(/bf-logopen/.test(ps) && /setView\('compose'\)/.test(ps), 'log form reopens after a reload'); }
+
+// Michael 12/19: same names on desktop and phone; no Site Note card or Note chip anywhere.
+{ const ec = fs.readFileSync(__dirname + '/../../entry-confirm.js', 'utf8');
+  ok(!/Site Note|Add site note/.test(ec), 'no Site Note card in the Ask BF confirm cards');
+  ok(/confirm: 'Publish'/.test(ec) && /l: 'Client can see'/.test(ec) && !/Post log|Who sees it/.test(ec), 'desktop Daily Log card says Publish + Client can see, like the phone');
+  ok(!/say\('Daily log'/.test(app) && />\+ Daily Log</.test(app) && !/>\+ Log</.test(app), 'desktop chips say Daily Log, not Log or Note');
+  ok(!/\/api\/dash\/notes/.test(app), 'the app no longer posts a site note'); }
 process.exit(bad ? 1 : 0);

@@ -468,7 +468,7 @@
 .dash .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
 .dash .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:20px}
 .dash .ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
+html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{top:0 !important;bottom:auto !important;pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
 .dash .dk-tabs{align-items:flex-start}.dash .dk-tabs>*{flex:0 0 auto;white-space:nowrap}   /* tab chips stay one line; a long note beside them never stretches the whole row (blank band on phone Messages) */
 .dash h2{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
 .dash .link{font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;cursor:pointer;padding:0;text-decoration:none}
@@ -1060,7 +1060,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var rows = groups[S.tab].map(function (a) {
       return '<li class="dk-act" role="button" tabindex="0" data-actopen="' + DATA.actions.indexOf(a) + '" aria-label="Open task: ' + esc(a.text) + '"><div><b>' + esc(a.text) + '</b><div class="dk-m">' + (S.view === 'all' ? tag(a.job) + ' · ' : '') + '<span class="' + (a.due === 'over' ? 'late' : '') + '">' + esc(a.when) + '</span></div></div><span class="dk-who">' + esc(a.who) + ' <em class="dk-actgo" aria-hidden="true">›</em></span></li>';
     }).join('') || '<li><p class="dk-empty">Nothing here.</p></li>';
-    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Tasks') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul></section>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Tasks') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul>' + (title === 'Needs you' ? '<p class="dk-empty" id="dkTodoN" hidden style="margin:6px 0 0"><button class="link" data-todo type="button"></button></p>' : '') + '</section>';
   }
 
   function scheduleHtml(items, days, title, noLater) {
@@ -1079,7 +1079,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var later = items.filter(function (e) { return e.date > new Date(start.getTime() + (days - 1) * 864e5).toISOString().slice(0, 10); });
     if (later.length && !noLater) h += '<li><div class="dk-d"><b>Later</b></div><div>' + later.map(function (e) { return '<div class="ev ' + (e.auto ? 'auto' : e.bt ? 'btv' : '') + '"><span class="dk-t">' + dayName(e.date, { month: 'short', day: 'numeric' }) + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></div>'; }).join('') + '</div></li>';
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Schedule') + '</h2>' + (title ? '' : '<button class="link" data-add>+ Add a date</button>') + '</div>' +
-      '<form class="addd" id="dash-addd" hidden><input name="title" placeholder="What is it? e.g. Tile delivery" aria-label="What" required><input name="date" type="date" aria-label="Date" required><input name="time" type="time" aria-label="Time (optional)"><button type="submit">Save</button><button type="button" data-addx>Cancel</button><p class="dk-err" id="dash-adderr" hidden></p></form><ul class="ag">' + h + '</ul><div class="lg"><span><i class="s"></i>KDB Schedule</span><span><i class="a"></i>Dates BuildFlow found in contracts and emails</span>' + (DATA.btSchedule ? '<span><i class="b"></i>Job schedule</span>' : '') + '</div><p class="dk-src">' + (S.live === false ? 'Couldn’t reach the KDB Schedule calendar just now. Showing saved dates.' : S.live ? 'Live from the KDB Schedule Google calendar. Changes there show here.' : 'Loading the KDB Schedule calendar…') + '</p></section>';
+      '<form class="addd" id="dash-addd" hidden><input name="title" placeholder="What is it? e.g. Tile delivery" aria-label="What" required><input name="date" type="date" aria-label="Date" required><input name="time" type="time" aria-label="Time (optional)"><button type="submit">Save</button><button type="button" data-addx>Cancel</button><p class="dk-err" id="dash-adderr" hidden></p></form><ul class="ag">' + h + '</ul><div class="lg"><span><i class="s"></i>KDB Schedule</span><span><i class="a"></i>Dates BuildFlow found in contracts and emails</span>' + (DATA.btSchedule ? '<span><i class="b"></i>Job schedule</span>' : '') + '</div><p class="dk-src">' + (S.live === 'practice' ? 'Practice copy: the live KDB calendar is not connected here.' : S.live === false ? 'Couldn’t reach the KDB Schedule calendar just now. Showing saved dates.' : S.live ? 'Live from the KDB Schedule Google calendar. Changes there show here.' : 'Loading the KDB Schedule calendar…') + '</p></section>';
   }
 
   function glanceHtml(title) {
@@ -1709,7 +1709,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     if (S.ro || S.view === 'list') return '';
     var j = (S.view !== 'all') && job(S.view), jn = j ? j.name : '';
     var say = function (l, t) { return '<button type="button" data-say="' + esc(t) + '">' + l + '</button>'; };
-    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('To-do', 'Add a to-do on ' + jn + ': ') + say('Daily log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('To-do', 'Add a to-do: ') + say('Daily log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
+    var m = S.fab ? '<div class="dk-fabm">' + (j ? say('To-do', 'Add a to-do on ' + jn + ': ') + say('Daily Log', 'Add a daily log to ' + jn + ': ') + (noMoney() ? '' : say('Change order', 'Change order on ' + jn + ': ')) + say('Message', 'Email ' + j.client.split(/ & | /)[0] + ' about ' + jn + ': ') : say('To-do', 'Add a to-do: ') + say('Daily Log', 'Add a daily log: ') + (noMoney() ? '' : say('Change order', 'Change order: ')) + say('Message', 'Email ')) + '<button type="button" data-billrcpt="1">Bill or receipt</button><button type="button" data-rec="1">Record</button></div>' : '';
     return '<div class="dk-fabw">' + m + '<button type="button" class="dk-fab" data-fab="1" aria-label="Quick actions" aria-expanded="' + !!S.fab + '">' + (S.fab ? '×' : '+') + '</button></div>';
   }
   // The menu groups this person may open, in Buildertrend order. Shared by the desktop/mobile menu and the phone shell (phoneshell.js).
@@ -1820,7 +1820,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function jobHead(j) {
     var v = j.id, first = j.client.split(/ & | /)[0], jn = j.name;
     return '<div class="dk-top dk-jobtop"><div><h1><span class="dk-dot" style="background:' + j.color + '"></span><span class="dk-nm">' + esc(j.name) + '</span> <span class="stage ' + (j.build ? 'build' : '') + '">' + esc(j.stage) + '</span></h1><p>' + esc(j.client) + ' · ' + esc(j.city) + peopleLine(j) + '</p>' +
-        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
+        '<div class="dk-acts dk-qa"><button type="button" class="dk-chip" data-say="Email ' + esc(first) + ' about ' + esc(jn) + ': ">' + SVG.msg + 'Message ' + esc(first) + '</button>' + (S.lead ? '<button type="button" class="dk-chip" data-bfview="' + esc(j.name) + '" title="See the client portal as the client sees it (read-only, nothing is sent)">View as client</button>' : '') + (noMoney() ? '' : '<button type="button" class="dk-chip" data-say="Change order on ' + esc(j.name) + ': ">Change order</button>') + '' + (isField() || isSub() || S.ro || document.body.classList.contains('ps-on') ? '' : '<span id="dash-budget" style="display:contents"></span>') + (S.lead ? '<button type="button" class="dk-chip" data-act="meet" data-job="' + j.id + '">' + SVG.cam + 'Web meeting</button>' : '') + '' + '<a class="dk-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(j.addr) + '">' + SVG.pin + 'Directions</a>' + '<button type="button" class="dk-chip" data-say="Add a daily log to ' + esc(j.name) + ': ">+ Daily Log</button>' + (S.contract ? '<button type="button" class="dk-chip" data-act="contract" data-job="' + j.id + '">' + SVG.doc + 'Contract: send to client</button>' : '') + '</div></div>' + wxHtml() + '</div>';
   }
   function allHead(t, sub) { return '<div class="dk-top"><div><h1>' + t + '</h1><p>' + sub + '</p>' + (S.lead ? '<div class="dk-acts"><button class="dk-chip" data-act="meet" data-job="">' + SVG.cam + 'Web meeting</button></div>' : '') + '</div>' + wxHtml() + '</div>'; }
   function curJobCard(j) {
@@ -2626,7 +2626,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         DATA.schedule = evs.concat(hol).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
         S.live = true; mergeSched(); render();
       })
-      .catch(function () { S.live = false; render(); });
+      .catch(function () { S.live = /^stg-|localhost|127\.0\.0\.1/.test(location.hostname) ? 'practice' : false; render(); });   /* practice copy: the live calendar does not know practice sign-ins, so say so instead of showing the real-outage line */
   }
   // Weather follows what you're looking at: the company area on Summary, the job's own address on a job.
   var WX = {};
@@ -3313,7 +3313,7 @@ window.dashJobMounted = function (el, job) {
           var ex = r[0], data = r[1], g0 = ex.filter(function (e) { return e.lat != null; })[0] || {}, reads = [];
           var guess = fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).catch(function () { return {}; });
           var chain = data.slice(0, 6).reduce(function (c, d) {
-            return c.then(function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); kept = reads.length; }); });
+            return c.then(function () { var rd = function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }); }; /* one quiet retry on a dropped connection (Safari says "Load failed") */ return rd().catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(rd); }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); kept = reads.length; }); });
           }, Promise.resolve());
           return Promise.all([chain, guess]).then(function (z) { choose(reads, z[1] || {}); });
         }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
@@ -3936,18 +3936,8 @@ window.dashJobMounted = function (el, job) {
         });
     }
   };
-  ACT.sitenote = {   // site note pop-up: a real note on the job's Site Notes page (tickable by the team)
-    send: function (v, c) {
-      var text = String(v.text || '').trim(); if (!text) return Promise.reject(new Error('Write the note.'));
-      var d = new Date(); var date = d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-      return fetch(CHAT + '/api/dash/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, notes: [{ text: text, detail: String(v.detail || '').trim(), trade: String(v.trade || '').trim(), audience: v.audience === 'sub' ? 'sub' : 'internal', date: date, source: 'Ask BF' }] }) })
-        .then(function (r) { return r.json(); }).then(function (r) {
-          if (r.error) throw new Error(r.error === 'Not allowed.' ? 'Your login can\u2019t add a site note on this job. Nothing was saved.' : r.error);
-          var n = 0; Object.keys(r.added || {}).forEach(function (k) { n += r.added[k]; });
-          return n ? 'Added the site note on ' + (c.jobName || c.job) + (v.audience === 'sub' ? ' (for a sub or trade).' : ' (team only).') : 'That exact note is already on ' + (c.jobName || c.job) + '. Nothing was added.';
-        });
-    }
-  };
+  // Site notes are gone (Michael 12/18): a stray old "site note" card files a Daily Log instead.
+  ACT.sitenote = { send: function (v, c) { var t = String(v.text || '').trim(); if (!t) return Promise.reject(new Error('Write what happened on site.')); return ACT.dailylog.send({ notes: t + (v.detail ? '\n' + String(v.detail).trim() : ''), share: 'internal' }, c); } };
   ACT.budget = {   // budget edit pop-up (owner only): the server refuses anyone else
     send: function (v, c) {
       var amt = Number(v.amount), nc = String(v.newcode || '').trim(), code = nc || v.code; if (!code || !(amt >= 0) || v.amount === '') return Promise.reject(new Error('Pick the budget line (or type a new one) and add the new budget.'));
@@ -4041,7 +4031,8 @@ window.bfReceiptRole = function () { return receiptRole(); };
 /* phone + > Bill or Receipt for logins that see no money (field crew): photo first, then this same receipt flow in place (no trip to Ask BF). box = the element to draw in; onDone(text) when finished. */
 window.bfPhoneReceipt = function (files, box, onDone) {
   var ai = { text: '' }, ji = window.bfJobInfo ? window.bfJobInfo() : null;
-  var siteFlow = function () { return ji && ji.id ? window.bfPhoneSave('dailylog', { notes: 'Site photos', share: 'internal' }, { job: ji.id, jobName: ji.name }, files).then(function (t) { ai.text = t; }) : Promise.resolve().then(function () { ai.text = 'Pick a job first, then add the photos from + Photos or files.'; }); };
+  // A receipt photo is never filed as a site photo or a log from this path (receipt privacy rule). If it does not read as a receipt, nothing is saved; site photos come only from + Photos or files.
+  var siteFlow = function () { return Promise.resolve().then(function () { ai.text = 'That did not read as a receipt, so nothing was saved. To add site photos, use + Photos or files.'; }); };
   return receiptFlow(files, '', { text: box }, ai, siteFlow).then(function () { if (ai.text) { box.textContent = ai.text; } if (onDone) onDone(ai.text); });
 };
 window.bfPhoneSave = function (type, v, c, files) {
@@ -4311,7 +4302,7 @@ window.bfPhoneSave = function (type, v, c, files) {
       rb.appendChild(rchg); rb.appendChild(rund); return;
     }
     if (c.type === 'saved') {   // Saved right away (Michael 12/17): one row per thing Ask BF already saved, each with Undo and Edit (Edit opens it on its own screen). Nothing here needs a tap to keep it.
-      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Note', 'notes'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
+      var SV = { dailylog: ['Daily log', 'logs'], sitenote: ['Daily log', 'logs'], changeorder: ['Change order draft', 'co'], todo: ['To-do', 'todo'] };
       var sh = document.createElement('div'); sh.className = 'h'; sh.textContent = '✓ Saved'; cbox.appendChild(sh);
       msg.savedGone = msg.savedGone || {};
       (c.items || []).forEach(function (it) {
@@ -4860,19 +4851,21 @@ window.bfPhoneSave = function (type, v, c, files) {
     var out = $('todoList'); out.innerHTML = '';
     function sec(label) { var h = document.createElement('p'); h.className = 'sec'; h.textContent = label; out.appendChild(h); }
     function isMoneyTodo(t) { return /\b(bills?|invoices?|change orders?|co-\d+|purchase orders?|po-\d+|payments?|draws?|lien waivers?|zelle|receipts?|estimate)\b|\$\s?\d/i.test(String(t.title || '') + ' ' + String(t.detail || '')); }   // money to-dos wear the same gold as money alerts
+    // A system To-do ends with its app link as raw text. Hide the address and give the card an Open button instead.
+    function stripLinks(d) { var urls = []; var text = String(d || '').replace(/(?:\b(?:Open it|Open|Link|Here)[^\n:]{0,30}:\s*)?https?:\/\/[^\s<>"')]+/gi, function (m) { var u = m.match(/https?:\/\/[^\s<>"')]+/i)[0].replace(/[.,;]+$/, ''); urls.push(u); return ''; }).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); return { text: text, urls: urls }; }
     function card(t) {
       var c = document.createElement('div'); c.className = 'item' + (t.urgent ? ' urgent' : '') + (t.status === 'ask' ? ' ask' : '') + (isMoneyTodo(t) ? ' money' : '');
       var meta = [todoJobName(t.job), (admin || team) ? t.person : '', copyOf(t) ? 'for ' + copyOf(t) : '', assignedBy(t) ? 'from ' + assignedBy(t) : '', sentBackBy(t) ? 'sent back by ' + sentBackBy(t) : '', createdLine(t)].filter(Boolean).join(' · ');
       c.setAttribute('data-tid', t.id || '');
       c.innerHTML = '<div class="t">' + (isMoneyTodo(t) ? '<span class="mi" title="Money" aria-label="Money">$</span>' : '') + esc(scrubKeys(t.title)) + '</div><div class="meta">' + esc(meta) + '</div>' +
-        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(t.detail))) + '</div>' : '') +
+        (t.detail && !parseDecision(t.detail) ? '<div class="d">' + planLinks(esc(scrubKeys(stripLinks(t.detail).text))) + '</div>' : '') +
         (t.auto ? '<div class="auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>' + esc(t.auto) + '</span></div>' : '') +
         (t.status === 'ask' ? '<div class="q">' + esc(t.note || 'Did this get done?') + '</div>' : '');
       [].forEach.call(c.querySelectorAll('a.plink'), function (l) { l.onclick = function (ev) { ev.preventDefault(); openPlanFile(l.getAttribute('data-pj'), l.getAttribute('data-pid')); }; });
       var pkb = pkgBlock(t); if (pkb) c.appendChild(pkb);
-      var a = document.createElement('div'); a.className = 'acts';
+      var a = document.createElement('div'); a.className = 'acts'; var tgt = a;
       var hasCancel = false;
-      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; if (label === 'Cancel') hasCancel = true; b.onclick = fn; a.appendChild(b); }
+      function btn(label, fn, pri) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pri) b.className = 'pri'; if (label === 'Cancel') hasCancel = true; b.onclick = fn; tgt.appendChild(b); }
       // Assign / Send back belong on EVERY open kind of item (plain, decision, "did this get done?"), not just the plain one.
       function handOff() {
         // If the team list could not load, Assign still shows: tapping it says so plainly and tries again, instead of the button silently missing.
@@ -4880,6 +4873,7 @@ window.bfPhoneSave = function (type, v, c, files) {
         if (asg.may && !t.synthetic && asg.team.length) btn('Assign', function () { asg.open = asg.open === t.id ? '' : t.id; asg.ret = ''; openSnooze = ''; drawTodos(); });
         if (assignedBy(t) && !t.synthetic) btn('Send back', function () { asg.ret = asg.ret === t.id ? '' : t.id; asg.open = ''; openSnooze = ''; drawTodos(); });
       }
+      var lk = t.detail && !parseDecision(t.detail) ? stripLinks(t.detail).urls[0] : ''; if (lk && t.status !== 'ask' && t.status !== 'working') btn('Open', function () { try { var u = new URL(lk); if (u.origin === location.origin) location.href = lk; else window.open(lk, '_blank', 'noopener'); } catch (e) { } });
       var dcs = parseDecision(t.detail);
       if (/^Approve .* (bill|change order), /.test(String(t.title || '')) && /Drafted from an email/.test(String(t.detail || '')) && window.__bfBell) btn('Review and approve', function () { window.__bfBell.open(); }, true);
       if (dcs && t.status !== 'ask' && t.status !== 'working') {
@@ -4910,9 +4904,15 @@ window.bfPhoneSave = function (type, v, c, files) {
         if (humanOnly(t)) btn('Help me', function () { helpWith(t); }, true);
         else btn('Do it', function (ev) { ev.target.disabled = true; doIt(t); }, true);
         btn('Done', function () { act(t.id, 'done'); });
+        // Like BT: Done up front, the rest (Assign, Send back, Snooze, Cancel) behind one "..." button.
+        var menu = document.createElement('div'); menu.className = 'snz'; tgt = menu;
         handOff();
         btn('Snooze', function () { openSnooze = openSnooze === t.id ? '' : t.id; openMore = ''; drawTodos(); });
         btn('Cancel', function () { act(t.id, 'cancel'); });
+        tgt = a;
+        var mb = document.createElement('button'); mb.type = 'button'; mb.textContent = '\u2026'; mb.setAttribute('aria-label', 'More: assign, snooze, cancel'); mb.className = 'more'; mb.setAttribute('aria-expanded', openMore === t.id ? 'true' : 'false');
+        mb.onclick = function () { openMore = openMore === t.id ? '' : t.id; openSnooze = ''; asg.open = ''; asg.ret = ''; drawTodos(); };
+        a.appendChild(mb); if (openMore === t.id) while (menu.firstChild) a.appendChild(menu.firstChild);
         }
       }
       if (!hasCancel && (t.person === me || admin)) btn('Cancel', function () { act(t.id, 'cancel'); });   // every open to-do can be cancelled by the person it is on (kept on record, never deleted); one rule for every kind of card
@@ -4929,7 +4929,7 @@ window.bfPhoneSave = function (type, v, c, files) {
         var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Send back'; rb.disabled = asg.busy === t.id; rb.onclick = function () { sendBack(t, ri.value); };
         rp.appendChild(ri); rp.appendChild(rb); c.appendChild(rp);
       }
-      if (openMore === t.id) {
+      if (openMore === t.id && !(t.status === 'open' && !isPlanAsk(t) && !parseDecision(t.detail))) {
         var mm = document.createElement('div'); mm.className = 'snz';
         var ad = document.createElement('button'); ad.type = 'button'; ad.textContent = 'Already done (I did it myself)';
         ad.onclick = function () { openMore = ''; act(t.id, 'done'); }; mm.appendChild(ad); c.appendChild(mm);

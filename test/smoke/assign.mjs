@@ -54,6 +54,8 @@ try {
   // ---- Kyle (owner)
   let { page, rec, errors, browser } = await run('kyle');
   const card = (t) => page.locator('#todoList .item', { hasText: t }).first();
+  const more = async (c) => { const m = c.locator('.acts button.more'); if (await m.count() && (await m.getAttribute('aria-expanded')) !== 'true') { await m.click(); await page.waitForTimeout(250); } };
+  await more(card('Grade the Alameda lot'));
   check(await card('Grade the Alameda lot').locator('.acts button', { hasText: /^Assign$/ }).count() === 1, 'owner sees Assign on an open to-do');
   check(await card('Order the rebar').count() === 1 && /Waiting on Sam/.test(await page.locator('#todoList').innerText()), 'Assigned out shows the open item as "Waiting on Sam"');
   const txt = await page.locator('#todoList').innerText();
@@ -81,7 +83,9 @@ try {
   const tc = (t) => page.locator('#todoList .item', { hasText: t }).first();
   check(await tc('Order the rebar').locator('.acts button', { hasText: /^Assign$/ }).count() === 0, 'field staff has no Assign button');
   check(/from Kyle/.test(await tc('Order the rebar').innerText()), 'assigned item is tagged "from Kyle"');
+  await more(tc('Sweep the site'));
   check(await tc('Sweep the site').locator('.acts button', { hasText: /Send back/ }).count() === 0, 'a to-do that was not assigned has no Send back');
+  await more(tc('Order the rebar'));
   await tc('Order the rebar').locator('.acts button', { hasText: /Send back/ }).click();
   { const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })); check(m.sw <= m.cw, 'phone 375px: send-back row fits (' + m.sw + '/' + m.cw + ')'); }
   await tc('Order the rebar').locator('input').fill('Need the survey first'); await tc('Order the rebar').locator('.snz button', { hasText: 'Send back' }).click(); await page.waitForTimeout(600);
