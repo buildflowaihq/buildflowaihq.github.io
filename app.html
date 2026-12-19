@@ -1012,8 +1012,8 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   function icon(c) { return c <= 1 ? '☀️' : c <= 3 ? '☁️' : c <= 48 ? '🌫️' : (c <= 67 || c >= 80) ? '🌧️' : '❄️'; }
   /* The person's own clock, not UTC: a 5 PM send must not be dated tomorrow or read 6 AM (staging test 12/12). */
   function lz(n) { return (n < 10 ? '0' : '') + n; }
-  function localToday() { var d = new Date(); return d.getFullYear() + '-' + lz(d.getMonth() + 1) + '-' + lz(d.getDate()); }
-  window.bfLocalToday = localToday;
+  function localToday() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: S.tz || 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { var d = new Date(); return d.getFullYear() + '-' + lz(d.getMonth() + 1) + '-' + lz(d.getDate()); } }   /* today in the company's time zone, the same day the server stamps on a log, not the device clock's */
+  window.bfLocalToday = localToday; Object.defineProperty(window, 'bfTz', { get: function () { return S.tz || 'America/Los_Angeles'; } });
   /* A date in any of the shapes the data carries ("2026-12-11 17:02", "Sep 5, 2026, 11:32 AM", "Fri, Dec 11, 2026") as a number, so lists sort by real time and not by the spelling. */
   function tsOf(d) { var t = String(d || '').trim(); if (!t) return 0; var n = /^\d{4}-\d\d-\d\d/.test(t) ? Date.parse(t.replace(' ', 'T')) : Date.parse(t.replace(/^\w+, (?=\w+ \d)/, '')); return isNaN(n) ? 0 : n; }
   function newestOf(list, f) { var m = 0, o = ''; (list || []).forEach(function (x) { var v = tsOf(f(x)); if (v > m) { m = v; o = String(f(x) || ''); } }); return o; }
@@ -1568,7 +1568,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var H = (DATA.history || {})[id] || {}, jn = job(id) || { name: '' };
     var h = legacyNotesHtml(id, H, jn);
     var lf = S.logf || 'all', allLogs = (H.logs || []).slice().sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
-    var logTime = function (iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };   // the time of day a log was saved
+    var logTime = function (iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: S.tz || 'America/Los_Angeles' }); } catch (e) { return ''; } };   // the time of day a log was saved
     var shownLogs = allLogs.filter(function (l) { return lf === 'all' || (lf === 'client' ? /client/i.test(l.visibility || '') : !/client/i.test(l.visibility || '')); });
     h += '<section class="card" id="dk-c-logs"><div class="ch"><h2>Daily Logs</h2><button class="link" data-say="Add a daily log to ' + esc(jn.name) + ': ">+ Add a daily log</button></div><div class="dk-tabs" role="tablist">' + [['all', 'All'], ['client', 'Client can see'], ['int', 'Internal only']].map(function (t) { return '<button role="tab" data-logf="' + t[0] + '" aria-selected="' + (lf === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (shownLogs.length ? '' : '<p class="dk-src">No daily logs here yet. Tap “Add a daily log”, or say it or send a voice note and BuildFlowAI files it.</p>') + '</section>';
     if (shownLogs.length) h = h.replace(/<\/section>$/, '') + '<ul class="dk-dl">' + shownLogs.map(function (l) {

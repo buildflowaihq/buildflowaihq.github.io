@@ -23,4 +23,7 @@ ok(/\.bf-modal textarea[\s\S]{0,200}\.dk-mc textarea/.test(app) && /bfDictate\(b
 ok(/bf-logdraft/.test(ps), 'a half-typed log survives leaving the form and restarting the app');
 ok(/Newest across every job/.test(app) && /Date\.parse\(String\(b\.at/.test(app), 'All jobs Home lists the newest daily logs across jobs, by saved time, with the job name');
 ok(/title: String\(v\.title/.test(app) && /title: tt/.test(ps), 'photo log sends the typed title');
+ok(/id = 'psToast'/.test(ps) && !/dash-toast/.test(ps), 'phone saves show one clear toast (To-do, photos, log)');
+ok(/ps-form/.test(ps) && /\.app>\.top \*\{display:none/.test(ps), 'header icons hidden while a form is open');
+ok(/timeZone: S\.tz/.test(app) && /bfTz/.test(ps), 'log date and time use the company time zone');
 process.exit(bad ? 1 : 0);

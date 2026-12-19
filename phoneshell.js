@@ -249,6 +249,8 @@
     '#psSheet{position:fixed;inset:0;z-index:70;display:none}#psSheet.open{display:block}' +
     'body.ps-on.kb-open.ps-typing #psTop{display:none!important}body.ps-on.kb-open.ps-typing .app{padding-top:max(8px,env(safe-area-inset-top))!important}body.ps-on.kb-open.ps-typing #psPage{padding-bottom:12px}.psp-lt{min-height:140px}' +
     'body.ps-ask.ps-phone .top>.tabs{display:none!important}body.ps-ask.ps-phone .app{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}body.ps-ask.ps-phone.kb-open #psBar{display:none!important}body.ps-ask.ps-phone.kb-open .app{padding-bottom:0!important}' +
+    '#psToast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:90;background:#B4EE3A;color:#15180F;border-radius:14px;padding:14px 16px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}#psToast.show{opacity:1;transform:none}' +
+    'body.ps-on.ps-form .app>.top,body.ps-on.ps-form .app>.top *{display:none!important}' +
     'body.kb-open #psSheet{inset:auto;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh)}' +   /* keyboard up: the sheet is exactly the visible part above it, so the box being typed in stays in view */
     '#psSheet .ps-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}' +
     '#psSheet .ps-pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:#1F2226;color:#F1EEE6;border-radius:24px 24px 0 0;border-top:1px solid #33373D;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}' +
@@ -324,7 +326,7 @@
     window.addEventListener('resize', apply);
     setInterval(sync, 1000);
   }
-  function toast(msg) { try { var tz = document.getElementById('dash-toast'); if (tz) { tz.textContent = msg; tz.hidden = false; setTimeout(function () { tz.hidden = true; }, 3500); } } catch (e) { } }
+  function toast(msg) { try { var tz = document.getElementById('psToast'); if (!tz) { tz = document.createElement('div'); tz.id = 'psToast'; tz.setAttribute('role', 'status'); document.body.appendChild(tz); } tz.textContent = msg; tz.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(function () { tz.className = ''; }, 4500); } catch (e) { } }
   function closeAll() { sheet = ''; more = ''; pending = null; mv = null; var s = $('psSheet'); if (s) { s.classList.remove('open'); s.classList.remove('full'); } }
   function ensureDash() { if (jobs().length || !window.showTab) return; var ask = document.body.classList.contains('ps-ask'); window.showTab('dash'); var n = 0, t = setInterval(function () { n++; if (jobs().length || n > 30) { clearInterval(t); if (ask && window.showTab) window.showTab('chat'); if (jobs().length) openSheet('job'); } }, 200); }   /* the job list only exists once the Dash has started, so start it quietly */
   function openSheet(kind, full) { if (kind === 'job') ensureDash(); sheet = kind; var s = $('psSheet'); render(); s.classList.toggle('full', !!full); s.classList.add('open'); }
@@ -470,7 +472,7 @@
   function logsHtml(d) {
     var h = '<div class="psp-h"><b>Daily Logs</b></div>';
     if (!d.logs.length) return h + '<div class="psp-card psp-muted">No daily logs here yet. Tap +, or say it to Ask BF.</div>';
-    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.at && !isNaN(new Date(l.at)) ? ' ' + esc(new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, (function (pc) { return pc ? pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0))].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
+    return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.at && !isNaN(new Date(l.at)) ? ' ' + esc(new Date(l.at).toLocaleTimeString('en-US', { timeZone: window.bfTz || 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, (function (pc) { return pc ? pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0))].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   /* a field with a mic on it: the same dictate() the Ask BF box uses (live words, or the server types out short recordings), so talking works on every field of the phone forms */
   function micField(inner, id) { return '<div class="psp-mw">' + inner + '<button type="button" class="psp-mic" data-for="' + id + '" aria-label="Talk instead of typing">' + svg('mic') + '</button><div class="psp-muted psp-mh" hidden></div></div>'; }
@@ -639,7 +641,7 @@
     else if (a === 'notenew') { if (curJob() === 'all') { pending = function () { openSheet('note', true); }; openSheet('job'); } else openSheet('note', true); }
     else if (a === 'notesay') { say('Add a daily log to ' + jobName() + ': '); }
     else if (a === 'noteadd') { var ntv = ($('psNt') && $('psNt').value || '').trim(); if (ntv) say('Add a daily log to ' + jobName() + ': ' + ntv); }
-    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) return; var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); try { var tz = document.getElementById('dash-toast'); if (tz) { tz.textContent = msg; tz.hidden = false; setTimeout(function () { tz.hidden = true; }, 3500); } } catch (e) { } }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
+    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) return; var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); toast(msg); }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
     else if (a === 'pfsheet') { openSheet('pf'); }
     else if (a === 'addsheet') { openSheet('add'); }
@@ -678,7 +680,7 @@
         window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
           logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
-          try { var tz = document.getElementById('dash-toast'); if (tz) { tz.textContent = msg; tz.hidden = false; setTimeout(function () { tz.hidden = true; }, 3500); } } catch (e) { }
+          toast(msg);
         }, function (err) { logBusy = ''; logErr = (err && err.message) || 'That did not save. Nothing was added.'; lastHtml = ''; paint(); });
       };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
@@ -745,6 +747,10 @@
     else if (k === 'todo') { homeOn = 3; act('todo'); }
     else if (k === 'ask') { homeOn = 0; act('chat'); }
   }
+  function formFlag() {  document.body.classList.toggle('ps-form', !!(view === 'compose' || (sheet && sheet !== 'job' && sheet !== 'add' && sheet !== 'pf') || document.querySelector('.bf-modal, #dash .dk-mc')));   
+    /* a form is open: the bell and any other floating header icons step aside so they never sit over a field or its Close (iPhone run 12/19) */
+  }
+  setInterval(function () { if (on) formFlag(); }, 400);
   function sync() {
     if (!on) return;
     /* the last job is remembered by the app itself (dash code in app.html), same for desktop and phone */
@@ -759,6 +765,7 @@
     document.body.classList.toggle('ps-on', on && !(key === 'ask' && !view));   /* the Ask BF page is the plain original page; the phone layout starts when you open Dash */
     var bs = document.querySelectorAll('#psBar [data-ps]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-ps') === key && !sheet);
     var c = $('todoCount'), tn = $('psTodoN'); if (tn && c) { var v = c.hidden ? '' : c.textContent.trim(); tn.hidden = !v; tn.textContent = v; }
+    formFlag();
     var ph = $('psPh'); if (ph) { var inner = !view && $('dash') && !$('dash').hidden && $('dash').offsetParent !== null, lab = ''; if (inner) { var pid = window.dashPage && window.dashPage(); ((window.dashNav && window.dashNav()) || []).forEach(function (g) { g.pages.forEach(function (p) { if (p.id === pid) lab = p.label; }); }); } ph.classList.toggle('show', !!(inner && lab && lab !== 'Summary')); var t = $('psPhT'); if (t) t.textContent = lab; }
     paint();
   }
