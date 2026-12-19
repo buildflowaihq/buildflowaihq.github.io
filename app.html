@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190000', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612190300', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -974,7 +974,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612190000";
+(function(){var BUILD="202612190300";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2848,6 +2848,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
 </script>
 <link rel="stylesheet" href="finance.css?v=202612172355">
 <script src="askmd.js?v=202612102330"></script>
+<script src="chathist.js?v=202612190300"></script>
 <script src="auth.js?v=202612172355"></script>
 <script src="bell.js?v=202612102330"></script>
 <script src="bugs.js?v=202612102330"></script>
@@ -2885,7 +2886,7 @@ window.dashJobMounted = function (el, job) {
   var m = location.search.match(/[?&]k=([\w-]+)/);
   var key = m ? m[1] : store('abf_k');
   if (m) store('abf_k', key);
-  var HKEY = 'abf_chat_' + (key || 'x').slice(0, 6);
+  var ZZ = /[?&]zz=1\b/.test(location.search), HKEY = 'abf_chat_' + (key || 'x').slice(0, 6) + (ZZ ? '_zz' : ''), ZARC = 'abf_chat_' + (key || 'x').slice(0, 6) + '_zzarchive';   // practice mode keeps its own history (never synced)
   // The service worker keeps the app fresh (newest pages when online) and delivers alerts.
   if (key && false && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js?k=' + encodeURIComponent(key)); } catch (e) {} }
 
@@ -2940,9 +2941,11 @@ window.dashJobMounted = function (el, job) {
 
   var box = document.getElementById('what');
   // ---------- chat history (kept on this device) ----------
-  var hist = []; try { hist = JSON.parse(store(HKEY) || '[]'); } catch (e) { hist = []; }
+  // practice exchanges (zz jobs, QA checks) are moved out of the normal history into ZARC (kept, never deleted); practice mode (?zz=1) has its own store
+  function realOnly(arr) { if (ZZ || !window.bfChatHist || !Array.isArray(arr)) return arr; var s = window.bfChatHist.split(arr); if (s.test.length) { try { var old = JSON.parse(store(ZARC) || '[]'), seen = {}; old.forEach(function (m) { seen[JSON.stringify(m)] = 1; }); s.test.forEach(function (m) { if (!seen[JSON.stringify(m)]) old.push(m); }); store(ZARC, JSON.stringify(old.slice(-300))); } catch (e) { } } return s.real; }
+  var hist = []; try { hist = JSON.parse(store(HKEY) || '[]'); } catch (e) { hist = []; } hist = realOnly(hist); store(HKEY, JSON.stringify(hist.slice(-60)));
   var reqState = {}; try { reqState = JSON.parse(localStorage.getItem('abf_reqstate') || '{}'); } catch (e) { reqState = {}; }
-  var save = function () { store(HKEY, JSON.stringify(hist.slice(-60))); };
+  var save = function () { store(HKEY, JSON.stringify(realOnly(hist).slice(-60))); };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fileIcon(kind) { var d = document.createElement('div'); d.className = 'ficon'; d.textContent = kind === 'pdf' ? 'PDF' : 'IMAGE'; return d; }
   function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : ''; }
@@ -3139,19 +3142,19 @@ window.dashJobMounted = function (el, job) {
   var myH = function () { return { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }; };
   function setSync(id, t) { if (id) { cid = id; store(CID_K, id); } if (t) { syncT = t; store(ST_K, t); } }
   function push() {
-    clearTimeout(pushT); if (!key) return Promise.resolve();
+    clearTimeout(pushT); if (!key || ZZ) return Promise.resolve();   // practice mode never syncs to the person's real chat
     if (!hist.length && !cid) { dirty = false; return Promise.resolve(); }
     dirty = false;
-    return fetch(CHAT + '/api/mychat', { method: 'POST', headers: myH(), body: JSON.stringify({ id: cid, hist: hist.slice(-60) }) })
+    return fetch(CHAT + '/api/mychat', { method: 'POST', headers: myH(), body: JSON.stringify({ id: cid, hist: realOnly(hist).slice(-60) }) })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.ok) { setSync(d.id, d.updated); past = d.convs || past; } else dirty = true; }).catch(function () { dirty = true; });
   }
   function pullChat(force) {
-    if (!key || pulling || busy) return Promise.resolve(); pulling = true;
+    if (!key || ZZ || pulling || busy) return Promise.resolve(); pulling = true;
     return fetch(CHAT + '/api/mychat', { headers: myH(), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       pulling = false; if (!d) return; past = d.convs || [];
       if (dirty) { return push(); }   // changes made here and not yet sent win
       if (d.conv && d.conv.hist && d.conv.hist.length && (d.conv.id !== cid || (d.conv.updated || '') > syncT)) {
-        if (busy) return; hist = d.conv.hist; setSync(d.conv.id, d.conv.updated); store(HKEY, JSON.stringify(hist.slice(-60))); redraw();
+        if (busy) return; hist = realOnly(d.conv.hist); setSync(d.conv.id, d.conv.updated); store(HKEY, JSON.stringify(hist.slice(-60))); redraw();
       } else if (!d.conv && hist.length) { return push(); }   // first time: upload what this device has
     }).catch(function () { pulling = false; });
   }
@@ -3176,7 +3179,7 @@ window.dashJobMounted = function (el, job) {
       if (e.target === o || e.target.closest('[data-x]')) { o.remove(); return; }
       var b = e.target.closest('[data-id]'); if (!b || busy) return;
       push().then(function () { return fetch(CHAT + '/api/mychat?id=' + encodeURIComponent(b.getAttribute('data-id')), { headers: myH(), cache: 'no-store' }); }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { if (d && d.conv) { hist = d.conv.hist || []; setSync(d.conv.id, ''); store(HKEY, JSON.stringify(hist.slice(-60))); redraw(); dirty = true; push(); } o.remove(); }).catch(function () { o.remove(); });
+        .then(function (d) { if (d && d.conv) { hist = realOnly(d.conv.hist || []); setSync(d.conv.id, ''); store(HKEY, JSON.stringify(hist.slice(-60))); redraw(); dirty = true; push(); } o.remove(); }).catch(function () { o.remove(); });
     };
   };
 
