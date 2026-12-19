@@ -31,3 +31,14 @@ test('practice view sends ?zz=1 to the team, assign and Bell calls (engine hides
   assert.match(bell, /notify\/inbox\?limit=50' \+ \(\/\[\?&\]zz=1/);
   for (const r of ["'/api/dash/todo-team'", "'/api/auth/users'"]) assert.ok(app.split(r).slice(1).every((x) => /^ \+ \(\/\[\?&\]zz=1/.test(x)), r + ' calls must pass zz=1 in practice mode');
 });
+test('people pickers and To-do lists drop practice names outside practice mode (staging 12/19: ZZ office, zz Tony, Sam ZZ, zz.credit.reviewer@sandbox.invalid)', () => {
+  for (const n of ['ZZ office', 'ZZ office2', 'zz Tony', 'Sam ZZ', 'ZZ', 'zz', 'zz.credit.reviewer@sandbox.invalid', 'ZZ Test coord']) assert.ok(H.isTestPerson(n), n);
+  for (const n of ['Kyle', 'Mary', 'Sam', 'Julio', 'Tony Leon', 'Reviewer', 'Pizza Place']) assert.ok(!H.isTestPerson(n), n);
+  assert.ok(H.isTestPerson({ name: 'Someone', email: 'mike+zzpm@kdbla.com' }));
+  assert.ok(H.isTestTodo({ job: 'zz-test-sched', person: 'Kyle', title: 'x' }) && H.isTestTodo({ job: '3501 Glenrose Ave.', person: 'ZZ Test owner', title: 'x' }) && H.isTestTodo({ job: '', person: 'Michael', title: 'QA check to-do QAA1211' }));
+  assert.ok(!H.isTestTodo({ job: '3501 Glenrose Ave.', person: 'Kyle', title: 'Confirm all windows are air sealed before the blower door test' }));
+  assert.match(app, /todos = \(ZZ \|\| !window\.bfChatHist\) \? d\.items : d\.items\.filter/);          // To-do list + the Everyone/person chips built from it
+  assert.match(app, /isTestPerson\(n\)/);                                                          // request form "Send to"
+  assert.match(app, /isTestPerson\(x\)\) return;   \/\/ practice people only in practice mode/);     // lead team list
+  assert.match(app, /isTestPerson\(m\) : \/\^ZZ/);                                                  // assign buttons
+});
