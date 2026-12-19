@@ -15,3 +15,5 @@ assert.ok(/\(k === 'co' \|\| k === 'inv' \|\| k === 'po'\)/.test(fin) && /a purc
 console.log('ok po ask bf button');
 assert.ok(/Mark as a Variance PO/.test(fin) && /data-f="variance\.code"/.test(fin) && /:variance_code/.test(fin) && /\['Variance', function \(r\)/.test(fin), 'the PO form has the BT Variance PO tick, a code for the PO and a code per line, and the PO list has a Variance column');
 console.log('ok po variance');
+assert.ok(/Variance POs:<\/b> client pays ' \+ money\(r\.variance\.client\) \+ ' \/ you pay '/.test(fin), 'the budget sentence says client pays / you pay');
+console.log('ok variance budget sentence');
