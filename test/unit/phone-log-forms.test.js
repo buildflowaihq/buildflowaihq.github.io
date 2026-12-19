@@ -44,4 +44,7 @@ ok(/#psPage \.ps-fh\{position:sticky;top:0/.test(ps), 'form header (Close / titl
 // 12/19 desktop = phone fields: same heading, Title, photos, date format, Notes prompt.
 { const ec = fs.readFileSync(__dirname + '/../../entry-confirm.js', 'utf8'), i = ec.indexOf('    dailylog: {'), blk = ec.slice(i, ec.indexOf('effects:', i));
   ok(/title: 'Add Daily Log'/.test(blk) && /photos: 1/.test(blk) && /Title \(optional\)/.test(blk) && /fmt: 1/.test(blk) && /Progress:\\nIssues:\\nMaterials Delivered:/.test(blk) && /check: \['client', 'internal'\]/.test(blk), 'desktop Daily Log card carries the same heading and fields as the phone form'); }
+
+// 12/19 coordinator: photos on a half-typed log survive a reload (IndexedDB), and are cleared after Publish.
+ok(/indexedDB\.open\('bf-logdraft'/.test(ps) && /idbFiles\.save\(logFiles\)/.test(ps) && /idbFiles\.save\(\[\]\)/.test(ps) && /idbFiles\.load\(/.test(ps), 'log photos are kept in the walk-away draft and cleared on Publish');
 process.exit(bad ? 1 : 0);

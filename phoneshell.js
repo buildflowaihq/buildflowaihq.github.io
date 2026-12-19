@@ -9,6 +9,14 @@
   var logFiles = [], logBusy = '', logErr = '', cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'list', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  /* photos on a half-typed log survive a reload / the camera reloading the page (IndexedDB; Kyle's 12/17 lost-photo case) */
+  var idbFiles = (function () {
+    function db(cb) { try { var r = indexedDB.open('bf-logdraft', 1); r.onupgradeneeded = function () { r.result.createObjectStore('f'); }; r.onsuccess = function () { cb(r.result); }; r.onerror = function () { cb(null); }; } catch (x) { cb(null); } }
+    return {
+      save: function (arr) { db(function (d) { if (!d) return; try { var tx = d.transaction('f', 'readwrite'), os = tx.objectStore('f'); if (arr.length) os.put(arr.map(function (f) { return { name: f.name || 'photo.jpg', type: f.type || 'image/jpeg', blob: f }; }), 'files'); else os.delete('files'); } catch (x) { } }); try { if (arr.length) localStorage.setItem('bf-logfiles', '1'); else localStorage.removeItem('bf-logfiles'); } catch (x) { } },
+      load: function (cb) { db(function (d) { if (!d) return cb([]); try { var g = d.transaction('f', 'readonly').objectStore('f').get('files'); g.onsuccess = function () { cb((g.result || []).map(function (o) { try { return new File([o.blob], o.name, { type: o.type }); } catch (x) { return o.blob; } })); }; g.onerror = function () { cb([]); }; } catch (x) { cb([]); } }); }
+    };
+  })();
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   /* A phone is never left on the old layout by a saved flag (Michael 12/7: no desktop view on a phone). ?ps=1 turns the phone view on for good; ?ps=0 and the Settings switch only turn it off for this visit (session), so a device cannot get stuck off. */
   var qs = location.search.match(/[?&]ps=([01])/);
@@ -318,13 +326,14 @@
     document.addEventListener('click', onClick, true);
     document.addEventListener('input', function (e) { var t = e.target; if (!t) return; if (t.id === 'psLogText') logDraft = t.value; else if (t.id === 'psLogTitle') logTitle = t.value; else return; try { localStorage.setItem('bf-logdraft', JSON.stringify({ t: logTitle, d: logDraft })); } catch (x) { } });   /* walk away mid-log: what you typed is still there when you come back, even after the app restarts */
     try { var ld = JSON.parse(localStorage.getItem('bf-logdraft') || 'null'); if (ld) { logTitle = ld.t || ''; logDraft = ld.d || ''; } } catch (x) { }
+    try { if (localStorage.getItem('bf-logfiles')) idbFiles.load(function (fl) { if (fl.length && !logFiles.length) { logFiles = fl.slice(0, 12); lastHtml = ''; if (view === 'compose') paint(); } }); } catch (x) { }
     /* keyboard rule (Michael 12/18): the focused field is always fully visible above the keyboard; the job header steps aside while typing */
     (function () { var vv = window.visualViewport, cur = null; function show() { var f = cur || document.activeElement; if (!f || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || !f.closest('#psPage,#psSheet')) return; try { f.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { f.scrollIntoView(); } }
       document.addEventListener('focusin', function (e) { var f = e.target; if (!f || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || !f.closest('#psPage,#psSheet')) return; cur = f; document.body.classList.add('ps-typing'); setTimeout(show, 120); setTimeout(show, 420); });
       document.addEventListener('focusout', function () { cur = null; setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) document.body.classList.remove('ps-typing'); }, 80); });
       if (vv) { vv.addEventListener('resize', function () { if (cur) setTimeout(show, 60); }); } })();
     document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('.psp-mic'); if (!b || b.onclick) return; var box = document.getElementById(b.getAttribute('data-for')), hint = b.parentNode.querySelector('.psp-mh'); if (!box || !window.bfDictate) return; b._d = window.bfDictate(b, box, hint); b.onclick(); });
-    document.addEventListener('change', function (e) { var t = e.target; if (!t || (t.id !== 'psLogCam' && t.id !== 'psLogLib') || !t.files) return; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; for (var i = 0; i < t.files.length && logFiles.length < 12; i++) logFiles.push(t.files[i]); t.value = ''; lastHtml = ''; paint(); });
+    document.addEventListener('change', function (e) { var t = e.target; if (!t || (t.id !== 'psLogCam' && t.id !== 'psLogLib') || !t.files) return; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; for (var i = 0; i < t.files.length && logFiles.length < 12; i++) logFiles.push(t.files[i]); t.value = ''; idbFiles.save(logFiles); lastHtml = ''; paint(); });
     window.addEventListener('resize', apply);
     setInterval(sync, 1000);
   }
@@ -674,20 +683,20 @@
       var run = function () {
         var cj2 = curJob(), jn2 = jobName();
         if (shares.cli) {   /* "Clients can see" keeps its approval card in Ask BF (client-visible stays a gated step); nothing else does */
-          logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); tab('chat');
+          logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); tab('chat');
           if (window.bfOpenForm) window.bfOpenForm('dailylog', cj2, jn2, { notes: body, share: 'client' }); return;
         }
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
         window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
-          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
+          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           toast(msg);
         }, function (err) { logBusy = ''; logErr = (err && err.message) || 'That did not save. Nothing was added.'; lastHtml = ''; paint(); });
       };
       if (curJob() === 'all') { pending = run; openSheet('job'); } else run();
     }
-    else if ((m = a.match(/^logrm:(\d+)$/))) { logFiles.splice(+m[1], 1); if ($('psLogText')) logDraft = $('psLogText').value; lastHtml = ''; paint(); }
+    else if ((m = a.match(/^logrm:(\d+)$/))) { logFiles.splice(+m[1], 1); idbFiles.save(logFiles); if ($('psLogText')) logDraft = $('psLogText').value; lastHtml = ''; paint(); }
     else if (a === 'sayit') { if (!mv) return; var t6 = mv.title, j6 = mv.jobName, ch6 = [], g6 = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; }, n6 = mv.wd || Math.max(1, Math.round((parse(mv.end || mv.date) - parse(mv.date)) / 864e5) + 1);
       if (g6('psEt') && g6('psEt') !== mv.title) ch6.push('title to ' + g6('psEt')); if (g6('psEs') && g6('psEs') !== mv.date) ch6.push('start date to ' + g6('psEs')); if (g6('psEw') && +g6('psEw') !== n6) ch6.push('work days to ' + g6('psEw')); if ($('psEa') && g6('psEa') !== ((mv.as || []).join(', ') || mv.who || '')) ch6.push('assigned to ' + g6('psEa')); if (g6('psEp') !== '' && +g6('psEp') !== (mv.done ? 100 : (mv.prog || 0))) ch6.push('progress to ' + g6('psEp') + '%');
       say('Change ' + t6 + (j6 ? ' on ' + j6 : '') + ': ' + (ch6.length ? ch6.join(', ') : '')); }   /* carries what was typed in the form but not saved yet */
@@ -817,7 +826,7 @@
     if (want && !built) build();
     on = want && built; document.body.classList.toggle('ps-on', on);
     if (!on) { closeAll(); document.body.classList.remove('ps-view'); }
-    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&](go|todo|bell)=/.test(location.search)) setTimeout(function () { tab('dash'); try { var lo = +localStorage.getItem('bf-logopen') || 0; if (lo && Date.now() - lo < 30 * 60 * 1000 && (logDraft || logTitle)) setTimeout(function () { setView('compose'); }, 300); else localStorage.removeItem('bf-logopen'); } catch (x) { } }, 400); } }
+    else { sync(); watchCards(); if (!landed) { landed = true; if (!/[?&](go|todo|bell)=/.test(location.search)) setTimeout(function () { tab('dash'); try { var lo = +localStorage.getItem('bf-logopen') || 0; if (lo && Date.now() - lo < 30 * 60 * 1000 && (logDraft || logTitle || localStorage.getItem('bf-logfiles'))) setTimeout(function () { setView('compose'); }, 300); else localStorage.removeItem('bf-logopen'); } catch (x) { } }, 400); } }
   }
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-phoneview]'); if (!b) return; e.preventDefault(); e.stopPropagation(); sess(KEY, null); store(KEY, '1'); apply(); }, true);   /* the old layout's visible way back */
   function start() {
