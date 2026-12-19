@@ -24,3 +24,10 @@ test('quick starts promise nothing the app does not do', () => {
   const block = ps.slice(ps.indexOf('Phone Ask BF screen, pro chat look'));
   assert.ok(/Snap a bill or receipt/.test(block) && !/I match|matches the bill/i.test(block));
 });
+test('the home-screen nudge is a slim bar on every phone screen', () => {
+  assert.ok(/body\.ps-phone #a2hs\{display:flex;flex-direction:row/.test(ps), 'one row on the phone');
+  assert.ok(/body\.ps-phone #a2hs>span\{display:none/.test(ps), 'steps hidden until the title is tapped');
+});
+test('photo chips show a thumbnail with an x on the phone', () => {
+  assert.ok(/className = 'fthumb'/.test(app) && /\.flist \.fthumb\{display:block;width:64px/.test(ps));
+});
