@@ -312,7 +312,8 @@
     document.body.appendChild(bar);
     var sh = document.createElement('div'); sh.id = 'psSheet'; sh.innerHTML = '<div class="ps-bg" data-ps="close"></div><div class="ps-pn" role="dialog" aria-modal="true" id="psPn"></div>'; document.body.appendChild(sh);
     document.addEventListener('click', onClick, true);
-    document.addEventListener('input', function (e) { if (e.target && e.target.id === 'psLogText') logDraft = e.target.value; });
+    document.addEventListener('input', function (e) { var t = e.target; if (!t) return; if (t.id === 'psLogText') logDraft = t.value; else if (t.id === 'psLogTitle') logTitle = t.value; else return; try { localStorage.setItem('bf-logdraft', JSON.stringify({ t: logTitle, d: logDraft })); } catch (x) { } });   /* walk away mid-log: what you typed is still there when you come back, even after the app restarts */
+    try { var ld = JSON.parse(localStorage.getItem('bf-logdraft') || 'null'); if (ld) { logTitle = ld.t || ''; logDraft = ld.d || ''; } } catch (x) { }
     /* keyboard rule (Michael 12/18): the focused field is always fully visible above the keyboard; the job header steps aside while typing */
     (function () { var vv = window.visualViewport, cur = null; function show() { var f = cur || document.activeElement; if (!f || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || !f.closest('#psPage,#psSheet')) return; try { f.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { f.scrollIntoView(); } }
       document.addEventListener('focusin', function (e) { var f = e.target; if (!f || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || !f.closest('#psPage,#psSheet')) return; cur = f; document.body.classList.add('ps-typing'); setTimeout(show, 120); setTimeout(show, 420); });
@@ -669,13 +670,13 @@
       var run = function () {
         var cj2 = curJob(), jn2 = jobName();
         if (shares.cli) {   /* "Clients can see" keeps its approval card in Ask BF (client-visible stays a gated step); nothing else does */
-          logDraft = ''; logTitle = ''; logFiles = []; closeAll(); tab('chat');
+          logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); tab('chat');
           if (window.bfOpenForm) window.bfOpenForm('dailylog', cj2, jn2, { notes: body, share: 'client' }); return;
         }
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
         window.bfPhoneSave('dailylog', { notes: body, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
-          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
+          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           try { var tz = document.getElementById('dash-toast'); if (tz) { tz.textContent = msg; tz.hidden = false; setTimeout(function () { tz.hidden = true; }, 3500); } } catch (e) { }
         }, function (err) { logBusy = ''; logErr = (err && err.message) || 'That did not save. Nothing was added.'; lastHtml = ''; paint(); });

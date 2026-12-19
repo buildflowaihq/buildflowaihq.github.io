@@ -20,4 +20,5 @@ ok(/body\.ps-on\.kb-open\.ps-typing #psTop\{display:none/.test(ps) && /scrollInt
 ok(/co: function \(\) \{ return \(pgs\.co && !rcptRole\)/.test(ps) && /po: function \(\) \{ return \(pgs\.fpo && !rcptRole\)/.test(ps), '+ hides Change order and PO for no-money logins');
 ok(/cfg\.plus/.test(ps) && JSON.parse(fs.readFileSync(__dirname + '/../../phone-shell.json', 'utf8')).plus.length === 8, '+ order lives in phone-shell.json (per client)');
 ok(/\.bf-modal textarea[\s\S]{0,200}\.dk-mc textarea/.test(app) && /bfDictate\(b, f, h\)/.test(app), 'pop-up forms (message, CO, PO, bill) get the same in-field mic');
+ok(/bf-logdraft/.test(ps), 'a half-typed log survives leaving the form and restarting the app');
 process.exit(bad ? 1 : 0);
