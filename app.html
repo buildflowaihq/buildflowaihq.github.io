@@ -140,7 +140,7 @@
     } catch (e) { }
     return of.call(this, u, o);
   };
-  if (zzUrl) document.addEventListener('DOMContentLoaded', function () { var d = document.createElement('div'); d.textContent = 'Practice mode: emails, messages and invites go only to ' + PT + '. Nothing goes to clients, subs or the team.'; d.id = 'bf-practice'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#00280F;color:#F2EBDD;font:600 13px system-ui,sans-serif;padding:8px 12px;text-align:center'; document.body.appendChild(d); });
+  if (zzUrl) document.addEventListener('DOMContentLoaded', function () { var d = document.createElement('div'); d.textContent = 'Practice mode: emails, messages and invites go only to ' + PT + '. Nothing goes to clients, subs or the team.'; if (window.innerWidth < 600) d.textContent = 'Practice copy: nothing goes to clients'; d.id = 'bf-practice'; document.body.classList.add('bf-zz'); d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#00280F;color:#F2EBDD;font:600 13px system-ui,sans-serif;padding:8px 12px;text-align:center'; document.body.appendChild(d); });
 })();
 </script>
 <script>
@@ -468,7 +468,7 @@
 .dash .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
 .dash .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:20px}
 .dash .ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{top:0 !important;bottom:auto !important;pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
+html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{top:0 !important;bottom:auto !important;left:50% !important;right:auto !important;transform:translateX(-50%);width:auto !important;max-width:60vw;white-space:nowrap;overflow:hidden;border-radius:0 0 8px 8px;line-height:12px !important;padding:0 10px !important;font-size:9px !important;font-weight:700 !important;letter-spacing:.04em;pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
 .dash .dk-tabs{align-items:flex-start}.dash .dk-tabs>*{flex:0 0 auto;white-space:nowrap}   /* tab chips stay one line; a long note beside them never stretches the whole row (blank band on phone Messages) */
 .dash h2{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
 .dash .link{font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;cursor:pointer;padding:0;text-decoration:none}
