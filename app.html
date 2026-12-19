@@ -60,7 +60,7 @@
    Sent: kind (screen, job, save, ask, error kinds), screen name, last button text, request PATH (no query), HTTP status, a short server message, and the text of an Ask BF request.
    Never sent: keys, tokens, anything typed anywhere else, request bodies, query strings. Failures to log are silent and never affect the app. */
 (function () {
-  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612191900', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
+  var CHATBASE = 'https://buildflowai-chat.mekovacs22.workers.dev', BUILD = '202612192100', sent = {}, total = 0, last = { t: 0, a: '' }, buf = [], timer = 0, lastScreen = '', lastJob = '', realFetch = window.fetch ? window.fetch.bind(window) : null;
   if (!realFetch) return;
   var tok = function () { try { return localStorage.getItem('abf_k') || ''; } catch (e) { return ''; } };
   var txt = function (el) { try { var t = (el.getAttribute('aria-label') || el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim(); return t.slice(0, 60); } catch (e) { return ''; } };
@@ -977,7 +977,7 @@ body.ps-on [data-pg],body.ps-on [data-ps-act],body.ps-on [data-psgh],body.ps-on 
 
 <script>
 /* Self-update: if a newer app is published, reload once. */
-(function(){var BUILD="202612191900";
+(function(){var BUILD="202612192100";
 function check(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){
  if(v&&v.build&&v.build!==BUILD){if(window.__abfRecBusy&&window.__abfRecBusy())return;var k="bf_reload_"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("_b",v.build);location.replace(u.href)}catch(e){location.reload()}}}).catch(function(){})}
@@ -2844,6 +2844,24 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         SNAP = DATA.schedule;
     };
     window.dashRefresh = function () { return dashTry(0).then(function (d) { applyDash(d); render(); return true; }, function () { return false; }); };   // after a card saves in Ask BF the lists were stale until a page reload (QA 12/11): re-read the job list and redraw
+    // Quiet refresh (idea wuto, 12/18): a log, photo or message filed by someone else (or by you from another screen) only showed after a manual reload. Re-read the job list when the app comes back to the front and about once a minute, and redraw only when something changed and nobody is typing.
+    (function () {
+      var sig = function (x) { try { var h = (x && x.history) || {}, p = []; Object.keys(h).sort().forEach(function (k) { var o = h[k] || {}; p.push(k + ':' + ['logs', 'messages', 'comments', 'files', 'photos', 'models', 'notes'].map(function (f) { var a = o[f]; return Array.isArray(a) ? a.length + '.' + (a[0] && (a[0].id || a[0].t || a[0].at || a[0].ts || '')) : 0; }).join(',')); }); return p.join('|') + '#' + ((x && x.activity) || []).length + '#' + ((x && x.actions) || []).length; } catch (e) { return String(Math.random()); } };
+      var busy = false, lastAt = 0, lastSig = null;
+      var quiet = function () { var ae = document.activeElement, t = ae && ae.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || (ae && ae.isContentEditable)) return false; var dl = document.getElementById('dash-dlg') || document.querySelector('.bf-dlg:not([hidden])'); if (dl && !dl.hidden && dl.offsetParent !== null) return false; return true; };
+      window.dashQuietRefresh = function (force) {
+        if (busy || document.hidden || !DATA || !DATA.jobs) return;
+        var now = Date.now(); if (!force && now - lastAt < 45000) return;
+        busy = true; lastAt = now;
+        dashTry(0).then(function (d) {
+          var ns = sig(d); if (lastSig === null) lastSig = sig(DATA);
+          if (ns !== lastSig) { if (!quiet()) { lastAt = 0; return; } applyDash(d); lastSig = ns; render(); }
+        }, function () { }).then(function () { busy = false; }, function () { busy = false; });
+      };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) window.dashQuietRefresh(); });
+      window.addEventListener('focus', function () { window.dashQuietRefresh(); });
+      setInterval(function () { window.dashQuietRefresh(); }, 60000);
+    })();
     dashTry(0).then(function (d) { applyDash(d); dashBanner(false); }, function () { dashBanner(true); /* no private data: the dashboard shows what it can, and says so */ })
       .then(function () { var gq = new URLSearchParams(location.search), gj = gq.get('job') || gq.get('dv'); if (gj && (gj === 'list' || job(gj))) S.view = gj; else if (!dl && S.view === 'all') { var sv = recall(); if (sv && sv !== 'all' && job(sv) && shown(job(sv))) { S.view = sv; S.last = sv; } }   /* open on the job you were last working on (All jobs stays All jobs); runs after the jobs have loaded */
         render(); loadCal(); loadSnap(); loadFin(); });
@@ -2869,21 +2887,21 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   };
 })();
 </script>
-<link rel="stylesheet" href="finance.css?v=202612191900">
+<link rel="stylesheet" href="finance.css?v=202612192100">
 <script src="askmd.js?v=202612102330"></script>
 <script src="chathist.js?v=202612190500"></script>
-<script src="auth.js?v=202612191900"></script>
-<script src="bell.js?v=202612191900"></script>
+<script src="auth.js?v=202612192100"></script>
+<script src="bell.js?v=202612192100"></script>
 <script src="whatsnew.js?v=202612191500"></script>
 <script src="bugs.js?v=202612102330"></script>
 <script src="workweek.js?v=1"></script>
 <script src="msgstatus.js?v=202612121600"></script>
 <script src="teamfeed.js?v=202612181300"></script>
-<script src="phoneshell.js?v=202612191900"></script>
+<script src="phoneshell.js?v=202612192100"></script>
 <script src="phonemoney.js?v=202612172355"></script>
 <script src="phonebills.js?v=202612080800"></script>
-<script src="entry-confirm.js?v=202612191900"></script>
-<script src="finance.js?v=202612191900"></script>
+<script src="entry-confirm.js?v=202612192100"></script>
+<script src="finance.js?v=202612192100"></script>
 <script src="budgetcard.js?v=202612080800"></script>
 <script src="reports.js?v=202612080800"></script>
 <script>
@@ -3403,6 +3421,7 @@ window.dashJobMounted = function (el, job) {
             clearInterval(timer); box.textContent = 'Filing ' + word + '…';
             fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: what, caption_client: noteClient, zz: zz, photos: data }) }).then(function (x) { return x.json(); }).then(function (f) {
               if (!f.ok) throw new Error(f.error || 'file');
+              try { if (window.dashRefresh) setTimeout(window.dashRefresh, 800); } catch (e) { }
               done('Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to ' + nameOf(job) + '. ' + (f.shared ? f.shared + ' shown to the client, ' + (f.filed - f.shared) + ' internal.' : 'All internal, the client can’t see them.') + (what ? ' Your note went into today’s daily log' + (noteClient ? ' (client can see it).' : ' (internal).') : ''));
             }, function () { fallback().then(resolve, resolve); });
           }
@@ -3941,6 +3960,7 @@ window.dashJobMounted = function (el, job) {
     return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: cap, title: String(v.title || '').trim(), caption_client: cli, zz: zz0, photos: data.map(function (d) { return Object.assign({}, d, { client: cli }); }) }) })
       .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
         if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
+        try { if (window.dashRefresh) setTimeout(window.dashRefresh, 800); } catch (e) { }
         var n = f.filed + ' photo' + (f.filed === 1 ? '' : 's'), held = (f.held_back || []).length;
         return 'Posted the daily log on ' + (c.jobName || c.job) + ' with ' + n + (cli ? (f.log_shared ? ' (the client can see it' + (held ? '; ' + held + ' looked like paperwork and stayed team only' : '') + ').' : ' (team only: your login cannot share with the client).') : ' (team only).');
       });
@@ -4053,7 +4073,7 @@ window.dashJobMounted = function (el, job) {
   window.bfPhonePhotos = function (job, files) {
   var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
   return Promise.all([].slice.call(files).map(shrink)).then(function (data) { return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: job, caption: '', caption_client: false, zz: zz, photos: data }) }); })
-    .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) { if (!f.ok) throw new Error(f.error || 'Photos did not save. Nothing was filed.'); return 'Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to this job.'; });
+    .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) { if (!f.ok) throw new Error(f.error || 'Photos did not save. Nothing was filed.'); try { if (window.dashRefresh) setTimeout(window.dashRefresh, 800); } catch (e) { } return 'Filed ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' to this job.'; });
 };
 window.bfReceiptRole = function () { return receiptRole(); };
 /* phone + > Bill or Receipt for logins that see no money (field crew): photo first, then this same receipt flow in place (no trip to Ask BF). box = the element to draw in; onDone(text) when finished. */
