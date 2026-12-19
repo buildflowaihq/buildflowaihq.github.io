@@ -865,6 +865,11 @@
     'body.ps-ask.ps-phone .composer.abf-t:not(.abf-rec) #mic{display:none}body.ps-ask.ps-phone .composer:not(.abf-t) #send{display:none}' +
     'body.ps-ask.ps-phone #oldchats,body.ps-ask.ps-phone #camBtn,body.ps-ask.ps-phone #addBtn{display:none}body.ps-ask.ps-phone #camBtn{display:flex}' +
     'body.ps-ask.ps-phone .abf-ph{display:flex}' +
+    'body.ps-ask.ps-phone .flist{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px 4px}body.ps-ask.ps-phone .flist li{position:relative;display:flex;align-items:center;gap:6px;padding:0;border:0;max-width:100%}' +
+    'body.ps-ask.ps-phone .flist li.hasimg span{display:none}body.ps-ask.ps-phone .flist .fthumb{display:block;width:64px;height:64px;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:var(--card2)}' +
+    'body.ps-ask.ps-phone .flist li:not(.hasimg){background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:0 34px 0 12px;min-height:44px}body.ps-ask.ps-phone .flist li:not(.hasimg) span{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}' +
+    'body.ps-ask.ps-phone .flist button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);font-size:0;text-decoration:none;display:flex;align-items:center;justify-content:center}body.ps-ask.ps-phone .flist button:after{content:"\\00d7";font-size:18px;line-height:1}body.ps-ask.ps-phone .flist li:not(.hasimg) button{top:50%;right:6px;transform:translateY(-50%);background:var(--line);color:var(--ink)}' +
+    'body.ps-ask.ps-phone #a2hs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px 6px 12px;margin:0 0 6px;border-radius:14px}body.ps-ask.ps-phone #a2hs[hidden]{display:none}body.ps-ask.ps-phone #a2hs b{flex:1;font-size:14px;font-weight:600}body.ps-ask.ps-phone #a2hs>span{display:none;flex-basis:100%;font-size:14px}body.ps-ask.ps-phone #a2hs.open>span{display:block}body.ps-ask.ps-phone #a2hs .acts{margin:0}body.ps-ask.ps-phone #a2hs .acts button{min-height:36px;padding:0 12px;font-size:14px}' +
     'body.ps-ask.ps-phone .newchat{display:none!important}' +
     'body.ps-ask.ps-phone #plusMenu{position:fixed;z-index:80;flex-direction:column;flex-wrap:nowrap;gap:0;width:230px;padding:6px;background:var(--card2);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.55)}' +
     'body.ps-ask.ps-phone #plusMenu[hidden]{display:none}' +
@@ -894,6 +899,7 @@
       menu.style.top = (mb.getBoundingClientRect().bottom + 6) + 'px'; menu.hidden = false;
     });
     menu.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; menu.hidden = true; var t = $(b.getAttribute('data-t')); if (t) t.click(); });
+    var a2 = $('a2hs'); if (a2) { var ab = a2.querySelector('b'); if (ab) { ab.style.cursor = 'pointer'; ab.addEventListener('click', function () { if (phone()) a2.classList.toggle('open'); }); } }   // phone: the home-screen nudge is a slim bar; tap its title for the steps
     // quick starts (inside .hello, so they vanish once a chat has started)
     var ch = D.createElement('div'); ch.className = 'abf-chips';
     ch.innerHTML = '<button type="button" class="abf-chip" data-q="log">Add today\u2019s daily log<small>Say it or type it</small></button><button type="button" class="abf-chip" data-q="due">What\u2019s due this week?</button><button type="button" class="abf-chip" data-q="rcpt">Snap a bill or receipt<small>Take a photo or pick one</small></button>';
