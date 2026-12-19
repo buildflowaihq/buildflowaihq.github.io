@@ -33,10 +33,12 @@ if (jn) { const mk = (jobs) => { global.window = { dashJobs: () => jobs }; retur
   const f2 = mk([{ id: '3501-glenrose-ave', name: '3501 Glenrose Ave' }, { id: 'loma', name: '320 W Loma Alta' }]);
   ok(f2('3501-glenrose-ave') === '3501 Glenrose Ave', 'job id shows the job name'); ok(f2('loma') === '320 W Loma Alta', 'short job id shows the name');
   ok(f2('320-w-loma-alta') === '320 W Loma Alta', 'slug of the name shows the name'); ok(f2('Some other place') === 'Some other place', 'unknown text stays as typed'); ok(f2('') === '', 'no job, nothing');
-  ok(mk([])('3501-glenrose-ave') === '3501-glenrose-ave', 'jobs not loaded yet: shows what is stored, never blank'); }
+  ok(mk([])('3501-glenrose-ave') === '3501 Glenrose Ave', 'a job this person cannot see reads as words, never a raw id'); ok(mk([])('320-w-loma-alta-rd') === '320 W Loma Alta Rd', 'id words keep numbers, capitalise the rest'); }
 ok(!/var meta = \[t\.job,/.test(app) && /var meta = \[todoJobName\(t\.job\),/.test(app), 'To-do card meta uses the job name');
 ok(/esc\(\[todoJobName\(t\.job\), st\]/.test(app), 'Assigned out rows use the job name');
 ok(!/\(t\.job \? ' \(' \+ t\.job \+ '\)' : ''\)/.test(app), 'Do it / Help me text uses the job name, not the id');
 ok(/\{ id: '', name: todoJobName\(t\.job\) \}/.test(app), 'phone My Tasks falls back to the job name');
+ok(/if \(\/\^Michael\( Kovacs\)\?\$\/\.test\(String\(t\.person \|\| ''\)\)\) t\.person = 'BuildFlowAI';/.test(app), 'staff never see the platform owner as a To-do person or filter chip');
+ok(/var platformMe = TEAM\.some\(/.test(app) && /if \(!platformMe\) todos\.forEach/.test(app) && !/if \(!admin\) todos\.forEach\(function \(t\) \{ \['title'/.test(app), 'owners marked admin by the To-do service are masked too (only the platform person sees the name)');
 process.exit(bad ? 1 : 0);
 
