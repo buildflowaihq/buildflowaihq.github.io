@@ -553,7 +553,15 @@
     var r = m.raw || {}, hasT = /^\d\d:\d\d$/.test(String(r.time || ''));
     return { id: m.id, job: m.job, title: m.title, start: m.date, wd: m.wd || Math.max(1, Math.round((parse(m.end || m.date) - parse(m.date)) / 864e5) + 1), as: (m.as || []).map(function (a) { return a && a.name ? a.name : a; }), prog: m.done ? 100 : (m.prog || 0), color: /^#[0-9a-f]{6}$/i.test(String(r.color || '')) ? r.color : '', hourly: hasT, t1: hasT ? r.time : '09:00', t2: r.endTime || '', rem: r.reminder || '', links: (r.links || []).map(function (l) { return { from: l.from, lag: l.lag || 0 }; }), phase: r.phase || '', tags: (r.tags || []).join(', '), gantt: r.showOnGantt !== false, cv: !!r.clientVisible, vend: (r.vendors || []).slice(), nInt: r.notes || '', nSub: r.subNotes || '' };
   }
+  function edRole() { var r = String(window.__bfRole || '').toLowerCase(); return r === 'field' ? 'field' : (r === 'bookkeeper' || r === 'sub') ? 'view' : ''; }   /* the schedule service lets field crew mark an item complete only, and bookkeeper/sub read only: the screen says so instead of failing on Save */
+  function edLock() {
+    var k = edRole(); if (!k) return; var pn = $('psPn'); if (!pn) return;
+    [].forEach.call(pn.querySelectorAll('input,select,textarea'), function (x) { if (k === 'field' && (x.id === 'psEp' || x.id === 'psEpr')) return; x.disabled = true; });
+    [].forEach.call(pn.querySelectorAll('[data-ps-act^="edrm:"],[data-ps-act="epadd"],[data-ps-act^="epd:"],[data-ps-act^="ewd:"],[data-ps-act="esavec"],[data-ps-act="esaven"],[data-ps-act="emenu:s"],[data-ps-act="emenu:m"]'), function (x) { x.style.display = 'none'; });
+    if (k === 'view') [].forEach.call(pn.querySelectorAll('[data-ps-act="esave"],[data-ps-act="ecomp"]'), function (x) { x.style.display = 'none'; });
+  }
   function edPayload() {
+    if (edRole() === 'field') return { id: ed.id, progress: Math.max(0, Math.min(100, parseInt(ed.prog, 10) || 0)) };
     var f = ed, it = { id: f.id, title: (f.title || '').trim() || (mv && mv.title) || '', assignees: (f.as || []).slice(), workDays: Math.max(0, parseInt(f.wd, 10) || 0), progress: Math.max(0, Math.min(100, parseInt(f.prog, 10) || 0)), color: f.color || '', reminder: f.rem || '', phase: f.phase || '', tags: String(f.tags || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), showOnGantt: !!f.gantt, clientVisible: !!f.cv, vendors: (f.vend || []).slice(), notes: f.nInt || '', subNotes: f.nSub || '', links: (f.links || []).filter(function (l) { return l.from; }) };
     if (f.hourly && f.t1) { it.time = f.t1; if (f.t2) it.endTime = f.t2; } else if (mv && mv.raw && mv.raw.time) it.time = '';
     return it;
@@ -619,6 +627,7 @@
       return h;
     }
     if (edAsk) h += '<div class="bt-card"><h4>Delete this item?</h4><p class="ps-note">&ldquo;' + esc(mv.title) + '&rdquo; will be removed from the schedule.</p><div class="bt-stp"><button type="button" class="bt-btn bt-red" data-ps-act="edel">Delete</button><button type="button" class="bt-btn" data-ps-act="edelno">Cancel</button></div></div>';
+    if (edRole()) h += '<p class="ps-note">' + (edRole() === 'field' ? 'You can mark this item complete. The office changes everything else.' : 'You can look at this item. The office changes it.') + '</p>';
     if (edInfo) h += '<p class="ps-note">Schedule Item: fill in the details, then Save. Copy and Delete are under the three dots.</p>';
     if (edMsg) h += '<p class="ps-note" role="status">' + esc(edMsg) + '</p>';
     h += '<div class="bt-bar"><button type="button" class="bt-i" data-ps-act="einfo" aria-label="Info">&#9432;</button><span style="flex:1"></span><div class="bt-mw"><button type="button" class="bt-i" data-ps-act="emenu:m" aria-label="More actions">&hellip;</button>' + (edMenu === 'm' ? '<div class="bt-pop"><button type="button" data-ps-act="ecopy">Copy</button><button type="button" class="bt-red" data-ps-act="edelask">Delete</button></div>' : '') + '</div><div class="bt-mw"><span class="bt-sv"><button type="button" class="bt-go" data-ps-act="esave">' + (cdBusy === 'save' ? 'Saving&hellip;' : 'Save') + '</button><button type="button" class="bt-go bt-dd" data-ps-act="emenu:s" aria-label="Save options">&#9662;</button></span>' + (edMenu === 's' ? '<div class="bt-pop bt-popr"><button type="button" data-ps-act="esavec">Save and close</button><button type="button" data-ps-act="esaven">Save and new</button></div>' : '') + '</div></div>';
@@ -720,7 +729,7 @@
       }
     }
     var pn0 = $('psPn'), sc0 = pn0.scrollTop;   /* the Schedule Item form re-draws on each toggle: keep the place and use its own bottom bar instead of Close */
-    if (sheet === 'item') { pn0.innerHTML = h; pn0.scrollTop = sc0; return; }
+    if (sheet === 'item') { pn0.innerHTML = h; edLock(); pn0.scrollTop = sc0; return; }
     $('psPn').innerHTML = h + '<button type="button" class="ps-row" data-ps="close" style="justify-content:center;font-weight:700">' + (sheet === 'rcpt' ? 'Done' : 'Close') + '</button>';   /* the receipt screen has ONE closing button in its body: Done */
   }
 

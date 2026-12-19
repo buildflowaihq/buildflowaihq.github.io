@@ -10,6 +10,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end('nf'); } s.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p)); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
 const fails = [], log = []; const check = (ok, what) => { (ok ? log : fails).push((ok ? 'ok   ' : 'FAIL ') + what); };
+const ROLE = process.env.ROLE || '';
 const items = [
   { id: 'zz-s:1', job: 'zz-s', title: 'Pour footings', start: '2026-08-18', end: '2026-08-19', workDays: 2, progress: 0, links: [], color: '#7a4a24', assignees: [], vendors: ['Paragon Spray Foam'], tags: ['Inspection'], showOnGantt: true, clientVisible: true, notes: 'Bring rebar', subNotes: '', reminder: '1 Day Before', completed: null },
   { id: 'zz-s:2', job: 'zz-s', title: 'Waterproof inspection', start: '2026-08-20', end: '2026-08-20', workDays: 1, progress: 0, links: [{ from: 'zz-s:1', lag: 0 }], color: '#7a4a24', assignees: [], time: '09:00', endTime: '10:00' },
@@ -36,6 +37,7 @@ await page.evaluate(() => {
   const sched = [{ date: '2026-08-18', end: '2026-08-19', job: 'zz-s', jobName: 'ZZ Schedule Job', title: 'Pour footings', item: 'zz-s:1', who: '' }, { date: '2026-08-20', end: '2026-08-20', job: 'zz-s', jobName: 'ZZ Schedule Job', title: 'Waterproof inspection', item: 'zz-s:2', who: '' }];
   window.dashPhoneData = () => ({ sched, logs: [], todos: [], jobs: [], today: '2026-08-18' }); window.dashJobs = () => [{ id: 'zz-s', name: 'ZZ Schedule Job' }]; window.dashJob = () => 'zz-s';
 });
+await page.evaluate((r) => { window.__bfRole = r; }, ROLE);
 await page.evaluate(() => window.bfPhoneShell && window.bfPhoneShell.apply && window.bfPhoneShell.apply());
 await page.evaluate(() => window.bfPhoneShell.see('zz-s', 'sched', 'zz-s:1')); await page.waitForSelector('#psPn #psEt', { timeout: 10000 });
 const SH = process.env.SHOTS; const shot = async (n) => { if (SH) { fs.mkdirSync(SH, { recursive: true }); await page.screenshot({ path: path.join(SH, n + '.png') }); } };
