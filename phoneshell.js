@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var msgRows = [], KEY = 'bf-ps', on = false, built = false, cfg = { enabled: false, who: [] }, sheet = '', more = '', pending = null, landed = false;
-  var logFiles = [], logBusy = '', logErr = '', cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'list', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, logTitle = '', lastHtml = '', logDraft = '';
+  var logFiles = [], logBusy = '', logErr = '', cdProp = null, cdDate = '', cdBusy = '', homeOn = 1, moreOpen = {}, mMonth = '', mDay = '', view = '', homeTab = 'sum', sMode = 'list', sRange = 'week', gStart = '', restored = false, mv = null, vis = 'int', shares = { int: true, sub: false, cli: false }, shareTouched = false, logTitle = '', lastHtml = '', logDraft = '';
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   /* photos on a half-typed log survive a reload / the camera reloading the page (IndexedDB; Kyle's 12/17 lost-photo case) */
@@ -303,7 +303,7 @@
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', dash: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', logs: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', more: 'M4 7h16M4 12h16M4 17h16',
     ask: 'M4 5h16v11H9l-5 4zM9 9h6M9 12h4', mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4', plus: 'M12 5v14M5 12h14', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
     todo: 'M5 4h14v16H5zM9 12l2.5 2.5L16 9', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', po: 'M7 3h8l4 4v14H7zM11 12h5M11 16h5', co: 'M7 3h8l4 4v14H7zM10 13h6M10 17h4M13 9v-5',
-    file: 'M4 6h6l2 2h8v11H4z', msg: 'M4 5h16v11H9l-5 4z', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3',
+    file: 'M4 6h6l2 2h8v11H4z', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5a.8.8 0 1 0 .01 0', doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', msg: 'M4 5h16v11H9l-5 4z', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3',
     desk: 'M3 5h18v12H3zM8 21h8M12 17v4', photos: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4', sel: 'M5 4h14v16H5zM8 9h8M8 13h5'
   };
   var svg = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; };
@@ -488,6 +488,8 @@
     return h + d.logs.map(function (l) { return '<div class="psp-log"><b>' + esc(logDate(l.date)) + (l.at && !isNaN(new Date(l.at)) ? ' ' + esc(new Date(l.at).toLocaleTimeString('en-US', { timeZone: window.bfTz || 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })) : '') + (l.title ? ' | ' + esc(l.title) : '') + '</b><div class="psp-muted">' + esc([l.jobName && !d.jobName ? l.jobName : '', l.author, l.visibility, (function (pc) { return pc ? pc + ' photo' + (pc === 1 ? '' : 's') : ''; })(Array.isArray(l.photos) ? l.photos.length : (parseInt(l.photos, 10) || 0))].filter(Boolean).join(' · ')) + '</div>' + (l.text ? '<p>' + esc(String(l.text).slice(0, 220)) + '</p>' : '') + '</div>'; }).join('');
   }
   /* a field with a mic on it: the same dictate() the Ask BF box uses (live words, or the server types out short recordings), so talking works on every field of the phone forms */
+  /* Client can see starts ticked when the client's own setting says so (entry-types.<client>.json types.dailylog.client_default, KDB: on); once the person taps it, their choice stands until the log is published. */
+  function logCli() { return shareTouched ? !!shares.cli : !!(shares.cli || (window.bfEntryFlag && window.bfEntryFlag('dailylog', 'client_default'))); }
   function micField(inner, id) { return '<div class="psp-mw">' + inner + '<button type="button" class="psp-mic" data-for="' + id + '" aria-label="Talk instead of typing">' + svg('mic') + '</button><div class="psp-muted psp-mh" hidden></div></div>'; }
   function composeHtml() {
     var j = curJob() === 'all' ? '' : jobName(), td = (window.bfLocalToday && window.bfLocalToday()) || '';
@@ -496,11 +498,11 @@
       '<button type="button" class="psp-jobrow" data-ps-act="formjob"><span>Job *</span><b>' + esc(j || 'Choose a job') + '</b><i>&#9662;</i></button>' +
       '<div class="psp-jobrow psp-daterow"><span>Date *</span><b>' + esc(td ? fmt(td, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Today') + '</b></div>' +
       micField('<textarea class="psp-ta psp-lt" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>', 'psLogText') +
-      '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('cam') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
-      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (shares.cli ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
+      '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('img') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
+      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (logCli() ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
       (logFiles.length ? '<div class="psp-thumbs">' + logFiles.map(function (f, i) { return '<span class="psp-th"><img alt="" src="' + esc(f.__u || (f.__u = URL.createObjectURL(f))) + '"><button type="button" aria-label="Remove photo" data-ps-act="logrm:' + i + '">&times;</button></span>'; }).join('') + '</div>' : '') +
       (logErr ? '<div class="psp-muted" style="color:#F2A0A0;margin:2px 2px 6px">' + esc(logErr) + '</div>' : '') +
-      (shares.cli ? '<div class="psp-muted" style="margin:2px 2px 0">Publish shares this log, and its photos, with the client on their portal.</div>' : '');
+      (logCli() ? '<div class="psp-muted" style="margin:2px 2px 0">Publish shares this log, and its photos, with the client on their portal.</div>' : '');
   }
   function dashTabs() {
     var v = view === 'compose' ? 'logs' : view;
@@ -540,7 +542,7 @@
       /* ONE fixed order for everyone (Michael 12/18); per-client override in phone-shell.json "plus". Items a person's rights don't allow are hidden, never greyed. */
       var rcptRole = !!(window.bfReceiptRole && window.bfReceiptRole()), ITEMS = {
         log: function () { return row('logs', 'Daily Log', 'What happened today on site', 'compose'); },
-        receipt: function () { return rcptRole ? row('bill', 'Bill or Receipt', 'Take a photo of the receipt', 'rcptcam') : row('bill', 'Bill or Receipt', '', 'form:bill'); },
+        receipt: function () { return row('bill', 'Receipt', 'Take a photo; BuildFlowAI reads it and files it', 'rcptcam'); },   /* the field's way in for everyone (Michael 12/19); the full Bill form stays on the desktop and the bill list */
         photos: function () { return row('cam', 'Photos or files', 'Filed to this job', 'pfsheet'); },
         todo: function () { return row('todo', 'To-do', 'Something someone needs to do', 'todonew'); },
         co: function () { return (pgs.co && !rcptRole) ? row('co', 'Change order', '', 'form:co') : ''; },
@@ -554,7 +556,7 @@
     } else if (sheet === 'rcpt') {
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>Receipt</h3></div><div id="psRcptBox" class="psp-muted" style="display:block;font-size:15px;color:#F1EEE6;line-height:1.5">Reading the receipt…</div>';
     } else if (sheet === 'pf') {
-      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps-act="addsheet">&lsaquo;</button><h3>Photos or files</h3></div>' + row('cam', 'Camera', '', 'pfcam') + row('cam', 'Library', '', 'addphotos') + row('dot', 'Files', '', 'photosfiles');
+      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps-act="addsheet">&lsaquo;</button><h3>Photos or files</h3></div>' + row('cam', 'Camera', '', 'pfcam') + row('img', 'Library', '', 'addphotos') + row('doc', 'Files', '', 'photosfiles');
     } else if (sheet === 'todo') {
       /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>To-do</h3>' + sayChip('tdsay') + '</div>' + (curJob() === 'all' ? '' : '<p class="ps-note">For ' + esc(jobName()) + '</p>') + '<div class="ps-f"><label for="psTd">New to-do</label>' + micField('<input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or tap the mic and say it" autocomplete="off">', 'psTd') + '</div>' + row('todo', 'Add', '', 'tdadd');
@@ -641,7 +643,7 @@
         h = '<h3>' + esc(more) + '</h3>' + (g ? lastFirst(g.pages).map(function (p) { return nav(p.label, p.id === lastFin() ? 'Last opened' : '', 'pg:' + p.id); }).join('') : '') + '<button type="button" class="ps-row" data-ps-act="back"><span class="ps-t">‹ Back to More</span></button>';
       }
     }
-    $('psPn').innerHTML = h + '<button type="button" class="ps-row" data-ps="close" style="justify-content:center;font-weight:700">Close</button>';
+    $('psPn').innerHTML = h + '<button type="button" class="ps-row" data-ps="close" style="justify-content:center;font-weight:700">' + (sheet === 'rcpt' ? 'Done' : 'Close') + '</button>';   /* the receipt screen has ONE closing button in its body: Done */
   }
 
   function act(a) {
@@ -654,11 +656,11 @@
     else if (a === 'notenew') { if (curJob() === 'all') { pending = function () { openSheet('note', true); }; openSheet('job'); } else openSheet('note', true); }
     else if (a === 'notesay') { say('Add a daily log to ' + jobName() + ': '); }
     else if (a === 'noteadd') { var ntv = ($('psNt') && $('psNt').value || '').trim(); if (ntv) say('Add a daily log to ' + jobName() + ': ' + ntv); }
-    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) return; var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); toast(msg); }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
+    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) { toast('Type or say the to-do first.'); if ($('psTd')) $('psTd').focus(); return; } var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); toast(msg); }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
     else if (a === 'pfsheet') { openSheet('pf'); }
     else if (a === 'addsheet') { openSheet('add'); }
-    else if (a === 'rcptcam') { closeAll(); var ri = document.createElement('input'); ri.type = 'file'; ri.accept = 'image/*'; ri.setAttribute('capture', 'environment'); ri.multiple = true; ri.style.display = 'none'; document.body.appendChild(ri); ri.addEventListener('change', function () { var fl = [].slice.call(ri.files || []); setTimeout(function () { ri.remove(); }, 0); if (!fl.length) return; openSheet('rcpt', true); setTimeout(function () { var bx = $('psRcptBox'); if (bx && window.bfPhoneReceipt) window.bfPhoneReceipt(fl, bx).then(function () { if (bx && bx.parentNode && !bx.querySelector('button, select')) bx.insertAdjacentHTML('beforeend', '<button type="button" class="psp-lnk" data-ps="close">Done</button>'); }); }, 50); }); ri.click(); }
+    else if (a === 'rcptcam') { closeAll(); var ri = document.createElement('input'); ri.type = 'file'; ri.accept = 'image/*'; ri.setAttribute('capture', 'environment'); ri.multiple = true; ri.style.display = 'none'; document.body.appendChild(ri); ri.addEventListener('change', function () { var fl = [].slice.call(ri.files || []); setTimeout(function () { ri.remove(); }, 0); if (!fl.length) return; openSheet('rcpt', true); setTimeout(function () { var bx = $('psRcptBox'); if (bx && window.bfPhoneReceipt) window.bfPhoneReceipt(fl, bx); }, 50); }); ri.click(); }
     else if (a === 'pfcam' || a === 'addphotos') { var pj = window.bfJobInfo ? window.bfJobInfo() : null; if ((!pj || !pj.id) && recents()[0] && window.dashSetJob) { window.dashSetJob(recents()[0]); pj = window.bfJobInfo ? window.bfJobInfo() : null; } closeAll(); var go2 = function () { var jj = window.bfJobInfo ? window.bfJobInfo() : null; if (!jj || !jj.id) return; var pi = document.createElement('input'); pi.type = 'file'; pi.accept = 'image/*'; if (a === 'pfcam') pi.setAttribute('capture', 'environment'); else pi.multiple = true; pi.style.display = 'none'; document.body.appendChild(pi); pi.addEventListener('change', function () { var fl = [].slice.call(pi.files || []); setTimeout(function () { pi.remove(); }, 0); if (!fl.length) return; toast('Filing ' + fl.length + ' photo' + (fl.length > 1 ? 's' : '') + '…'); window.bfPhonePhotos(jj.id, fl).then(function (m) { toast(m + ' ' + 'Team only.'); if (window.dashRefresh) window.dashRefresh(); }, function (e) { toast((e && e.message) || 'Photos did not save. Nothing was filed.'); }); }); pi.click(); }; if (!pj || !pj.id) { pending = go2; openSheet('job'); } else go2(); }   /* BT: Photos or files > Camera / Library: files to this job right here, no trip to Ask BF */
     else if (a === 'photosfiles') { var ji2 = window.bfJobInfo ? window.bfJobInfo() : null, fi = $('files'); closeAll(); if (fi) { window.__pjh = ji2 ? ji2.id : ''; fi.removeAttribute('accept'); fi.click(); } }   /* the desktop + menu's Photos or files, filed to this job */
     else if (a === 'billrcpt') { closeAll(); tab('chat'); setTimeout(function () { var pl = $('plus'), pm = $('plusMenu'); if (pl && pm && pm.hidden) pl.click(); }, 250); }
@@ -686,8 +688,8 @@
         var cj2 = curJob(), jn2 = jobName();
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
-        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: shares.cli ? 'client' : 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
-          logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
+        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: logCli() ? 'client' : 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
+          logBusy = ''; shareTouched = false; shares.cli = false; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           toast(msg);
         }, function (err) { logBusy = ''; logErr = (err && err.message) || 'That did not save. Nothing was added.'; lastHtml = ''; paint(); });
@@ -720,7 +722,7 @@
     else if ((m = a.match(/^mvto:(.+)$/))) { var it = mv; closeAll(); if (it) say('Move ' + it.title + ' to ' + m[1] + (it.jobName ? ' on ' + it.jobName : '')); }
     else if ((m = a.match(/^move:(\d+)$/))) { mv = (window.__psItems || [])[+m[1]]; if (mv) openSheet('move'); }
     else if ((m = a.match(/^done:(\d+)$/))) { var it = (window.__psItems || [])[+m[1]]; if (it) { closeAll(); say("Mark " + it.title + " done" + (it.jobName ? " on " + it.jobName : "")); } }
-    else if ((m = a.match(/^vis:(.+)$/))) { shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
+    else if ((m = a.match(/^vis:(.+)$/))) { if (m[1] === 'cli') { shares.cli = !logCli(); shareTouched = true; } else shares[m[1]] = !shares[m[1]]; lastHtml = ''; if ($('psLogText')) logDraft = $('psLogText').value; if ($('psLogTitle')) logTitle = $('psLogTitle').value; paint(); }
     else if ((m = a.match(/^htab:(.+)$/))) { homeTab = m[1]; lastHtml = ''; paint(); }
     else if ((m = a.match(/^mnav:(-?\d)$/))) { var mm = new Date(+mMonth.slice(0, 4), +mMonth.slice(5, 7) - 1 + (+m[1]), 1); mMonth = mm.getFullYear() + '-' + (mm.getMonth() < 9 ? '0' : '') + (mm.getMonth() + 1); mDay = ''; lastHtml = ''; paint(); }
     else if ((m = a.match(/^mday:(.+)$/))) { mDay = m[1]; lastHtml = ''; paint(); }

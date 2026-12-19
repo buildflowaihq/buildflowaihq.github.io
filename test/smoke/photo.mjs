@@ -1,4 +1,5 @@
-// Photo choice test: every photo needs an explicit "Client can see / Team only" choice, nothing is preselected, nothing files until File photos is tapped. DRY RUN (all network mocked).
+// Photo choice test (Michael 12/19 "Have the share pre-checked", same as the + Daily log form): every photo starts on "Client can see", one tap makes it "Team only",
+// words like "team only" start them all on Team only, and nothing files until File photos is tapped. Receipts are held by the server (not tested here). DRY RUN (all network mocked).
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), KEY = 'smoketestkey0123456789abcdef';
@@ -23,11 +24,16 @@ const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => error
 await page.goto(`${base}/app.html?k=${KEY}`, { waitUntil: 'load' }); await page.waitForTimeout(800);
 await page.locator('#files').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: png }]);
 await page.waitForTimeout(500); await page.locator('#send').click(); const go = page.getByRole('button', { name: 'File photos' }); await go.waitFor({ timeout: 8000 });
-check(await go.isDisabled(), 'File photos is disabled until every photo has a choice');
+check(!(await go.isDisabled()), 'File photos is ready at once: every photo starts on Client can see');
 await page.waitForTimeout(9500); check(filed.length === 0, 'nothing files by itself after 9 seconds');
-await page.getByRole('button', { name: 'Client can see' }).first().click(); check(await go.isDisabled(), 'still disabled with one photo undecided');
-await page.getByRole('button', { name: 'Team only' }).nth(1).click(); check(!(await go.isDisabled()), 'enabled once both photos are chosen');
+await page.getByRole('button', { name: 'Team only' }).nth(1).click();
 await go.click(); await page.waitForTimeout(600);
-check(filed.length === 1 && filed[0].photos[0].client === true && filed[0].photos[1].client === false, 'filed with the exact choices (first visible, second team only)');
+check(filed.length === 1 && filed[0].photos[0].client === true && filed[0].photos[1].client === false, 'filed with the exact choices (first pre-checked for the client, second switched to team only)');
+// the person says team only: everything starts on Team only
+await page.locator('#files').setInputFiles([{ name: 'c.png', mimeType: 'image/png', buffer: png }]);
+await page.locator('#what').fill('team only, bolts need cutting');
+await page.waitForTimeout(300); await page.locator('#send').click(); const go2 = page.getByRole('button', { name: 'File photos' }).last(); await go2.waitFor({ timeout: 8000 });
+await go2.click(); await page.waitForTimeout(600);
+check(filed.length === 2 && filed[1].photos[0].client === false && filed[1].caption_client === false, 'words "team only" start the photo and the note on Team only: ' + JSON.stringify(filed[1] && { p: filed[1].photos.map((x) => x.client), n: filed[1].caption_client, c: filed[1].caption }));
 check(errors.length === 0, 'no page errors ' + errors.join('|'));
 await browser.close(); srv.close(); console.log(log.join('\n') + (fails.length ? '\n' + fails.join('\n') : '')); process.exit(fails.length ? 1 : 0);
