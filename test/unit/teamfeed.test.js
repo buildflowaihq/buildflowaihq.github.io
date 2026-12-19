@@ -44,7 +44,7 @@ const rows = [
   b.F.init({ base: 'https://chat.test', key: 'bf_x' }); await tick();
   assert.equal(b.F.ready(), true);
   let h = b.F.html('phone', 'all', legacy);
-  assert.ok(h.includes('Kyle Test</span> added a Change Order draft') && h.includes('CO 0004 · Kitchen window · $16,912.50') && h.includes('data-tf-open'), 'who, what, detail, amount, link');
+  assert.ok(h.includes('<b>Added a Change Order draft</b>') && h.includes('Kyle Test') && h.includes('CO 0004 · Kitchen window · $16,912.50') && h.includes('data-tf-open'), 'who, what, detail, amount, link');
   assert.ok(h.includes('ZZ Job A') && h.includes('ZZ Job B'), 'all jobs: rows say the job');
   assert.ok(/data-tf-f="person"[\s\S]*Everyone/.test(h) && /data-tf-f="type1"[\s\S]*All types/.test(h) && /data-tf-f="days"/.test(h), 'phone pills: Everyone, All types, date range');
   assert.ok(h.includes('class="ps-date"'), 'phone pills use the phone shell\'s own select style');
@@ -52,7 +52,7 @@ const rows = [
   assert.ok(!one.includes('ZZ Job A') && !one.includes('Rough plumbing'), 'one job: no job name on rows, other jobs left out');
   // 3. older rows still render
   // 12/19e: a daily log reads like every other row: bold actor first, "<actor> added a daily log: <title>", chip Daily log (the stored text stays as it was)
-  assert.ok(h.includes('<span class="tf-who">Pat Owner</span> added a daily log: Framing check') && !h.includes('Daily log added: Framing check'), 'daily log row: bold actor first, then "added a daily log: Title"');
+  assert.ok(h.includes('<b>Added a daily log: Framing check</b>') && h.includes('Pat Owner') && !h.includes('Daily log added: Framing check'), 'daily log row: headline is what happened, the person is in the small line');
   for (const t of ['Note added: Check the beam (Framing)', 'Message sent: Hello (Mary Kovacs)', 'Bill: Lumber (Tony Field)']) assert.ok(h.includes(t), 'older row still renders: ' + t);
   // 12/19 Site Note dropped everywhere: an older site-note row keeps its exact note text, labelled "Note" (sentence and chip), filed under Daily logs, opens the old notes
   for (const mode of ['phone', 'page', 'card']) { const x = b.F.html(mode, 'all', legacy); assert.ok(!/site note/i.test(x), mode + ': the words "Site note" are shown nowhere'); }
@@ -68,16 +68,16 @@ const rows = [
   assert.ok(card.includes('Recent activity from your team') && card.includes('data-tf-all="all"') && card.includes('See all activity'), 'desktop card: same title, plus See all activity');
   // filters (client side, among what the server allowed)
   b.listeners.change[0]({ target: { value: 'Sam', getAttribute: (k) => (k === 'data-tf-f' ? 'person' : null), hasAttribute: () => false } });
-  h = b.F.html('phone', 'all', legacy); assert.ok(h.includes('moved a schedule item') && !h.includes('Change Order draft'), 'Performed by filter');
+  h = b.F.html('phone', 'all', legacy); assert.ok(h.includes('Moved a schedule item') && !h.includes('Change Order draft'), 'Performed by filter');
   b.listeners.change[0]({ target: { value: '', getAttribute: (k) => (k === 'data-tf-f' ? 'person' : null), hasAttribute: () => false } });
   b.listeners.change[0]({ target: { value: 'po', getAttribute: (k) => (k === 'data-tf-f' ? 'type1' : null), hasAttribute: () => false } });
-  h = b.F.html('phone', 'all', legacy); assert.ok(h.includes('issued a Purchase Order') && !h.includes('Change Order draft') && !h.includes('Daily log added'), 'Type filter');
+  h = b.F.html('phone', 'all', legacy); assert.ok(h.includes('Issued a Purchase Order') && !h.includes('Change Order draft') && !h.includes('Daily log added'), 'Type filter');
 
   // money off: the server sent no amount; the row says so for CO/PO, never shows a figure
   const noMoney = rows.map((r) => { const x = Object.assign({}, r); delete x.amount; return x; });
   b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders']], money: false }); b.F.init({ base: 'https://chat.test', key: 'bf_pm' }); await tick();
   h = b.F.html('phone', 'all', []);
-  assert.ok(!/\$\d/.test(h) && !h.includes('Change Order draft') && h.includes('moved a schedule item'), 'See money off: no figure anywhere and no change order rows (12/18b: the finance pages refuse this login, so its rights have no CO page)');
+  assert.ok(!/\$\d/.test(h) && !h.includes('Change Order draft') && h.includes('Moved a schedule item'), 'See money off: no figure anywhere and no change order rows (12/18b: the finance pages refuse this login, so its rights have no CO page)');
   // every row opens the item it names: a field/PM app has no Change orders or PO page (app.html navGroups), so those rows and type pills are not shown
   b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['po', 'Purchase orders'], ['sched', 'Schedule']], money: true });
   b.F.init({ base: 'https://chat.test', key: 'bf_field' }); await tick();
@@ -85,10 +85,10 @@ const rows = [
   const fieldNav = [{ name: 'Jobs', pages: [{ id: 'summary' }] }, { name: 'Project Management', pages: [{ id: 'sched' }, { id: 'logs' }] }];
   b.win.dashNav = () => fieldNav;
   h = b.F.html('phone', 'all', []);
-  assert.ok(h.includes('moved a schedule item') && !h.includes('Change Order draft') && !h.includes('Purchase Order') && !/value="co"|value="po"/.test(h), 'a row the person cannot open (no Change orders / PO page for their role) is not shown, nor its type pill');
+  assert.ok(h.includes('Moved a schedule item') && !h.includes('Change Order draft') && !h.includes('Purchase Order') && !/value="co"|value="po"/.test(h), 'a row the person cannot open (no Change orders / PO page for their role) is not shown, nor its type pill');
   b.win.dashNav = () => fieldNav.concat([{ name: 'Financial', pages: [{ id: 'co' }, { id: 'fpo' }] }]);
   h = b.F.html('phone', 'all', []);
-  assert.ok(h.includes('Change Order draft') && h.includes('issued a Purchase Order'), 'with those pages in the person\'s app, the rows show and open');
+  assert.ok(h.includes('Change Order draft') && h.includes('Issued a Purchase Order'), 'with those pages in the person\'s app, the rows show and open');
   // 12/18b RIGHTS, not role names: a change order row needs the server's finance rights (money:true, the finance route gate's own test on see_financials / field)
   // AND the CO page in this person's menu. A PM with See money off: the server says money:false -> no CO row even if a menu had the page.
   b = boot({ ok: true, rows: noMoney, people: [], groups: [['co', 'Change orders'], ['sched', 'Schedule']], money: false }); b.F.init({ base: 'https://chat.test', key: 'bf_pm' }); await tick();
@@ -127,7 +127,7 @@ const rows = [
   // a daily log saved from the app (new-style row: kind log, actor, exact time) shows in the feed with its time in the viewer zone, in the Daily logs group
   b = boot({ ok: true, rows: [], people: [], groups: [['log', 'Daily logs']], money: false, tz: 'America/Los_Angeles' }); b.F.init({ base: 'https://chat.test', key: 'bf_log' }); await tick();
   h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Daily log added: ZZ footing inspection (ZZ Field)', kind: 'log', actor: 'ZZ Field', at }]);
-  assert.ok(h.includes('<span class="tf-who">ZZ Field</span> added a daily log: ZZ footing inspection') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
+  assert.ok(h.includes('<b>Added a daily log: ZZ footing inspection</b>') && h.includes('ZZ Field') && h.includes('1:10 PM') && h.includes('tf-log') && h.includes('>ZF<'), 'new-style daily log row: text, time in the viewer zone, Daily log chip, initials');
   // 12/19e legacy daily-log rows keep working: no actor field (actor read from the stored "(Person)" suffix), a title field (rows since 12/19e), a title with its own brackets, and no actor at all (old text kept)
   {
     const L = b.F._legacyRow;
@@ -152,7 +152,7 @@ const rows = [
   b.F.init({ base: 'https://chat.test', key: 'bf_plat' }); await tick();
   h = b.F.html('phone', 'all', [{ date: 'Dec 18', iso: '2026-12-18', job: 'zz-a', text: 'Schedule synced (System)', kind: 'sched', at }]);
   assert.ok(!/>System</.test(h) && !/\bSystem\b/.test(h.replace(/<[^>]*>/g, ' ')), 'no row shows the word System: ' + h.replace(/<[^>]*>/g, ' ').slice(0, 400));
-  assert.strictEqual((h.match(/<span class="tf-who">ZZ Platform Co<\/span>/g) || []).length, 3, 'system, old "System" and blank actors all show the platform name');
+  assert.strictEqual((h.match(/<small>[^<]*ZZ Platform Co[^<]*<\/small>/g) || []).length, 3, 'system, old "System" and blank actors all show the platform name');
   assert.ok(h.includes('Schedule synced (ZZ Platform Co)') && (h.match(/>ZP<\/i>|>ZC<\/i>/g) || []).length >= 4, 'older rows too; avatar initials come from the platform name');
   assert.ok(!/<option[^>]*>System</.test(h) && /<option value="ZZ Platform Co">/.test(h), 'Performed by lists the platform name, never System');
   // 12/19: where the server built a job's daily-log / schedule rows from the records themselves (answer.covered), the older line of the same kind is not shown a second time

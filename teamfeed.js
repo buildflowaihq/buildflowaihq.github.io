@@ -98,7 +98,7 @@
   function dayOf(r) { var t = Date.parse(r.at); return isNaN(t) ? (r.date || '') : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone() }).toUpperCase(); }
   function timeOf(r) { var t = Date.parse(r.at); return isNaN(t) || r.legacy && !/T\d\d:\d\d/.test(r.at) || /T12:00:00$/.test(r.at) ? '' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone() }); }
   function amountPart(r) { if (r.amount != null) return ' · ' + money(r.amount); if (!T.money && !r.legacy && r.group === 'co') return ' · <i>amount hidden</i>'; return ''; }
-  function sentence(r) { return r.legacy && !r.action ? esc(r.text) : '<span class="tf-who">' + esc(r.actor) + '</span> ' + esc(r.action); }
+  function sentence(r) { if (r.legacy && !r.action) return esc(r.text); var a = String(r.action || ''); return esc(a.charAt(0).toUpperCase() + a.slice(1)); }   /* 12/19 (Michael): like BT the headline says what happened; WHO did it goes in the small grey line with the job and the time */
 
   function controls(mode, job, jobs) {
     var sel = function (f, opts, cur, label) { return '<label class="jd-f tf-f"><span>' + esc(label) + '</span><select data-tf-f="' + f + '" aria-label="' + esc(label) + '"' + (mode === 'phone' ? ' class="ps-date"' : '') + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; };
@@ -130,7 +130,7 @@
     T.cur.forEach(function (r, i) {
       var d = dayOf(r), jn = job === 'all' ? (r.job_name || (window.dashJobs ? ((window.dashJobs() || []).filter(function (j) { return j.id === r.job; })[0] || {}).name : '') || '') : '';
       if (d !== last) { h += mode === 'phone' ? '<div class="psp-day">' + esc(d) + '</div>' : '<div class="dk-bt-d">' + esc(d) + '</div>'; last = d; }
-      var top = '<small>' + esc(jn) + (jn && timeOf(r) ? ' · ' : '') + esc(timeOf(r)) + '</small>';
+      var top = '<small>' + [jn, (r.legacy && !r.action) ? '' : r.actor, timeOf(r)].filter(Boolean).map(esc).join(' · ') + '</small>';
       var det = (r.detail ? esc(r.detail) : '') + amountPart(r);
       var chip = '<span class="' + (mode === 'phone' ? 'psp-chip' : 'dk-tag a') + ' tf-chip tf-' + esc(r.group) + '">' + esc(r.chip || CHIP[r.group] || 'Update') + '</span>';
       var open = r.link && r.link.pg ? ' role="button" tabindex="0" data-tf-open="' + i + '"' : '';
@@ -145,7 +145,7 @@
   var CSS = '.tf-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}.tf-pills .tf-f{min-width:0}.tf-pills select{width:100%;text-overflow:ellipsis}.tf-f>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tf-side .tf-f>span{position:static;width:auto;height:auto;clip:auto}' +
     '.tf-pills select.ps-date{min-height:44px;border-radius:999px;font-size:14px;padding:0 10px}.tf-side .tf-f{margin:0 0 12px}.tf-types{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}.tf-lab{font-size:12px;color:var(--faint,#A9A79F);text-transform:uppercase;letter-spacing:.05em}' +
     '.tf-row[data-tf-open]{cursor:pointer}.tf-th{display:flex;gap:6px;margin:8px 0 2px}.tf-ph{display:block;width:72px;height:56px;border-radius:8px;overflow:hidden;background:#3a3d42}.tf-ph img{display:block;width:100%;height:100%;object-fit:cover}.tf-row .tf-l{display:flex;gap:10px;align-items:flex-start}.psp-log.tf-row .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#262A2F;border:1px solid #33373D;color:#F1EEE6;font-style:normal;font-size:13px;font-weight:700}' +
-    '.tf-row small{display:block;font-size:12px;color:var(--muted,#A9A79F)}.tf-row b{display:block;font-weight:400}.tf-row .tf-who{font-weight:700}.tf-row .tf-det{display:block;font-size:13px;color:var(--muted,#A9A79F);margin-top:2px}.tf-row .tf-chip{display:inline-block;margin-top:6px}' +
+    '.tf-row small{display:block;font-size:12px;color:var(--muted,#A9A79F)}.tf-row b{display:block;font-weight:600}.tf-row .tf-det{display:block;font-size:13px;color:var(--muted,#A9A79F);margin-top:2px}.tf-row .tf-chip{display:inline-block;margin-top:6px}' +
     '.dash .dk-d .tf-page .dk-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);font-style:normal;font-size:13px;font-weight:700}';
   function css() { if (document.getElementById('tf-css')) return; var s = document.createElement('style'); s.id = 'tf-css'; s.textContent = CSS; document.head.appendChild(s); }
 
