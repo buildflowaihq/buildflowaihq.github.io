@@ -38,14 +38,16 @@
       }).catch(function (e) { T.busy = false; T.err = String(e); });
   }
 
-  /* Older rows the app already had (daily log / site note / message added, schedule log lines, Buildertrend-synced): kept, shown with the new ones. */
+  /* Older rows the app already had (daily log / note / message added, schedule log lines, Buildertrend-synced): kept, shown with the new ones.
+     12/19 (Michael 12/18, Site Note dropped everywhere): new notes arrive as daily-log rows. An older note row keeps its exact note text, labelled "Note" (sentence and chip). */
   function initials(n) { var w = String(n || '').split(/\s+/).filter(Boolean); return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase() : ''; }
   function legacyRow(a) {
-    var t = String(a.text || '').replace(/\(System\)\s*$/, function (x) { return T.platform ? '(' + T.platform + ')' : x; }), m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/);
-    var g = a.kind === 'log' || a.kind === 'note' || /^(Daily log|Site note) added/.test(t) ? 'log' : /^Schedule/.test(t) ? 'sched' : 'other';
-    var pg = a.kind === 'note' || /^Site note/.test(t) ? 'notes' : a.kind === 'msg' || /^Message sent/.test(t) ? 'msgs' : g === 'log' ? 'logs' : g === 'sched' ? 'sched' : '';
+    var note = a.kind === 'note' || /^Site note added/.test(String(a.text || ''));
+    var t = String(a.text || '').replace(/^Site note added:/, 'Note added:').replace(/\(System\)\s*$/, function (x) { return T.platform ? '(' + T.platform + ')' : x; }), m = t.match(/\(([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)*)\)\s*$/);
+    var g = a.kind === 'log' || note || /^Daily log added/.test(t) ? 'log' : /^Schedule/.test(t) ? 'sched' : 'other';
+    var pg = note ? 'notes' : a.kind === 'msg' || /^Message sent/.test(t) ? 'msgs' : g === 'log' ? 'logs' : g === 'sched' ? 'sched' : '';
     var at = a.at || (a.iso && a.iso.length > 10 ? a.iso : a.iso ? a.iso + 'T12:00:00' : '');
-    return { legacy: true, group: g, actor: shownWho(a.actor || (m ? m[1] : '')), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
+    return { legacy: true, group: g, chip: note ? 'Note' : '', actor: shownWho(a.actor || (m ? m[1] : '')), text: t, job: a.job || '', at: at, date: a.date || '', link: pg ? { pg: pg, job: a.job || '', needle: '' } : null };
   }
   /* Every row opens the item it names. A change order, PO, bill or invoice row needs BOTH rights: the server's (money:true = the finance pages let this login in, the same
      test the finance worker's route gate uses: login role field or "See money" off is refused) and the page in this person's app menu (navGroups, via dashNav). 12/18b */
@@ -110,7 +112,7 @@
       if (d !== last) { h += mode === 'phone' ? '<div class="psp-day">' + esc(d) + '</div>' : '<div class="dk-bt-d">' + esc(d) + '</div>'; last = d; }
       var top = '<small>' + esc(jn) + (jn && timeOf(r) ? ' · ' : '') + esc(timeOf(r)) + '</small>';
       var det = (r.detail ? esc(r.detail) : '') + amountPart(r);
-      var chip = '<span class="' + (mode === 'phone' ? 'psp-chip' : 'dk-tag a') + ' tf-chip tf-' + esc(r.group) + '">' + esc(CHIP[r.group] || 'Update') + '</span>';
+      var chip = '<span class="' + (mode === 'phone' ? 'psp-chip' : 'dk-tag a') + ' tf-chip tf-' + esc(r.group) + '">' + esc(r.chip || CHIP[r.group] || 'Update') + '</span>';
       var open = r.link && r.link.pg ? ' role="button" tabindex="0" data-tf-open="' + i + '"' : '';
       var av = '<i class="dk-av">' + esc(initials(r.actor) || '·') + '</i>';
       if (mode === 'phone') h += '<div class="psp-log tf-row"' + open + '><div class="tf-l">' + av + '<div>' + top + '<b>' + sentence(r) + '</b>' + (det ? '<p>' + det + '</p>' : '') + chip + '</div></div></div>';
