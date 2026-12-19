@@ -3935,20 +3935,22 @@ window.dashJobMounted = function (el, job) {
         .catch(function (e) { throw new Error((done ? 'Added ' + done + ' of ' + items.length + ' items, then it stopped: ' : 'Nothing was added: ') + e.message); });
     }
   };
+  // One Publish = one log with its photos. The photo route writes the log; the person's "Client can see" tick is the approval: the log is shared and its photos follow it (paper is still held back by the server).
+  window.bfFilePhotoLog = function (c, v, data) {
+    var zz0 = /[?&]zz=1\b/.test(location.search), cli = v.share === 'client', cap = String(v.notes || '').trim();
+    return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: cap, title: String(v.title || '').trim(), caption_client: cli, zz: zz0, photos: data.map(function (d) { return Object.assign({}, d, { client: cli }); }) }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
+        if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
+        var n = f.filed + ' photo' + (f.filed === 1 ? '' : 's'), held = (f.held_back || []).length;
+        return 'Posted the daily log on ' + (c.jobName || c.job) + ' with ' + n + (cli ? (f.log_shared ? ' (the client can see it' + (held ? '; ' + held + ' looked like paperwork and stayed team only' : '') + ').' : ' (team only: your login cannot share with the client).') : ' (team only).');
+      });
+  };
   ACT.dailylog = {   // daily log pop-up: saves a real log on the job (shows in Daily Logs). Visible to the client only if you pick Client and team.
     send: function (v, c, photos) {
       var notes = String(v.notes || '').trim(); if (!notes && photos && photos.length) { v = Object.assign({}, v, { notes: String(v.title || '').trim() || 'Photos' }); notes = v.notes; }   /* like the phone form: pictures alone are a log */
       if (!notes) return Promise.reject(new Error('Write what happened on site, or add a photo.'));
       var sendLog = this.sendLog;
-      if (photos && photos.length && c && c.job) {   /* ONE call makes ONE log with its photos (the photo route writes the log); a separate log call as well would make two */
-        if (v.share === 'client') return Promise.reject(new Error('Photos are team only for now. Untick Client can see, or remove the photos. Nothing was saved.'));
-        var zz0 = /[?&]zz=1\b/.test(location.search);
-        return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ job: c.job, caption: notes, title: String(v.title || '').trim(), caption_client: false, zz: zz0, photos: photos }) })
-          .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
-            if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t post a daily log on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
-            return 'Posted the daily log on ' + (c.jobName || c.job) + ' with ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' (team only).';
-          });
-      }
+      if (photos && photos.length && c && c.job) return window.bfFilePhotoLog(c, v, photos);   /* ONE call makes ONE log with its photos (the photo route writes the log) */
       return sendLog(v, c);
     },
     sendLog: function (v, c) {
@@ -4067,12 +4069,7 @@ window.bfPhoneSave = function (type, v, c, files) {
     if (type !== 'dailylog') return Promise.reject(new Error('Unknown form.'));
     if (!files.length) return ACT.dailylog.send(v, c);
     var zz = /[?&]zz=1\b/.test(location.search), H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
-    return Promise.all(files.map(shrink)).then(function (data) {
-      return fetch(CHAT + '/api/photo/file', { method: 'POST', headers: H, body: JSON.stringify({ job: c.job, caption: String(v.notes || '').trim(), title: String(v.title || '').trim(), caption_client: false, zz: zz, photos: data }) });
-    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (f) {
-      if (!f.ok) throw new Error(f.error === 'Not allowed.' ? 'Your login can\u2019t add photos on this job. Nothing was saved.' : (f.error || 'The photos did not save. Nothing was added.'));
-      return 'Saved to ' + (c.jobName || c.job) + ': the log and ' + f.filed + ' photo' + (f.filed === 1 ? '' : 's') + ' (team only).';
-    });
+    return Promise.all(files.map(shrink)).then(function (data) { return window.bfFilePhotoLog(c, v, data); });
   };
   // ---------- Bank catch-up: a bank (or credit card) CSV/PDF becomes ONE review list. Nothing is recorded until the person taps Record. ----------
   function readText(f) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsText(f); }); }

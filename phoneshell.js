@@ -497,10 +497,10 @@
       '<div class="psp-jobrow psp-daterow"><span>Date *</span><b>' + esc(td ? fmt(td, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Today') + '</b></div>' +
       micField('<textarea class="psp-ta psp-lt" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>', 'psLogText') +
       '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('cam') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
-      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (shares.cli ? ' checked' : '') + '> Client can see (asks for a check first)</label>' +
+      '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (shares.cli ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
       (logFiles.length ? '<div class="psp-thumbs">' + logFiles.map(function (f, i) { return '<span class="psp-th"><img alt="" src="' + esc(f.__u || (f.__u = URL.createObjectURL(f))) + '"><button type="button" aria-label="Remove photo" data-ps-act="logrm:' + i + '">&times;</button></span>'; }).join('') + '</div>' : '') +
       (logErr ? '<div class="psp-muted" style="color:#F2A0A0;margin:2px 2px 6px">' + esc(logErr) + '</div>' : '') +
-      (shares.cli ? '<div class="psp-muted" style="margin:2px 2px 0">Publish opens a quick check first, because the client will see it.</div>' : '');
+      (shares.cli ? '<div class="psp-muted" style="margin:2px 2px 0">Publish shares this log, and its photos, with the client on their portal.</div>' : '');
   }
   function dashTabs() {
     var v = view === 'compose' ? 'logs' : view;
@@ -684,13 +684,9 @@
       var tt = logTitle.trim(), body = (tt ? tt + ': ' : '') + t;
       var run = function () {
         var cj2 = curJob(), jn2 = jobName();
-        if (shares.cli) {   /* "Clients can see" keeps its approval card in Ask BF (client-visible stays a gated step); nothing else does */
-          logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); tab('chat');
-          if (window.bfOpenForm) window.bfOpenForm('dailylog', cj2, jn2, { notes: body, share: 'client' }); return;
-        }
         if (!window.bfPhoneSave || logBusy) return;
         logBusy = '1'; logErr = ''; lastHtml = ''; paint();
-        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
+        window.bfPhoneSave('dailylog', { notes: logFiles.length ? t : body, title: tt, share: shares.cli ? 'client' : 'internal' }, { job: cj2, jobName: jn2 }, logFiles).then(function (msg) {
           logBusy = ''; logDraft = ''; logTitle = ''; logFiles = []; idbFiles.save([]); try { localStorage.removeItem('bf-logdraft'); } catch (x) { } closeAll(); view = 'logs'; lastHtml = ''; paint(); sync();
           try { if (window.dashRefresh) window.dashRefresh().then(function () { lastHtml = ''; paint(); }); } catch (e) { }
           toast(msg);
