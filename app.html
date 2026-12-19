@@ -1697,7 +1697,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   // 12/19d (coordinator decision): money and change-order pages follow the person's "See money" right, NOT the role name. seeMoney() is the server's ONE rule
   // (engine shared/chat-worker/src/nomoney.js seesMoney = finance worker noMoneyLogin inverted): the platform admin always may; a field login, or a login whose
   // see_financials switch is off, may not. Rights come from /api/auth/me (window.__bfPerms, read fresh by the server). The finance and chat servers refuse the same logins.
-  function seeMoney() { var r = roleOf(), p = window.__bfPerms || {}; if (r === 'admin' || r === 'operator') return true; return !(r === 'field' || p.see_financials === false); }
+  function seeMoney() { var r = roleOf(), p = window.__bfPerms || {}; if (r === 'admin' || r === 'operator') return true; if (r === 'field' || r === 'sub') return false; return p.see_financials === true; }   // C3: an absent flag fails closed (engine shared/lib/visibility.js)
   function noMoney() { return isSub() || !seeMoney(); }
   window.bfSeeMoney = seeMoney;   // the same rule for code outside the dashboard (receipt-only mode, phone + menu)   // subs never see money (the finance worker refuses a sub login on every job)
   var MONEY_PG = /^(co|fin|fbids|fest|fpo|fbills|fbud|finv|fpay)$/;   // the money and change-order pages: shown only when seeMoney()
