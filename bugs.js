@@ -2,6 +2,7 @@
    Shown only to the platform admin/operator role; the server refuses everyone else, so staff and company owners never see it. Reads kdb-notify /api/notify/ops/bugs with the normal sign-in token. */
 (function () {
   var NOTIFY = 'https://kdb-notify.mekovacs22.workers.dev', q = new URLSearchParams(location.search);
+  function plainDay(v) { var m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : String(v || ''); }
   function st(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function tok() { return q.get('k') || st('abf_k') || ''; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -24,7 +25,7 @@
       var b = document.getElementById('bugsBody'); if (!b) return;
       if (!d || !d.ok) { b.textContent = 'Could not load the bug list.'; return; }
       var r = d.report; if (!r) { b.textContent = 'No bug list built yet.'; return; }
-      b.innerHTML = '<small>List for ' + esc(r.date) + '. Staff asked Ask BF ' + esc(r.asked_n) + ' things; ' + esc(r.asked_flagged) + ' had a problem. ' + esc(r.automation_line) + '.</small>' +
+      b.innerHTML = '<small>List for ' + esc(plainDay(r.date)) + '. Staff asked Ask BF ' + esc(r.asked_n) + ' things; ' + esc(r.asked_flagged) + ' had a problem. ' + esc(r.automation_line) + '.</small>' +
         '<h3>Open (' + r.open.length + ')</h3>' + (r.open.map(function (x) { return row(x, 'op'); }).join('') || '<small>None.</small>') +
         '<h3>Fixed, with proof (' + r.fixed.length + ')</h3>' + (r.fixed.map(function (x) { return row(x, 'fx'); }).join('') || '<small>None.</small>');
     }).catch(function () { var b = document.getElementById('bugsBody'); if (b) b.textContent = 'Could not reach the server.'; });

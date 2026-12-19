@@ -108,6 +108,7 @@ table.bt tfoot td{border-top:1px solid var(--line,#33373D);padding-top:8px}
 .bf-panel{max-height:94vh;max-height:calc(100dvh - 24px)}.bf-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 @media(max-width:640px){.bf-panel{height:100vh;height:100dvh;max-height:100dvh}}
 
+body.ps-on .bf-echev{display:none}
 .bf-review input.bf-in{width:100%;margin:6px 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink);font:inherit;font-size:14px;font-weight:400}
 .bf-review input.bf-in:focus{outline:0;border-color:var(--accent)}
 .bf-head .bf-imp{font-size:10px;font-weight:700;letter-spacing:.06em;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted);white-space:nowrap}
