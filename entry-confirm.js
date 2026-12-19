@@ -142,7 +142,7 @@
     // ---- types the voice step files today as drafts; same screen, same confirm rule
     dailylog: {
       review: 'quick', area: 'Daily Logs', noun: 'Daily Log', title: 'Add Daily Log', verb: 'New', confirm: 'Publish', photos: 1,
-      fields: function (c) { return [{ k: 'title', l: 'Title (optional)', v: c.title || '', ph: 'Title (optional)' }, { k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', fmt: 1, half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1, ph: 'Progress:\nIssues:\nMaterials Delivered:' }, { k: 'share', l: 'Client can see', hint: 'asks for a check first', v: c.share || 'internal', check: ['client', 'internal'] }]; },
+      fields: function (c) { return [{ k: 'title', l: 'Title (optional)', v: c.title || '', ph: 'Title (optional)' }, { k: 'job', l: 'Job', v: c.jobName || c.job, ro: 1, half: 1 }, { k: 'date', l: 'Date', v: c.date, type: 'date', fmt: 1, half: 1 }, { k: 'notes', l: 'Notes', v: c.notes, area: 1, ph: 'Progress:\nIssues:\nMaterials Delivered:' }, { k: 'share', l: 'Client can see', hint: 'shows on their portal', v: c.share || 'internal', check: ['client', 'internal'] }]; },
       effects: function (c, v) { return ['Posts the log on ' + esc(c.jobName || c.job) + ' for ' + fmtDate(v.date) + '.', v.share === 'client' ? 'The client sees it in their portal and in the weekly update.' : 'Team only. The client does not see it.', 'Shows in the activity feed.']; }
     },
     sitenote: {   // legacy: site notes are gone, an old card shows as the Daily Log it will become

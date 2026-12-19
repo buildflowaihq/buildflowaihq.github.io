@@ -53,8 +53,13 @@ ok(/function linkify\(/.test(app) && /linkify\(esc\(scrubKeys\(t\.title\)\)\)/.t
 ok(/pictures alone are a log/.test(app), 'desktop Daily Log card accepts photos with no notes, like the phone');
 
 // 12/19 feed thread: one Publish with photos = ONE log (the photo route writes the log). Never a log call plus a photo call.
-{ const i = app.indexOf('ACT.dailylog = {'), blk = app.slice(i, app.indexOf('sendLog: function', i));
-  ok(/\/api\/photo\/file/.test(blk) && !/sendLog\(v, c\)\.then/.test(blk) && !/\/api\/dash\/log/.test(blk), 'desktop Daily Log with photos makes one log, not a log plus a photo upload');
-  const j = ps.indexOf("window.bfPhoneSave('dailylog'"), pb = app.slice(app.indexOf('window.bfPhoneSave = function'), app.indexOf('Bank catch-up'));
-  ok(/if \(!files\.length\) return ACT\.dailylog\.send\(v, c\);[\s\S]*\/api\/photo\/file/.test(pb) && !/dash\/log[\s\S]*photo\/file/.test(pb.replace(/[\s\S]*if \(!files\.length\)[^\n]*\n/, '')), 'phone Publish with photos is one photo/file call'); }
+{ const i = app.indexOf('ACT.dailylog = {'), blk = app.slice(i, app.indexOf('sendLog: function', i)), h = app.slice(app.indexOf('window.bfFilePhotoLog = function'), i);
+  ok(/bfFilePhotoLog\(c, v, photos\)/.test(blk) && !/sendLog\(v, c\)\.then/.test(blk), 'desktop Daily Log with photos goes through the single photo/file call');
+  ok(/\/api\/photo\/file/.test(h) && !/\/api\/dash\/log/.test(h), 'the photo helper makes one call and never a separate log call');
+  const pb = app.slice(app.indexOf('window.bfPhoneSave = function'), app.indexOf('window.bfPhoneSave = function') + 700);
+  ok(/if \(!files\.length\) return ACT\.dailylog\.send\(v, c\);/.test(pb) && /bfFilePhotoLog\(c, v, data\)/.test(pb), 'phone Publish with photos is the same single call'); }
+
+// 12/19 coordinator: the Client can see tick is the approval; the log is shared and its photos follow it, desktop and phone, one call.
+ok(/caption_client: cli/.test(app) && /client: cli/.test(app) && !/Photos are team only for now/.test(app), 'client-visible log with photos: tick shares the log and its photos (one photo/file call)');
+ok(!/bfOpenForm\('dailylog', cj2/.test(ps), 'phone Publish with Client can see no longer detours through Ask BF');
 process.exit(bad ? 1 : 0);
