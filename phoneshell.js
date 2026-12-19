@@ -303,7 +303,7 @@
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', dash: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', logs: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', more: 'M4 7h16M4 12h16M4 17h16',
     ask: 'M4 5h16v11H9l-5 4zM9 9h6M9 12h4', mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4', plus: 'M12 5v14M5 12h14', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
     todo: 'M5 4h14v16H5zM9 12l2.5 2.5L16 9', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', po: 'M7 3h8l4 4v14H7zM11 12h5M11 16h5', co: 'M7 3h8l4 4v14H7zM10 13h6M10 17h4M13 9v-5',
-    file: 'M4 6h6l2 2h8v11H4z', msg: 'M4 5h16v11H9l-5 4z', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3',
+    file: 'M4 6h6l2 2h8v11H4z', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5a.8.8 0 1 0 .01 0', doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', msg: 'M4 5h16v11H9l-5 4z', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3',
     desk: 'M3 5h18v12H3zM8 21h8M12 17v4', photos: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4', sel: 'M5 4h14v16H5zM8 9h8M8 13h5'
   };
   var svg = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; };
@@ -498,7 +498,7 @@
       '<button type="button" class="psp-jobrow" data-ps-act="formjob"><span>Job *</span><b>' + esc(j || 'Choose a job') + '</b><i>&#9662;</i></button>' +
       '<div class="psp-jobrow psp-daterow"><span>Date *</span><b>' + esc(td ? fmt(td, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Today') + '</b></div>' +
       micField('<textarea class="psp-ta psp-lt" id="psLogText" placeholder="Progress:&#10;Issues:&#10;Materials Delivered:">' + esc(logDraft) + '</textarea>', 'psLogText') +
-      '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('cam') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
+      '<div class="psp-cam2"><label class="psp-camb">' + svg('cam') + 'Camera<input type="file" id="psLogCam" accept="image/*" capture="environment" hidden></label><label class="psp-camb">' + svg('img') + 'Library<input type="file" id="psLogLib" accept="image/*" multiple hidden></label>' +
       '</div><label class="bf-chk" style="margin:4px 0 10px"><input type="checkbox" data-ps-act="vis:cli"' + (logCli() ? ' checked' : '') + '> Client can see (shows on their portal)</label>' +
       (logFiles.length ? '<div class="psp-thumbs">' + logFiles.map(function (f, i) { return '<span class="psp-th"><img alt="" src="' + esc(f.__u || (f.__u = URL.createObjectURL(f))) + '"><button type="button" aria-label="Remove photo" data-ps-act="logrm:' + i + '">&times;</button></span>'; }).join('') + '</div>' : '') +
       (logErr ? '<div class="psp-muted" style="color:#F2A0A0;margin:2px 2px 6px">' + esc(logErr) + '</div>' : '') +
@@ -542,7 +542,7 @@
       /* ONE fixed order for everyone (Michael 12/18); per-client override in phone-shell.json "plus". Items a person's rights don't allow are hidden, never greyed. */
       var rcptRole = !!(window.bfReceiptRole && window.bfReceiptRole()), ITEMS = {
         log: function () { return row('logs', 'Daily Log', 'What happened today on site', 'compose'); },
-        receipt: function () { return rcptRole ? row('bill', 'Bill or Receipt', 'Take a photo of the receipt', 'rcptcam') : row('bill', 'Bill or Receipt', '', 'form:bill'); },
+        receipt: function () { return row('bill', 'Receipt', 'Take a photo; BuildFlowAI reads it and files it', 'rcptcam'); },   /* the field's way in for everyone (Michael 12/19); the full Bill form stays on the desktop and the bill list */
         photos: function () { return row('cam', 'Photos or files', 'Filed to this job', 'pfsheet'); },
         todo: function () { return row('todo', 'To-do', 'Something someone needs to do', 'todonew'); },
         co: function () { return (pgs.co && !rcptRole) ? row('co', 'Change order', '', 'form:co') : ''; },
@@ -556,7 +556,7 @@
     } else if (sheet === 'rcpt') {
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>Receipt</h3></div><div id="psRcptBox" class="psp-muted" style="display:block;font-size:15px;color:#F1EEE6;line-height:1.5">Reading the receipt…</div>';
     } else if (sheet === 'pf') {
-      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps-act="addsheet">&lsaquo;</button><h3>Photos or files</h3></div>' + row('cam', 'Camera', '', 'pfcam') + row('cam', 'Library', '', 'addphotos') + row('dot', 'Files', '', 'photosfiles');
+      h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps-act="addsheet">&lsaquo;</button><h3>Photos or files</h3></div>' + row('cam', 'Camera', '', 'pfcam') + row('img', 'Library', '', 'addphotos') + row('doc', 'Files', '', 'photosfiles');
     } else if (sheet === 'todo') {
       /* the desktop To-Do box (input + Add), full screen, with Say it instead under it */
       h = '<div class="ps-eh"><button type="button" class="psp-back" data-ps="close">&lsaquo; Close</button><h3>To-do</h3>' + sayChip('tdsay') + '</div>' + (curJob() === 'all' ? '' : '<p class="ps-note">For ' + esc(jobName()) + '</p>') + '<div class="ps-f"><label for="psTd">New to-do</label>' + micField('<input type="text" id="psTd" class="psp-ti" placeholder="Add a to-do, or tap the mic and say it" autocomplete="off">', 'psTd') + '</div>' + row('todo', 'Add', '', 'tdadd');
@@ -656,7 +656,7 @@
     else if (a === 'notenew') { if (curJob() === 'all') { pending = function () { openSheet('note', true); }; openSheet('job'); } else openSheet('note', true); }
     else if (a === 'notesay') { say('Add a daily log to ' + jobName() + ': '); }
     else if (a === 'noteadd') { var ntv = ($('psNt') && $('psNt').value || '').trim(); if (ntv) say('Add a daily log to ' + jobName() + ': ' + ntv); }
-    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) return; var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); toast(msg); }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
+    else if (a === 'tdadd') { var tdv = ($('psTd') && $('psTd').value || '').trim(); if (!tdv) { toast('Type or say the to-do first.'); if ($('psTd')) $('psTd').focus(); return; } var cj1 = curJob(), tdgo = function () { var cj3 = curJob(); if (!window.bfPhoneSave) return; window.bfPhoneSave('todo', { title: tdv }, { job: cj3 === 'all' ? '' : cj3, jobName: jobName() }).then(function (msg) { closeAll(); lastHtml = ''; paint(); toast(msg); }, function (err) { window.__psErr = (err && err.message) || 'That did not save.'; var ph = $('psTd'); if (ph) { ph.value = ''; ph.placeholder = window.__psErr; } }); }; tdgo(); }   /* saves at once through the same sender as the Ask BF To-do card; Say it instead is still the chip */
     else if (a === 'tdsay') { say('Add to my to-do: '); }
     else if (a === 'pfsheet') { openSheet('pf'); }
     else if (a === 'addsheet') { openSheet('add'); }

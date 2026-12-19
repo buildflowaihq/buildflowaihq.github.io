@@ -3,7 +3,7 @@ const fs = require('fs'); let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const ps = fs.readFileSync(__dirname + '/../../phoneshell.js', 'utf8'), app = fs.readFileSync(__dirname + '/../../app.html', 'utf8');
 const add = ps.slice(ps.indexOf("if (sheet === 'add')"), ps.indexOf("if (sheet === 'add')") + 2500).replace(/\/\*[\s\S]*?\*\//g, '');
-const order = ['Daily Log', 'Bill or Receipt', 'Photos or files', 'To-do', 'Change order'].map(t => add.indexOf("'" + t));
+const order = ['Daily Log', 'Receipt', 'Photos or files', 'To-do', 'Change order'].map(t => add.indexOf("'" + t));
 ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '+ sheet is BT Quick add order');
 ok(!/'Site note'|Site Note|site note/i.test(add), '+ sheet has no Site note row');
 ok(/id="psLogCam"[^>]*capture="environment"/.test(ps) || /id="psLogCam" accept="image\/\*" capture="environment"/.test(ps), 'camera input stays on the log form');
@@ -82,4 +82,18 @@ ok(/function logCli\(\)/.test(ps) && /bfEntryFlag\('dailylog', 'client_default'\
 ok(/client_default && card\.type === 'dailylog'/.test(fs.readFileSync(__dirname + '/../../entry-confirm.js', 'utf8')), 'desktop Daily Log card honors the same setting');
 ok(JSON.parse(fs.readFileSync(__dirname + '/../../entry-types.kdb.json', 'utf8')).types.dailylog.client_default === true, 'KDB has Client can see on by default');
 ok(/window\.bfEntryFlag = /.test(app), 'app exposes the per-client switch to the phone shell');
+// 12/19 Michael: the Notifications panel has an obvious way out: X top right, tap outside, Escape, back/swipe; buttons never wrap.
+{ const bl = fs.readFileSync(__dirname + '/../../bell.js', 'utf8');
+  ok(/class="bx" data-x="close"/.test(bl) && /&times;/.test(bl), 'Notifications has an X at the top right');
+  ok(/popstate/.test(bl) && /Escape/.test(bl) && /id === 'bellPanel'\) closeBell\(\)/.test(bl), 'Notifications closes on back, Escape and a tap outside');
+  ok(/#bellPanel \.bh\{[^}]*flex-wrap:nowrap/.test(bl) && /#bellPanel button\{white-space:nowrap\}/.test(bl), 'Notifications header buttons stay on one line'); }
+// 12/19 Michael: no Record a meeting button on the Ask BF screen (+ has it); the + row still works through the hidden anchor.
+ok(/<a class="recA" href="#record" data-rec hidden/.test(app) && /\.recA\[hidden\] \{ display:none !important/.test(app), 'Ask BF screen has no Record a meeting button');
+ok(/a\[data-rec\]/.test(ps) && /rec: function|'rec'\)/.test(ps), 'the + sheet Record a meeting row still opens the recorder');
+// 12/19 Michael: every album row says who sees it.
+ok(/data-sh-album=/.test(app) && /Client sees ' \+ shown|'Client sees '/.test(app) && /bill\|receipt\|invoice/.test(app) && /'Team only'/.test(app), 'album rows say Client sees N or Team only (bills and receipts always Team only)');
+// 12/19 Michael: + Receipt is photo first for everyone (no office Bill form on the phone +); Library and Files have their own icons.
+ok(/row\('bill', 'Receipt', [^)]*'rcptcam'\)/.test(ps) && !/form:bill'\) *;? *\}/.test(ps.slice(ps.indexOf('receipt: function'), ps.indexOf('receipt: function') + 300)), 'phone + Receipt opens the camera for every login');
+ok(/row\('img', 'Library'/.test(ps) && /row\('doc', 'Files'/.test(ps), 'Library and Files have their own icons');
+ok(/toast\('Type or say the to-do first\.'\)/.test(ps), 'Add on an empty to-do says why instead of doing nothing');
 process.exit(bad ? 1 : 0);
