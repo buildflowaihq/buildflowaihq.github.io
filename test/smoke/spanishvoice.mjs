@@ -16,7 +16,7 @@ await p.route('**/*', async (r) => { const u = r.request().url(), h = { 'access-
   if (u.includes('/api/chat') && r.request().method() === 'POST') { chatBody = JSON.parse(r.request().postData() || '{}'); return r.fulfill({ status: 200, contentType: 'text/plain', headers: h, body: 'Listo.\nSOURCES: general' }); }
   if (u.includes('workers.dev') || u.includes('script.google')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: '{}' }); return r.abort(); });
 try {
-  await p.goto(base + '/' + file); await p.waitForTimeout(1200); await p.click('#mic'); await p.waitForTimeout(200);
+  await p.goto(base + '/' + file); await p.waitForTimeout(1200); await p.evaluate(() => { const b = document.querySelector('#psBar [data-ps="ask"]'); if (b) b.click(); }); await p.waitForTimeout(500); await p.click('#mic'); await p.waitForTimeout(200);
   await p.evaluate(() => { window.__loud = true; }); await p.waitForTimeout(1500); await p.evaluate(() => { window.__loud = false; }); await p.waitForTimeout(1500);
   check((await p.inputValue('#what')) === 'Move the framing to Tuesday.', 'the box gets the English');
   check(/Mueve la estructura al martes/.test(await p.textContent('#hint')), 'the person sees their own Spanish words');

@@ -13,7 +13,7 @@ for (const w of [320, 390, 430]) {
     if (u.startsWith(base)) return r.continue(); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     if (u.includes('workers.dev') || u.includes('script.google')) return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: '{}' }); return r.abort(); });
   try {
-    await p.goto(base + '/' + file); await p.waitForTimeout(1500);
+    await p.goto(base + '/' + file); await p.waitForTimeout(1500); await p.evaluate(() => { const b = document.querySelector('#psBar [data-ps="ask"]'); if (b) b.click(); }); await p.waitForTimeout(500);
     const v = await p.evaluate(() => { const e = document.getElementById('newchat'), r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { shown: cs.display !== 'none' && r.width > 40 && r.left >= 0 && r.right <= innerWidth, text: e.textContent.trim() }; });
     check(v.shown && v.text === 'Clear chat', `Clear chat is visible at ${w}px wide once a chat has started`);
     await p.click('#newchat'); await p.waitForTimeout(300);
