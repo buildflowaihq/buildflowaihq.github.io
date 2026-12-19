@@ -22,7 +22,7 @@ test('every card shows when the to-do was created ("Created Dec 13", "Created to
   const d = new Date(); assert.equal(createdLine({ created: d.toISOString() }), 'Created today');
   const old = new Date(d.getFullYear(), 0, 5, 12); if (old.toDateString() !== d.toDateString()) assert.equal(createdLine({ created: old.toISOString() }), 'Created Jan 5');
   assert.equal(createdLine({ created: '2020-03-04T12:00:00Z' }), 'Created Mar 4, 2020'); assert.equal(createdLine({}), ''); assert.equal(createdLine({ created: 'junk' }), '');
-  assert.match(src, /\[t\.job, \(admin \|\| team\) \? t\.person : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\) : '', sentBackBy\(t\) \? 'sent back by ' \+ sentBackBy\(t\) : '', createdLine\(t\)\]/);
+  assert.match(src, /\[t\.job, \(admin \|\| team\) \? t\.person : '', copyOf\(t\) \? 'for ' \+ copyOf\(t\) : '', assignedBy\(t\) \? 'from ' \+ assignedBy\(t\) : '', sentBackBy\(t\) \? 'sent back by ' \+ sentBackBy\(t\) : '', createdLine\(t\)\]/);
 });
 test('a money to-do keeps the gold look in every state: the "did this get done?" green must not override it', () => {
   assert.match(src, /\.item\.money \{ border-left:4px solid #FFC21A;/);

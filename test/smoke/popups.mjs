@@ -44,6 +44,7 @@ await ctx.route('**/*', async (route) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   if (u.hostname === 'kdb-finance.mekovacs22.workers.dev') {
+    if (u.pathname === '/api/config') return json(route, { ok: true, can_approve: owner, can_approve_po: owner });   // what the PO card asks to know whether to offer the approve choice; a read, not recorded as a save
     const b = JSON.parse(req.postData() || '{}'); rec.fin.push({ path: u.pathname, body: b, auth: req.headers().authorization });
     if (u.pathname === '/api/list') return json(route, { ok: true, pos: [{ id: 'p9', number: 'Al-0001', title: 'Framing', status: 'approved', amount: 20000, paid: 5000, vendor: 'Gabriel Framing' }], bills: [] });
     if (u.pathname === '/api/job') return json(route, { ok: true, rollup: { budget: budgetRows }, pos: [{ id: 'p9', number: 'Al-0001', title: 'Grading / site prep', status: 'approved', vendor: { name: 'All American Demolition' }, bills: dupBill ? [{ amount: 8000, date: '2026-11-30', method: 'zelle' }] : [] }, { id: 'p8', number: 'Al-0002', title: 'Framing', status: 'approved', vendor: { name: 'Gabriel Framing' }, bills: [] }] });
