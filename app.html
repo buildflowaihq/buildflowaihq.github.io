@@ -468,7 +468,7 @@
 .dash .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
 .dash .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:20px}
 .dash .ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
+html.bfph #bf-practice,body.ps-on #bf-practice,body.ps-ask #bf-practice{top:0 !important;bottom:auto !important;pointer-events:none;font-size:10px !important;padding:2px 8px !important;opacity:.9}.dash .ch h2{white-space:nowrap;flex:0 0 auto}.dash .ch{flex-wrap:wrap}   /* a card title never breaks into PHOT / OS beside its buttons */
 .dash .dk-tabs{align-items:flex-start}.dash .dk-tabs>*{flex:0 0 auto;white-space:nowrap}   /* tab chips stay one line; a long note beside them never stretches the whole row (blank band on phone Messages) */
 .dash h2{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
 .dash .link{font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;cursor:pointer;padding:0;text-decoration:none}
@@ -1059,7 +1059,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var rows = groups[S.tab].map(function (a) {
       return '<li class="dk-act" role="button" tabindex="0" data-actopen="' + DATA.actions.indexOf(a) + '" aria-label="Open task: ' + esc(a.text) + '"><div><b>' + esc(a.text) + '</b><div class="dk-m">' + (S.view === 'all' ? tag(a.job) + ' · ' : '') + '<span class="' + (a.due === 'over' ? 'late' : '') + '">' + esc(a.when) + '</span></div></div><span class="dk-who">' + esc(a.who) + ' <em class="dk-actgo" aria-hidden="true">›</em></span></li>';
     }).join('') || '<li><p class="dk-empty">Nothing here.</p></li>';
-    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Tasks') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul></section>';
+    return '<section class="card"><div class="ch"><h2>' + esc(title || 'Tasks') + '</h2><button class="link" data-todo>Open To-do →</button></div><div class="dk-tabs" role="tablist">' + tabs + '</div><ul class="al">' + rows + '</ul>' + (title === 'Needs you' ? '<p class="dk-empty" id="dkTodoN" hidden style="margin:6px 0 0"><button class="link" data-todo type="button"></button></p>' : '') + '</section>';
   }
 
   function scheduleHtml(items, days, title, noLater) {
@@ -1078,7 +1078,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
     var later = items.filter(function (e) { return e.date > new Date(start.getTime() + (days - 1) * 864e5).toISOString().slice(0, 10); });
     if (later.length && !noLater) h += '<li><div class="dk-d"><b>Later</b></div><div>' + later.map(function (e) { return '<div class="ev ' + (e.auto ? 'auto' : e.bt ? 'btv' : '') + '"><span class="dk-t">' + dayName(e.date, { month: 'short', day: 'numeric' }) + '</span><b>' + esc(e.title) + '</b><span>' + (e.job && S.view === 'all' ? tag(e.job) + (e.note ? ' · ' : '') : '') + esc(e.note || '') + '</span></div>'; }).join('') + '</div></li>';
     return '<section class="card"><div class="ch"><h2>' + esc(title || 'Schedule') + '</h2>' + (title ? '' : '<button class="link" data-add>+ Add a date</button>') + '</div>' +
-      '<form class="addd" id="dash-addd" hidden><input name="title" placeholder="What is it? e.g. Tile delivery" aria-label="What" required><input name="date" type="date" aria-label="Date" required><input name="time" type="time" aria-label="Time (optional)"><button type="submit">Save</button><button type="button" data-addx>Cancel</button><p class="dk-err" id="dash-adderr" hidden></p></form><ul class="ag">' + h + '</ul><div class="lg"><span><i class="s"></i>KDB Schedule</span><span><i class="a"></i>Dates BuildFlow found in contracts and emails</span>' + (DATA.btSchedule ? '<span><i class="b"></i>Job schedule</span>' : '') + '</div><p class="dk-src">' + (S.live === false ? 'Couldn’t reach the KDB Schedule calendar just now. Showing saved dates.' : S.live ? 'Live from the KDB Schedule Google calendar. Changes there show here.' : 'Loading the KDB Schedule calendar…') + '</p></section>';
+      '<form class="addd" id="dash-addd" hidden><input name="title" placeholder="What is it? e.g. Tile delivery" aria-label="What" required><input name="date" type="date" aria-label="Date" required><input name="time" type="time" aria-label="Time (optional)"><button type="submit">Save</button><button type="button" data-addx>Cancel</button><p class="dk-err" id="dash-adderr" hidden></p></form><ul class="ag">' + h + '</ul><div class="lg"><span><i class="s"></i>KDB Schedule</span><span><i class="a"></i>Dates BuildFlow found in contracts and emails</span>' + (DATA.btSchedule ? '<span><i class="b"></i>Job schedule</span>' : '') + '</div><p class="dk-src">' + (S.live === 'practice' ? 'Practice copy: the live KDB calendar is not connected here.' : S.live === false ? 'Couldn’t reach the KDB Schedule calendar just now. Showing saved dates.' : S.live ? 'Live from the KDB Schedule Google calendar. Changes there show here.' : 'Loading the KDB Schedule calendar…') + '</p></section>';
   }
 
   function glanceHtml(title) {
@@ -2611,7 +2611,7 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         DATA.schedule = evs.concat(hol).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
         S.live = true; mergeSched(); render();
       })
-      .catch(function () { S.live = false; render(); });
+      .catch(function () { S.live = /^stg-|localhost|127\.0\.0\.1/.test(location.hostname) ? 'practice' : false; render(); });   /* practice copy: the live calendar does not know practice sign-ins, so say so instead of showing the real-outage line */
   }
   // Weather follows what you're looking at: the company area on Summary, the job's own address on a job.
   var WX = {};
@@ -3292,7 +3292,7 @@ window.dashJobMounted = function (el, job) {
           var ex = r[0], data = r[1], g0 = ex.filter(function (e) { return e.lat != null; })[0] || {}, reads = [];
           var guess = fetch(CHAT + '/api/photo/guess', { method: 'POST', headers: H, body: JSON.stringify({ lat: g0.lat, lng: g0.lng, text: what, zz: zz }) }).then(function (x) { return x.json(); }).catch(function () { return {}; });
           var chain = data.slice(0, 6).reduce(function (c, d) {
-            return c.then(function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); kept = reads.length; }); });
+            return c.then(function () { var rd = function () { return fetch(FIN + '/api/receipt/read', { method: 'POST', headers: H, body: JSON.stringify({ mime: 'image/jpeg', image: d.data }) }); }; /* one quiet retry on a dropped connection (Safari says "Load failed") */ return rd().catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(rd); }).then(function (x) { return x.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'read'); reads.push(j); kept = reads.length; }); });
           }, Promise.resolve());
           return Promise.all([chain, guess]).then(function (z) { choose(reads, z[1] || {}); });
         }).catch(function (e) { if (kept) { done('I read ' + kept + ' of those photos. They are saved for the office to check. Take the rest again.'); return; } done('I could not read that receipt' + (e && e.message && e.message !== 'read' && !/fetch|network/i.test(e.message) ? ' (' + e.message + ')' : '') + '. Nothing was saved. Take it again, or tell me the job and try once more.'); });
