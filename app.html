@@ -1657,11 +1657,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         var tile = document.createElement('a'); tile.className = 'dk-ph' + (x.thumb_url ? '' : ' dk-nothumb'); tile.setAttribute('data-held-id', x.id); tile.href = '#'; tile.onclick = function (ev) { ev.preventDefault(); };
         if (x.thumb_url) { var im = document.createElement('img'); im.alt = x.title || 'Photo'; im.setAttribute('data-tsrc', x.thumb_url); tile.appendChild(im); }
         var nm = document.createElement('span'); nm.className = 'dk-pn'; nm.textContent = x.title || 'Photo'; tile.appendChild(nm);
-        var mk = document.createElement('small'); mk.textContent = 'Not shown to client'; mk.style.cssText = 'display:block;opacity:.75'; tile.appendChild(mk);
+        var mk = document.createElement('small'); mk.textContent = 'Not shown to client'; mk.style.cssText = 'position:absolute;top:4px;left:4px;z-index:1;background:rgba(0,0,0,.7);color:#fff;font-size:10px;line-height:1.2;padding:2px 6px;border-radius:6px'; tile.style.position = 'relative'; tile.appendChild(mk);   /* a badge over the picture, so a phone tile never cuts it off */
         box.querySelector('.dk-pg').appendChild(tile); added++;
         var cnt = box.querySelector('summary span:last-child'); var n = box.querySelectorAll('.dk-pg > a').length; cnt.textContent = n + ' photo' + (n === 1 ? '' : 's');
       });
-      if (added) { var tot = card.querySelectorAll('.dk-pg > a').length, sp = card.querySelector('.ch .dk-src'); if (sp) sp.textContent = tot; var em = card.querySelector('p.empty'); if (em) em.remove(); }
+      var tot = card.querySelectorAll('.dk-pg > a').length; if (tot) { var sp = card.querySelector('.ch .dk-src') || card.querySelector('.ch span'); if (sp) sp.textContent = String(tot); var em = card.querySelector('p.empty'); if (em) em.remove(); }   /* the header count always follows what the card holds */
     };
     var paint = function (items) {
       Array.prototype.forEach.call(document.querySelectorAll('.dk-sh[data-sh-album]'), function (el) {
