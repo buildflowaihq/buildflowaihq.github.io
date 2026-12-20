@@ -1643,17 +1643,38 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
   /* Each album row says who sees it (Michael 12/19: the album list read as client-visible): "Client sees N" or "Team only". Bills and receipts are always Team only; the rest come from the portal's own list of photos the client cannot see yet. Nothing is claimed until that list has loaded. */
   var HIDP = {};
   function albumShares(jid) {
+    /* ONE STORE (12/20, coordinator): staff see EVERY photo, as in Buildertrend. Photos that live only in the portal store and are held back from the client (loaded from the old system) join the card here, marked "Not shown to client", and the count includes them. */
+    var heldInto = function (items) {
+      var card = document.getElementById('dk-c-photos'); if (!card) return;
+      var have = {}; Array.prototype.forEach.call(card.querySelectorAll('[data-held-id]'), function (n) { have[n.getAttribute('data-held-id')] = 1; });
+      var known = {}; ((((typeof DATA !== 'undefined' && DATA.history) || {})[jid] || {}).photos || []).forEach(function (x) { if (x && x.pid) known[x.pid] = 1; });
+      var added = 0;
+      items.forEach(function (x) {
+        if (!x || !x.id || have[x.id] || known[x.id]) return;
+        var al = x.album || 'Not in an album', box = null;
+        Array.prototype.forEach.call(card.querySelectorAll('details.dk-pf'), function (d) { var b = d.querySelector('summary b'); if (b && b.textContent === al) box = d; });
+        if (!box) { box = document.createElement('details'); box.className = 'dk-pf'; box.innerHTML = '<summary class="dk-fr"><span>📁 <b></b></span><span></span><span data-held-count="0"></span></summary><div class="dk-pg"></div>'; box.querySelector('b').textContent = al; var anchor = card.querySelector('details.dk-pf'); if (anchor && anchor.parentNode) anchor.parentNode.appendChild(box); else card.appendChild(box); }
+        var tile = document.createElement('a'); tile.className = 'dk-ph' + (x.thumb_url ? '' : ' dk-nothumb'); tile.setAttribute('data-held-id', x.id); tile.href = '#'; tile.onclick = function (ev) { ev.preventDefault(); };
+        if (x.thumb_url) { var im = document.createElement('img'); im.alt = x.title || 'Photo'; im.setAttribute('data-tsrc', x.thumb_url); tile.appendChild(im); }
+        var nm = document.createElement('span'); nm.className = 'dk-pn'; nm.textContent = x.title || 'Photo'; tile.appendChild(nm);
+        var mk = document.createElement('small'); mk.textContent = 'Not shown to client'; mk.style.cssText = 'display:block;opacity:.75'; tile.appendChild(mk);
+        box.querySelector('.dk-pg').appendChild(tile); added++;
+        var cnt = box.querySelector('summary span:last-child'); var n = box.querySelectorAll('.dk-pg > a').length; cnt.textContent = n + ' photo' + (n === 1 ? '' : 's');
+      });
+      if (added) { var tot = card.querySelectorAll('.dk-pg > a').length, sp = card.querySelector('.ch .dk-src'); if (sp) sp.textContent = tot; var em = card.querySelector('p.empty'); if (em) em.remove(); }
+    };
     var paint = function (items) {
       Array.prototype.forEach.call(document.querySelectorAll('.dk-sh[data-sh-album]'), function (el) {
         var al = el.getAttribute('data-sh-album'), tot = +el.getAttribute('data-sh-n') || 0;
         if (/bill|receipt|invoice/i.test(al)) { el.textContent = 'Team only'; el.className = 'dk-sh'; return; }
-        var hid = items.filter(function (x) { return String(x.album || '').toLowerCase() === al.toLowerCase(); }).length, shown = Math.max(tot - hid, 0);
+        var kn = {}; ((((typeof DATA !== 'undefined' && DATA.history) || {})[jid] || {}).photos || []).forEach(function (x) { if (x && x.pid) kn[x.pid] = 1; });   /* held photos that are only in the portal store are not in this count */
+        var hid = items.filter(function (x) { return kn[x.id] && String(x.album || '').toLowerCase() === al.toLowerCase(); }).length, shown = Math.max(tot - hid, 0);
         el.textContent = shown > 0 ? 'Client sees ' + shown : 'Team only'; el.className = 'dk-sh' + (shown > 0 ? ' on' : '');
       });
     };
-    if (HIDP[jid] && Date.now() - HIDP[jid].t < 60000) { paint(HIDP[jid].items); return; }
+    if (HIDP[jid] && Date.now() - HIDP[jid].t < 60000) { paint(HIDP[jid].items); heldInto(HIDP[jid].items); return; }
     fetch(S.base + '/api/photo/hidden?job=' + encodeURIComponent(jid) + (/[?&]zz=1\b/.test(location.search) ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok && Array.isArray(d.items)) { HIDP[jid] = { t: Date.now(), items: d.items }; paint(d.items); }
+      if (d && d.ok && Array.isArray(d.items)) { HIDP[jid] = { t: Date.now(), items: d.items }; paint(d.items); heldInto(d.items); }
     }).catch(function () { });
   }
   function photoTile(x) {
