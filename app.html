@@ -1577,8 +1577,22 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
       '<div class="dk-tr"><span>Note</span><b style="white-space:pre-wrap;font-weight:400">' + esc(l.text || '') + '</b></div>' + (pt ? '<div class="dk-tr"><span>Photos</span><b style="font-weight:400">' + (pics.length ? pt : esc(pt)) + '</b></div>' : '') +
       (l.link ? '<div class="dk-tr"><span>Source file</span><b><a href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.source || 'Open') + '</a></b></div>' : '') + '</div></details>';
   }
+  /* ONE STORE (12/20): a job's Daily Logs and Messages come from the engine's merged list (old copy + the portal store, one record each). Read once a minute per job; the page is redrawn only when the merged list differs from what it shows. MIGRATION STEP: when the old copy is retired the engine returns the store alone and this call stays the same. */
+  var STR = {};
+  function storeRead(id) {
+    if (!id || STR[id] && Date.now() - STR[id] < 60000) return; STR[id] = Date.now();
+    fetch(S.base + '/api/dash/records?job=' + encodeURIComponent(id) + (/[?&]zz=1\b/.test(location.search) ? '&zz=1' : ''), { headers: { Authorization: 'Bearer ' + S.key } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.ok || d.store !== 'ok') return;
+      var H = (DATA.history = DATA.history || {})[id] = (DATA.history || {})[id] || {};
+      var nl = (H.logs || []).length, nm = (H.messages || []).length;
+      if (Array.isArray(d.logs) && d.logs.length !== nl) H.logs = d.logs; else d.logs = null;
+      if (Array.isArray(d.messages) && d.messages.length !== nm) H.messages = d.messages; else d.messages = null;
+      if (d.logs || d.messages) { try { render(); } catch (e) { } }
+    }).catch(function () { });
+  }
   function histHtml(id) {
     var H = (DATA.history || {})[id] || {}, jn = job(id) || { name: '' };
+    storeRead(id);
     var h = legacyNotesHtml(id, H, jn);
     var lf = S.logf || 'all', allLogs = (H.logs || []).slice().sort(function (a, b) { return (Date.parse(String(b.date).replace(/^\w+, /, '')) || 0) - (Date.parse(String(a.date).replace(/^\w+, /, '')) || 0); });
     var logTime = function (iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: S.tz || 'America/Los_Angeles' }); } catch (e) { return ''; } };   // the time of day a log was saved
