@@ -2267,10 +2267,11 @@ check();document.addEventListener("visibilitychange",function(){if(!document.hid
         if (!d.items.length) { var ok = document.createElement('p'); ok.className = 'empty'; ok.textContent = 'Every photo is shown to the client.'; hb.appendChild(ok); return; }
         d.items.forEach(function (x) {
           var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(128,128,128,.25)';
-          var t = document.createElement('span'); t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; t.textContent = (x.date || '') + (x.album ? ' · ' + x.album : '') + (x.title && !/^(IMG|PXL|DSC)|\.(jpe?g|png|heic)$|^[0-9a-f]{8}-/i.test(x.title) ? ' · ' + x.title : '');
+          var t = document.createElement('span'); t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; t.title = (x.date || '') + (x.album ? ' · ' + x.album : '') + (x.title ? ' · ' + x.title : ''); t.textContent = (x.date || '') + (x.album ? ' · ' + x.album : '') + (x.title && !/^(IMG|PXL|DSC)|\.(jpe?g|png|heic)$|^[0-9a-f]{8}-/i.test(x.title) ? ' · ' + x.title : '');
           var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'chip'; sb.textContent = 'Show';
           sb.onclick = function () { sb.disabled = true; fetch(S.base + '/api/photo/show', { method: 'POST', headers: { Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: hj, id: x.id, shared: true, zz: /[?&]zz=1\b/.test(location.search) }) }).then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { row.remove(); hd.textContent = 'Not shown to the client yet (' + hb.querySelectorAll('button').length + ')'; } else { sb.disabled = false; sb.textContent = 'Try again'; } }, function () { sb.disabled = false; });
           };
+          if (x.thumb_url) { var im = document.createElement('img'); im.alt = x.title || 'Photo'; im.setAttribute('data-tsrc', x.thumb_url); im.style.cssText = 'width:56px;height:56px;object-fit:cover;border-radius:8px;background:rgba(128,128,128,.2);flex:none'; row.appendChild(im); }   /* a held photo that has its picture shows it (one store: the picture bytes are in the portal store) */
           row.appendChild(t); row.appendChild(sb); hb.appendChild(row);
         });
       }, function () { hb.textContent = 'Could not load.'; });
